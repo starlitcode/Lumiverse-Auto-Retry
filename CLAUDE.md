@@ -295,6 +295,14 @@ Replies are plain, and never contradict themselves.
 - The extensions are made for adults, 18 and older. Lumiverse itself is not
   an adult app: anyone can use it, and it has no adult content of its own.
   Never write that Lumiverse is built for adults.
+- The README says this in one short **Made for adults** section near the end,
+  above Credits: who the extension is for, that it is not for sexual content
+  involving minors, when help is refused to someone under 18, and one link to
+  the details. Nothing more. The details live in the docs: **About age** in
+  Auto Retry's `docs/detection.md`, and **The one thing they do not edit** in
+  Auto Refine's `docs/prompt.md`.
+- The README never grows with extra detail. Anything beyond a short summary
+  goes in the doc it belongs to, with a link from the README.
 - `docs/safety.md` in Auto Retry is in the owner's own voice: human, honest
   and a little blunt, in short sentences, with contractions. Every other
   writing rule above still applies to it.
