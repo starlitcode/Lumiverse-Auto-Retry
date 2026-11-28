@@ -355,8 +355,11 @@ Lumiverse stops a reply on its own when no text or thinking has come for ten min
 
 - A stop that comes after nine and a half minutes or more with nothing new, when you did not press Stop in this tab, is read as Lumiverse giving up.
 - It is retried as stuck, or as stalled when some text had come. A stalled reply is only retried while **It cut off mid-sentence** is on.
+- With the wait for that case switched off, `stuckTimeoutMs` or `idleTimeoutMs` at 0, it is left alone.
 - A stop you press in this tab, with the Stop button or with Escape, is never retried.
-- A stop from another device after ten minutes with nothing new looks the same as Lumiverse's, so it is retried too.
+- Lumiverse sends the text of a reply only to a tab that shows its chat and has focus. A stop that carries more text than this tab saw is read as yours, since the reply was still being written.
+- While a council waits for you to choose after a tool failed, a stop is read as yours.
+- A stop from another device after ten minutes with no text at all looks the same as Lumiverse's, so it is retried too.
 
 This matters when the waits above are longer than ten minutes, such as with streaming off, or with a wait fitted to a model on your own computer.
 

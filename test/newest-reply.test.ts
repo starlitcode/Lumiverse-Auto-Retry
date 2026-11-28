@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 const BACKEND = readFileSync(join(import.meta.dir, "..", "dist", "backend.js"), "utf8");
 
-function boot(getMessages: (chatId: string, options?: any) => Promise<any[]>) {
+function boot(getMessages: (chatId: string, options?: any) => Promise<any[]>, characters?: Record<string, any>) {
   let frontendHandler: any = null;
   const sent: any[] = [];
   const spindle = {
@@ -24,12 +24,13 @@ function boot(getMessages: (chatId: string, options?: any) => Promise<any[]>) {
     sendToFrontend: (msg: any) => sent.push(msg),
     on: () => {},
     chat: { getMessages, updateMessage: async () => {} },
+    characters: { get: async (id: string) => { if (!characters || !characters[id]) throw new Error("not found"); return characters[id]; } },
     registerInterceptor: () => {},
     log: { info() {}, warn() {}, error() {} },
   };
   new Function("spindle", BACKEND)(spindle);
-  return async (chatId: string) => {
-    await frontendHandler({ type: "newest_reply", requestId: "n1", chatId }, "u1");
+  return async (chatId: string, characterId?: string) => {
+    await frontendHandler({ type: "newest_reply", requestId: "n1", chatId, characterId }, "u1");
     return sent.filter((m) => m && m.type === "newest_is" && m.requestId === "n1").pop();
   };
 }
@@ -42,9 +43,15 @@ describe("whose message is newest", () => {
       return [{ id: "m9", role: "assistant", content: "The kettle clicked off.", extra: { character_id: "char-wren" } }];
     });
     const got = await ask("c1");
-    expect(got).toMatchObject({ ok: true, role: "assistant", characterId: "char-wren" });
+    expect(got).toMatchObject({ ok: true, role: "assistant", characterId: "char-wren", messageId: "m9" });
     expect(asked).toEqual({ tail: 1 });
     expect(JSON.stringify(got)).not.toContain("kettle");
+  });
+
+  test("the character's own name is told, for a reply that starts with an alternate name", async () => {
+    const ask = boot(async () => [{ id: "m3", role: "user", content: "y", extra: {} }], { "char-wren": { id: "char-wren", name: "Wren Halloway", alternate_character_name: "The Lamplighter" } });
+    expect(await ask("c1", "char-wren")).toMatchObject({ ok: true, name: "Wren Halloway" });
+    expect(await ask("c1", "char-gone")).toMatchObject({ ok: true, name: "" });
   });
 
   test("your message is told as yours, with no character", async () => {

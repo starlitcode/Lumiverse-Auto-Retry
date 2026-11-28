@@ -43,11 +43,11 @@ In a group chat, Lumiverse deletes a reply that failed before any text came. Its
 
 So in a group chat, before a retry presses a button:
 
-1. Its backend reads whose message is now the newest in the chat.
-2. If the newest message is a reply by the character the failed reply was for, it presses **next / swipe** or **regenerate** as usual.
+1. Its backend reads the newest message in the chat, and the character's own name.
+2. If the newest message is the failed reply itself, it presses **next / swipe** or **regenerate** as usual.
 3. If not, it presses that character's button in Lumiverse's group member bar, the row of characters above the input box. This writes a new reply as that character, as when you press it yourself.
 
-If the backend cannot read the chat, or two characters in the group have the same name, it presses **regenerate** as before, and the Log says why. Reading the chat needs the `chat_mutation` permission.
+The button is found by the character's own name, so a character with an alternate name is found too. If the backend cannot read the chat, or two characters in the group have the same name, it presses **regenerate** as before, and the Log says why. Reading the chat needs the `chat_mutation` permission, and reading the name needs `characters`.
 
 For example, a group chat has Mira, then Tobin. You send a message, Tobin's reply fails with an error before any text, and Lumiverse deletes it. Your message is now the newest one, so Auto Retry presses Tobin's button, and the new reply is Tobin's.
 
