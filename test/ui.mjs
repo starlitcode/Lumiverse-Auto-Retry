@@ -2849,6 +2849,117 @@ console.log("\nretrying");
   check("no console errors", errors.length === 0, errors);
 }
 
+// ---- a stop Lumiverse made, and a group chat's speaker ----
+// Lumiverse stops a reply itself after ten minutes with no new words, and
+// reports it as a stop. That is retried, while a stop you pressed is not. In
+// a group chat, a failed reply Lumiverse removed is tried again with that
+// character's button in the member bar, not Regenerate, which would write it
+// as the group's first character.
+console.log("\na stop Lumiverse made, and a group chat's speaker");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>' +
+    '<button aria-label="Stop generation" data-testid="stop">Stop</button>' +
+    '<div class="_bar_x1_2"><button class="_member_x1_3" title="Mira" data-testid="mira">M</button>' +
+    '<button class="_member_x1_3 _memberActive_x1_4" title="Tobin" data-testid="tobin">T</button></div>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const h = {};
+    const backs = [];
+    const pressed = [];
+    for (const id of ["regenerate", "mira", "tobin"])
+      document.querySelector("[data-testid=" + id + "]").addEventListener("click", () => pressed.push(id));
+    // Whose message the stand-in backend says is newest.
+    let newest = { ok: true, role: "user", characterId: "" };
+    const answer = (m) => setTimeout(() => backs.forEach((fn) => fn(m)), 0);
+    window.__setup(
+      {
+        events: { on: (n, fn) => { h[n] = fn; return () => {}; } },
+        sendToBackend: (msg) => {
+          if (!msg) return;
+          if (msg.type === "get_backend_version") answer({ type: "backend_version", requestId: msg.requestId, version: "test" });
+          if (msg.type === "arm_refusal_note") answer({ type: "note_armed", requestId: msg.requestId, armed: false });
+          if (msg.type === "newest_reply") answer(Object.assign({ type: "newest_is", requestId: msg.requestId }, newest));
+        },
+        onBackendMessage: (fn) => { backs.push(fn); return () => {}; },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 2,
+        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, rateLimitDelayMs: 10 },
+    );
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(100);
+    const realNow = Date.now;
+    const later = async (ms, fn) => {
+      Date.now = () => realNow.call(Date) + ms;
+      try { fn(); await wait(300); } finally { Date.now = realNow; }
+    };
+    const took = () => pressed.splice(0).join(",");
+    // You pressed Stop, ten minutes in: left alone.
+    h.GENERATION_STARTED({ chatId: "c-you", generationId: "a1" });
+    await later(10 * 60 * 1000, () => {
+      document.querySelector("[data-testid=stop]").click();
+      h.GENERATION_STOPPED({ chatId: "c-you", generationId: "a1", content: "" });
+    });
+    const yourStop = took();
+    // A stop a minute in, with no press: still yours, from another device.
+    h.GENERATION_STARTED({ chatId: "c-early", generationId: "b1" });
+    await later(60 * 1000, () => h.GENERATION_STOPPED({ chatId: "c-early", generationId: "b1", content: "" }));
+    const earlyStop = took();
+    // Ten minutes with no words, then a stop with no press: Lumiverse's.
+    h.GENERATION_STARTED({ chatId: "c-idle", generationId: "c1" });
+    await later(10 * 60 * 1000 + 5000, () => h.GENERATION_STOPPED({ chatId: "c-idle", generationId: "c1", content: "" }));
+    const idleStop = took();
+    // Words came a minute before the stop: not idle for ten minutes.
+    h.GENERATION_STARTED({ chatId: "c-word", generationId: "d1" });
+    Date.now = () => realNow.call(Date) + 9 * 60 * 1000;
+    h.STREAM_TOKEN_RECEIVED({ chatId: "c-word", generationId: "d1", token: "Rain", type: "content" });
+    Date.now = realNow;
+    await later(10 * 60 * 1000, () => h.GENERATION_STOPPED({ chatId: "c-word", generationId: "d1", content: "Rain" }));
+    const wordStop = took();
+    // Group chat: Tobin's reply failed and Lumiverse removed it.
+    h.GENERATION_STARTED({ chatId: "grp", generationId: "e1", characterId: "char-t", characterName: "Tobin" });
+    h.GENERATION_ENDED({ chatId: "grp", generationId: "e1", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const removed = took();
+    // Group chat: Tobin's reply is still the newest message, so Regenerate.
+    newest = { ok: true, role: "assistant", characterId: "char-t" };
+    h.GENERATION_STARTED({ chatId: "grp2", generationId: "f1", characterId: "char-t", characterName: "Tobin" });
+    h.GENERATION_ENDED({ chatId: "grp2", generationId: "f1", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const kept = took();
+    // The backend cannot say: Regenerate, as before.
+    newest = { ok: false, why: "no permission" };
+    h.GENERATION_STARTED({ chatId: "grp3", generationId: "g1", characterId: "char-t", characterName: "Tobin" });
+    h.GENERATION_ENDED({ chatId: "grp3", generationId: "g1", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const unknown = took();
+    // Outside a group chat the bar is not there, and nothing is asked.
+    document.querySelector("._bar_x1_2").remove();
+    newest = { ok: true, role: "user", characterId: "" };
+    h.GENERATION_STARTED({ chatId: "solo", generationId: "h1", characterId: "char-m", characterName: "Mira" });
+    h.GENERATION_ENDED({ chatId: "solo", generationId: "h1", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const solo = took();
+    return { yourStop, earlyStop, idleStop, wordStop, removed, kept, unknown, solo };
+  });
+  await page.close();
+  check("a stop you pressed after ten minutes is not retried", out.yourStop === "", out);
+  check("a stop soon after the start is read as yours", out.earlyStop === "", out);
+  check("a stop after ten minutes with no words, and no press, is retried", out.idleStop === "regenerate", out);
+  check("a stop soon after the last word is read as yours", out.wordStop === "", out);
+  check("a group reply Lumiverse removed is tried again with that character's button", out.removed === "tobin", out);
+  check("a group reply still in the chat is tried again with Regenerate", out.kept === "regenerate", out);
+  check("with no answer from the backend, Regenerate is used", out.unknown === "regenerate", out);
+  check("outside a group chat, Regenerate is used", out.solo === "regenerate", out);
+  check("no console errors", errors.length === 0, errors);
+}
+
 // ---- the pop-up stays clear of the input area ----
 // The pop-up for a retry sits just above Lumiverse's input area: the box you
 // type in and the row of buttons over it. Pinned to the bottom of the screen,

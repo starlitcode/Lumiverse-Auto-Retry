@@ -191,7 +191,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.28.1";
+const VERSION = "5.28.2";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -9372,6 +9372,13 @@ export function setup(ctx, opts) {
             // The reply that was running when you pressed Stop. Its ending is left
             // alone, whenever it comes and whatever it says.
             stoppedByYou: "",
+            // When the reply last showed it was alive: its start, or its last word
+            // or thought. See LUMIVERSE_IDLE_MS.
+            aliveAt: 0,
+            // The character the reply in the air is written as, from its start: id
+            // and name. Empty outside a group chat's reply. See speakerButton.
+            speakerId: "",
+            speakerName: "",
             // The question out to the backend about how a reply ended, or null.
             endAsk: null,
             startWatchdog: null,
@@ -10354,6 +10361,77 @@ export function setup(ctx, opts) {
         }
         return null;
     };
+    // Lumiverse's group member bar has a button for each character, with the
+    // character's name as its title. Pressing one writes a new reply as that
+    // character. The class is Lumiverse's own, kept in its built page.
+    const MEMBER_BUTTON = 'button[class*="_member_"][title]';
+    // In a group chat, Lumiverse deletes a reply that failed before any text
+    // came. Its Regenerate then has no reply of that character's to run again,
+    // and writes the next reply as the group's first character. So when the
+    // newest message in the chat is not a reply by the character the failed
+    // one was for, that character's button in the member bar is pressed
+    // instead. Only the backend can say whose the newest message is. Without
+    // an answer, or with no single button of that name, Regenerate is used.
+    async function speakerButton(chatId) {
+        const s = st(chatId);
+        if (!s.speakerId || !s.speakerName || typeof document === "undefined")
+            return null;
+        let named = [];
+        try {
+            named = Array.from(document.querySelectorAll(MEMBER_BUTTON)).filter((b) => !b.closest(OTHER_UI) && String(b.getAttribute("title") || "").trim() === s.speakerName);
+        }
+        catch (_) {
+            return null;
+        }
+        if (named.length !== 1) {
+            if (named.length > 1)
+                log("retry", "two characters in the group share the name " + s.speakerName + ", so Regenerate is used");
+            return null;
+        }
+        const newest = await askNewest(chatId);
+        if (!newest)
+            return null;
+        if (newest.role === "assistant" && newest.characterId === s.speakerId)
+            return null;
+        return named[0];
+    }
+    // Whose message is newest in a chat: role, and the character of a reply.
+    // Null when the backend cannot say in time.
+    const NEWEST_ASK_MS = 2000;
+    function askNewest(chatId) {
+        return new Promise((resolve) => {
+            if (!backendVersion || !ctx || typeof ctx.sendToBackend !== "function" || typeof ctx.onBackendMessage !== "function")
+                return resolve(null);
+            const requestId = "ar-newest-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+            let off = null;
+            let timer = null;
+            const done = (r) => {
+                try {
+                    off && off();
+                }
+                catch (_) { }
+                clearTimeout(timer);
+                if (r && r.ok)
+                    resolve({ role: String(r.role || ""), characterId: String(r.characterId || "") });
+                else {
+                    if (r && r.why)
+                        log("retry", "could not read whose message is newest, so Regenerate is used:", String(r.why));
+                    resolve(null);
+                }
+            };
+            try {
+                off = ctx.onBackendMessage((msg) => {
+                    if (msg && msg.type === "newest_is" && msg.requestId === requestId)
+                        done(msg);
+                });
+                timer = setTimeout(() => done(null), NEWEST_ASK_MS);
+                ctx.sendToBackend({ type: "newest_reply", requestId: requestId, chatId: chatId });
+            }
+            catch (_) {
+                done(null);
+            }
+        });
+    }
     // Returns which control it clicked, or null if nothing was clicked.
     const fireRetry = () => {
         const picked = pickRetryControl();
@@ -11499,7 +11577,8 @@ export function setup(ctx, opts) {
                 break;
             await new Promise((r) => setTimeout(r, 150));
         }
-        if (pickRetryControl())
+        const member = await speakerButton(chatId);
+        if (member || pickRetryControl())
             await armRefusalNote(chatId, reason, s.attempts);
         // Stop or Cancel can land during that wait, and the click below would
         // restart a reply the user had just called off.
@@ -11518,7 +11597,14 @@ export function setup(ctx, opts) {
         // screen during the click itself would otherwise not be seen until the
         // backstop timer, and the dialog would visibly linger.
         watchForConfirm(before);
-        const via = fireRetry();
+        let via = null;
+        if (member) {
+            hideToast();
+            log("retry", "the failed reply was " + s.speakerName + "'s and Lumiverse removed it, so their button in the group bar is pressed");
+            via = clickHostControl(member) ? "member" : null;
+        }
+        else
+            via = fireRetry();
         if (!via) {
             disarmRefusalNote(chatId);
             clearConfirmWatch();
@@ -11528,7 +11614,9 @@ export function setup(ctx, opts) {
             tellPage(RETRY_OFF_EVENT, chatId);
             return;
         }
-        armStartWatchdog(chatId, via, true);
+        // A member press is not followed by Regenerate or the next swipe: either
+        // would write the reply as the wrong character.
+        armStartWatchdog(chatId, via, via !== "member");
     }
     // ---- several tries at once ----
     // From the second try on, with the setting on, the backend sends the prompt
@@ -12220,6 +12308,7 @@ export function setup(ctx, opts) {
             s.takenOver = false;
             s.othersReply = true;
             s.genId = p.generationId;
+            s.aliveAt = Date.now();
             rememberGeneration(p.generationId, chatId);
             if (!s.live)
                 s.liveSince = Date.now();
@@ -12251,6 +12340,9 @@ export function setup(ctx, opts) {
         s.retryClickAt = 0;
         s.genId = p.generationId;
         s.stoppedByYou = "";
+        s.aliveAt = Date.now();
+        s.speakerId = typeof p.characterId === "string" ? p.characterId : "";
+        s.speakerName = typeof p.characterName === "string" ? p.characterName.trim() : "";
         rememberGeneration(p.generationId, chatId);
         ensureChatName(realId);
         // Whether a reply is in the air, as opposed to which one was last seen.
@@ -12558,6 +12650,7 @@ export function setup(ctx, opts) {
         if (!s.live)
             s.liveSince = Date.now();
         s.live = true;
+        s.aliveAt = Date.now();
         // A token is the proof this setup streams.
         sawWholeReplyAtOnce = false;
         // Matched by shape, not an exact string, so a build that labels these
@@ -12729,7 +12822,10 @@ export function setup(ctx, opts) {
             const key = genKey(genId);
             if (key)
                 s.judged.add(key);
-            if (r.how === "stopped") {
+            if (r.how === "stopped" && lumiverseGaveUp(s, { generationId: genId })) {
+                retryAfterLumiverseGaveUp(chatId);
+            }
+            else if (r.how === "stopped") {
                 log("replies", "the reply was stopped, and this tab did not hear it, so it is left alone");
                 s.attempts = 0;
                 tellPage(RETRY_OFF_EVENT, chatId);
@@ -13083,8 +13179,49 @@ export function setup(ctx, opts) {
         }
         if (s.ignored.has(p.generationId))
             return; // our own abort, not a user stop
+        if (lumiverseGaveUp(s, p)) {
+            retryAfterLumiverseGaveUp(chatId);
+            return;
+        }
         log("replies", "you stopped the reply (" + String(p.generationId) + ")");
         standDown(chatId, true); // a real user stop, so nothing is retried after it
+    }
+    // Lumiverse stops a reply itself when no words or thinking have come for
+    // ten minutes (GENERATION_IDLE_TIMEOUT_MS in its generation registry,
+    // checked once a minute), and reports that as a stop, the same as yours.
+    // A stop after that long with nothing new, with no press of Stop in this
+    // tab, is read as Lumiverse giving up, and retried as stuck or stalled.
+    // The wait here is a little under ten minutes, since the two clocks start
+    // a moment apart.
+    const LUMIVERSE_IDLE_MS = 9.5 * 60 * 1000;
+    function lumiverseGaveUp(s, p) {
+        if (!s.aliveAt || s.othersReply)
+            return false;
+        const gen = genKey(p && p.generationId);
+        if (Date.now() < s.suppressUntil || (gen && s.stoppedByYou === gen))
+            return false;
+        return Date.now() - s.aliveAt >= LUMIVERSE_IDLE_MS;
+    }
+    // Retried the same way as a reply this extension's own waits gave up on:
+    // stuck with no text, stalled after some. A reply cut off partway is
+    // retried only while cut-off replies are on (see onFrozen).
+    function retryAfterLumiverseGaveUp(chatId) {
+        const s = st(chatId);
+        const gotText = String(s.buf || "").trim().length > 0;
+        clearTimers(s);
+        s.live = false;
+        const key = genKey(s.genId);
+        if (key)
+            s.judged.add(key);
+        if (gotText && !cfg.retryOnTruncated) {
+            log("replies", "Lumiverse stopped the reply after ten minutes with no new words, and it was left alone: cut-off replies are switched off");
+            s.attempts = 0;
+            tellPage(RETRY_OFF_EVENT, chatId);
+            return;
+        }
+        log("replies", "Lumiverse stopped the reply after ten minutes with no new words, so it is tried again");
+        s.buf = "";
+        scheduleRetry(chatId, gotText ? "stalled" : "stuck");
     }
     // Backup for the user's Stop press: if the host's GENERATION_STOPPED event is
     // late or never fires, catch the click on the stop button itself and stand
