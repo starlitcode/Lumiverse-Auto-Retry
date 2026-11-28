@@ -1311,7 +1311,10 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             if (!spindle.chat || typeof spindle.chat.getMessages !== 'function')
                 return say({ ok: false, why: 'this version of Lumiverse does not let an extension read a chat' });
             try {
-                const list = await spindle.chat.getMessages(String(payload.chatId || ''));
+                // Only the newest message is wanted, so a long chat is not read whole.
+                // A Lumiverse without the option sends every message, and the newest
+                // is still the last.
+                const list = await spindle.chat.getMessages(String(payload.chatId || ''), { tail: 1 });
                 const last = Array.isArray(list) && list.length ? list[list.length - 1] : null;
                 const extra = last && last.extra && typeof last.extra === 'object' ? last.extra : {};
                 return say({ ok: true, role: last ? String(last.role || '') : '', characterId: typeof extra.character_id === 'string' ? extra.character_id : '' });
