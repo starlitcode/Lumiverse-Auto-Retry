@@ -349,6 +349,17 @@ A tab can miss the event that ends a reply, most often on a phone or in a tab le
 - It was stopped, or it finished: it is left alone.
 - The backend did not hear it end either, or did not answer: the reply is stopped and retried as stuck or stalled.
 
+#### When Lumiverse stops a reply itself
+
+Lumiverse stops a reply on its own when no text or thinking has come for ten minutes. It reports that as a stop, the same as when you press Stop.
+
+- A stop that comes after nine and a half minutes or more with nothing new, when you did not press Stop in this tab, is read as Lumiverse giving up.
+- It is retried as stuck, or as stalled when some text had come. A stalled reply is only retried while **It cut off mid-sentence** is on.
+- A stop you press in this tab, with the Stop button or with Escape, is never retried.
+- A stop from another device after ten minutes with nothing new looks the same as Lumiverse's, so it is retried too.
+
+This matters when the waits above are longer than ten minutes, such as with streaming off, or with a wait fitted to a model on your own computer.
+
 With the council on, the council works before the reply's first words. Each step it reports starts the `stuckTimeoutMs` wait again. When a council tool fails, Lumiverse asks you whether to retry it, and that wait is not counted.
 
 ### How long it waits

@@ -36,7 +36,7 @@ declare const spindle: any;
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.28.1';
+const VERSION = '5.28.2';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
@@ -1123,7 +1123,7 @@ async function chatIsTheirs(chatId: string, userId?: string): Promise<string> {
   }
 }
 // The panel messages that name a chat to read, write or add a note to.
-const NAMES_A_CHAT = ['arm_refusal_note', 'try_at_once', 'add_reroll'];
+const NAMES_A_CHAT = ['arm_refusal_note', 'try_at_once', 'add_reroll', 'newest_reply'];
 
 spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) => {
   try {
@@ -1134,6 +1134,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       try { spindle.log.warn('auto-retry: a ' + payload.type + ' was not used: ' + why); } catch (__) {}
       if (payload.type === 'arm_refusal_note') replyTo(userId, { type: 'note_armed', requestId: payload.requestId, armed: false });
       else if (payload.type === 'try_at_once') replyTo(userId, { type: 'at_once', requestId: String(payload.requestId || ''), stage: 'failed', why: why });
+      else if (payload.type === 'newest_reply') replyTo(userId, { type: 'newest_is', requestId: payload.requestId, ok: false, why: why });
       else replyTo(userId, { type: 'reroll_added', requestId: payload.requestId, chatId: String(payload.chatId), ok: false, why: why, changed: false, messageId: '', swipe: 0 });
       return;
     }
@@ -1245,6 +1246,21 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
     // Which build this half is on. Asked on every panel load rather than only
     // announced at startup: this module comes up once and stays up, so a panel
     // opened at any point after that missed the announcement.
+    // Whose message is newest in a chat, for a retry in a group chat: its
+    // role, and the character that wrote it when it is a reply.
+    if (payload.type === 'newest_reply') {
+      const say = (m: any) => replyTo(userId, Object.assign({ type: 'newest_is', requestId: payload.requestId }, m));
+      if (!spindle.chat || typeof spindle.chat.getMessages !== 'function')
+        return say({ ok: false, why: 'this version of Lumiverse does not let an extension read a chat' });
+      try {
+        const list = await spindle.chat.getMessages(String(payload.chatId || ''));
+        const last = Array.isArray(list) && list.length ? list[list.length - 1] : null;
+        const extra = last && last.extra && typeof last.extra === 'object' ? last.extra : {};
+        return say({ ok: true, role: last ? String(last.role || '') : '', characterId: typeof extra.character_id === 'string' ? extra.character_id : '' });
+      } catch (e) {
+        return say({ ok: false, why: 'Auto Retry could not read the chat. Check that the chat_mutation permission is granted (' + sayError(e) + ')' });
+      }
+    }
     // How a reply ended, for a panel whose wait for the ending ran out.
     if (payload.type === 'how_ended') {
       const found = endingFor(String(payload.generationId || ''), userId);
