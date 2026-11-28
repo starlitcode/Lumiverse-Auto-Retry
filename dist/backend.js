@@ -1317,7 +1317,24 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
                 const list = await spindle.chat.getMessages(String(payload.chatId || ''), { tail: 1 });
                 const last = Array.isArray(list) && list.length ? list[list.length - 1] : null;
                 const extra = last && last.extra && typeof last.extra === 'object' ? last.extra : {};
-                return say({ ok: true, role: last ? String(last.role || '') : '', characterId: typeof extra.character_id === 'string' ? extra.character_id : '' });
+                // The character's own name, which the group member bar shows. The
+                // name a reply starts with can be the character's alternate name.
+                let name = '';
+                const wanted = String(payload.characterId || '');
+                if (wanted && spindle.characters && typeof spindle.characters.get === 'function') {
+                    try {
+                        const card = await spindle.characters.get(wanted, userId);
+                        name = card && typeof card.name === 'string' ? card.name.trim() : '';
+                    }
+                    catch (_) { }
+                }
+                return say({
+                    ok: true,
+                    role: last ? String(last.role || '') : '',
+                    messageId: last && last.id != null ? String(last.id) : '',
+                    characterId: typeof extra.character_id === 'string' ? extra.character_id : '',
+                    name: name,
+                });
             }
             catch (e) {
                 return say({ ok: false, why: 'Auto Retry could not read the chat. Check that the chat_mutation permission is granted (' + sayError(e) + ')' });

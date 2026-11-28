@@ -2890,7 +2890,7 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
               registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
       },
       { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 2,
-        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, rateLimitDelayMs: 10 },
+        toast: false, stuckTimeoutMs: 240000, idleTimeoutMs: 90000, pauseWhenFailing: false, rateLimitDelayMs: 10, waitFit: false },
     );
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(100);
@@ -2922,6 +2922,16 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
     Date.now = realNow;
     await later(10 * 60 * 1000, () => h.GENERATION_STOPPED({ chatId: "c-word", generationId: "d1", content: "Rain" }));
     const wordStop = took();
+    // A tab that heard no words while the reply was written, as one in the
+    // background: the stop carries text this tab never saw, so it is yours.
+    h.GENERATION_STARTED({ chatId: "c-away", generationId: "w1" });
+    await later(10 * 60 * 1000 + 5000, () => h.GENERATION_STOPPED({ chatId: "c-away", generationId: "w1", content: "The ferry bell rang twice across the water." }));
+    const awayStop = took();
+    // A council waiting for you to choose is not idle.
+    h.GENERATION_STARTED({ chatId: "c-council", generationId: "k1" });
+    h.COUNCIL_TOOLS_FAILED && h.COUNCIL_TOOLS_FAILED({ chatId: "c-council", generationId: "k1" });
+    await later(10 * 60 * 1000 + 5000, () => h.GENERATION_STOPPED({ chatId: "c-council", generationId: "k1", content: "" }));
+    const councilStop = took();
     // Group chat: Tobin's reply failed and Lumiverse removed it.
     h.GENERATION_STARTED({ chatId: "grp", generationId: "e1", characterId: "char-t", characterName: "Tobin" });
     h.GENERATION_ENDED({ chatId: "grp", generationId: "e1", content: "", error: "Provider stream failed (503): busy" });
@@ -2939,6 +2949,20 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
     h.GENERATION_ENDED({ chatId: "grp3", generationId: "g1", content: "", error: "Provider stream failed (503): busy" });
     await wait(400);
     const unknown = took();
+    // The newest message is an earlier reply of Tobin's, not the failed one:
+    // a new reply as Tobin.
+    newest = { ok: true, role: "assistant", characterId: "char-t", messageId: "m-old", name: "Tobin" };
+    h.GENERATION_STARTED({ chatId: "grp4", generationId: "i1", characterId: "char-t", characterName: "Tobin", targetMessageId: "m-new" });
+    h.GENERATION_ENDED({ chatId: "grp4", generationId: "i1", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const earlier = took();
+    // A character whose reply starts with an alternate name: the bar shows
+    // the character's own name, which the backend reads.
+    newest = { ok: true, role: "user", characterId: "", messageId: "m9", name: "Tobin" };
+    h.GENERATION_STARTED({ chatId: "grp5", generationId: "j1", characterId: "char-t", characterName: "The Ferryman", targetMessageId: "m10" });
+    h.GENERATION_ENDED({ chatId: "grp5", generationId: "j1", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const alternate = took();
     // Outside a group chat the bar is not there, and nothing is asked.
     document.querySelector("._bar_x1_2").remove();
     newest = { ok: true, role: "user", characterId: "" };
@@ -2946,18 +2970,42 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
     h.GENERATION_ENDED({ chatId: "solo", generationId: "h1", content: "", error: "Provider stream failed (503): busy" });
     await wait(400);
     const solo = took();
-    return { yourStop, earlyStop, idleStop, wordStop, removed, kept, unknown, solo };
+    return { yourStop, earlyStop, idleStop, wordStop, awayStop, councilStop, removed, kept, unknown, earlier, alternate, solo };
   });
   await page.close();
   check("a stop you pressed after ten minutes is not retried", out.yourStop === "", out);
   check("a stop soon after the start is read as yours", out.earlyStop === "", out);
   check("a stop after ten minutes with no words, and no press, is retried", out.idleStop === "regenerate", out);
   check("a stop soon after the last word is read as yours", out.wordStop === "", out);
+  check("a stop with text this tab never saw is read as yours", out.awayStop === "", out);
+  check("a stop while a council waits for you is not retried", out.councilStop === "", out);
   check("a group reply Lumiverse removed is tried again with that character's button", out.removed === "tobin", out);
+  check("when the newest message is an earlier reply by the same character, their button is pressed", out.earlier === "tobin", out);
+  check("a character with an alternate name is found by their own name", out.alternate === "tobin", out);
   check("a group reply still in the chat is tried again with Regenerate", out.kept === "regenerate", out);
   check("with no answer from the backend, Regenerate is used", out.unknown === "regenerate", out);
   check("outside a group chat, Regenerate is used", out.solo === "regenerate", out);
   check("no console errors", errors.length === 0, errors);
+  // With the waits for a frozen reply off, a stop Lumiverse made is left.
+  const off = await browser.newPage();
+  await stage(off, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>');
+  await off.addScriptTag({ content: SOURCE, type: "module" });
+  await off.waitForFunction(() => !!window.__setup);
+  const offClicks = await off.evaluate(async () => {
+    const h = {};
+    let clicks = 0;
+    document.querySelector("[data-testid=regenerate]").addEventListener("click", () => clicks++);
+    window.__setup({ events: { on: (n, fn) => { h[n] = fn; return () => {}; } },
+      ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }), registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) } },
+      { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 2, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false });
+    const realNow = Date.now;
+    h.GENERATION_STARTED({ chatId: "c-off", generationId: "o1" });
+    Date.now = () => realNow.call(Date) + 10 * 60 * 1000 + 5000;
+    try { h.GENERATION_STOPPED({ chatId: "c-off", generationId: "o1", content: "" }); await new Promise((r) => setTimeout(r, 300)); } finally { Date.now = realNow; }
+    return clicks;
+  });
+  await off.close();
+  check("with the waits for a frozen reply off, a stop Lumiverse made is left alone", offClicks === 0, offClicks);
 }
 
 // ---- the pop-up stays clear of the input area ----

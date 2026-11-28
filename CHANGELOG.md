@@ -14,8 +14,8 @@ _2026-11-28_
 
 ### Fixed
 
-- **A reply Lumiverse stopped after ten minutes is retried.** Lumiverse stops a reply on its own when no text has come for ten minutes, and reports it as a stop. Auto Retry read that as you pressing Stop, so it did not retry. A stop after that long with nothing new, when you did not press Stop, is now retried as stuck, or as stalled when some text had come. This happened when Auto Retry's own wait was longer than ten minutes, such as with streaming off. See [When Lumiverse stops a reply itself](docs/settings.md#when-lumiverse-stops-a-reply-itself). Reported by a Discord user.
-- **A retry in a group chat is written by the same character.** When a reply failed before any text, Lumiverse deleted it, and the retry pressed regenerate, which wrote the next reply as the group's first character. A retry now presses that character's button in the group member bar when their reply is gone. See [Group chats](docs/buttons.md#group-chats). Reported by a Discord user.
+- **A reply Lumiverse stopped after ten minutes is retried.** Lumiverse stops a reply on its own when no text has come for ten minutes, and reports it as a stop. Auto Retry read that as you pressing Stop, so it did not retry. A stop after that long with nothing new, when you did not press Stop, is now retried as stuck, or as stalled when some text had come. A stop that carries text this tab never saw, or one while a council waits for you, is still read as yours. This happened when Auto Retry's own wait was longer than ten minutes, such as with streaming off. See [When Lumiverse stops a reply itself](docs/settings.md#when-lumiverse-stops-a-reply-itself). Reported by a Discord user.
+- **A retry in a group chat is written by the same character.** When a reply failed before any text, Lumiverse deleted it, and the retry pressed regenerate, which wrote the next reply as the group's first character. A retry now presses that character's button in the group member bar when their reply is gone, found by the character's own name. See [Group chats](docs/buttons.md#group-chats). Reported by a Discord user.
 
 ---
 
