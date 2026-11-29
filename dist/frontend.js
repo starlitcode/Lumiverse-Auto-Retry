@@ -9383,6 +9383,9 @@ export function setup(ctx, opts) {
             speakerMsg: "",
             // A council tool failed and Lumiverse is waiting for you to choose.
             councilWait: false,
+            // The reply last read as stopped by Lumiverse itself, so a late copy
+            // of that stop is not read as yours.
+            gaveUpGen: "",
             // The question out to the backend about how a reply ended, or null.
             endAsk: null,
             startWatchdog: null,
@@ -13208,10 +13211,11 @@ export function setup(ctx, opts) {
         }
         if (s.ignored.has(p.generationId))
             return; // our own abort, not a user stop
-        // A late copy of an ending already dealt with, such as one the backend
-        // told about first.
+        // A late copy of a stop already retried as Lumiverse's, such as one the
+        // backend told about first. Any other stop is yours, even after an
+        // ending, and stands down a retry still waiting.
         const stopKey = genKey(p.generationId);
-        if (stopKey && s.judged.has(stopKey))
+        if (stopKey && stopKey === s.gaveUpGen)
             return;
         if (lumiverseGaveUp(s, p.generationId, typeof p.content === "string" ? p.content : null)) {
             retryAfterLumiverseGaveUp(chatId);
@@ -13260,6 +13264,7 @@ export function setup(ctx, opts) {
         const key = genKey(s.genId);
         if (key)
             s.judged.add(key);
+        s.gaveUpGen = key || "";
         // The waits for a frozen reply switched off mean you want these left.
         const waitOn = Number(gotText ? cfg.idleTimeoutMs : cfg.stuckTimeoutMs) > 0;
         if (!waitOn) {

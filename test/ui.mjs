@@ -2915,6 +2915,14 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
     h.GENERATION_STARTED({ chatId: "c-idle", generationId: "c1" });
     await later(10 * 60 * 1000 + 5000, () => h.GENERATION_STOPPED({ chatId: "c-idle", generationId: "c1", content: "" }));
     const idleStop = took();
+    // The same stop heard twice, as when the backend told about it first:
+    // the second copy does not call off the retry.
+    h.GENERATION_STARTED({ chatId: "c-twice", generationId: "t1" });
+    await later(10 * 60 * 1000 + 5000, () => {
+      h.GENERATION_STOPPED({ chatId: "c-twice", generationId: "t1", content: "" });
+      h.GENERATION_STOPPED({ chatId: "c-twice", generationId: "t1", content: "" });
+    });
+    const twiceStop = took();
     // Words came a minute before the stop: not idle for ten minutes.
     h.GENERATION_STARTED({ chatId: "c-word", generationId: "d1" });
     Date.now = () => realNow.call(Date) + 9 * 60 * 1000;
@@ -2970,12 +2978,13 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
     h.GENERATION_ENDED({ chatId: "solo", generationId: "h1", content: "", error: "Provider stream failed (503): busy" });
     await wait(400);
     const solo = took();
-    return { yourStop, earlyStop, idleStop, wordStop, awayStop, councilStop, removed, kept, unknown, earlier, alternate, solo };
+    return { yourStop, earlyStop, idleStop, twiceStop, wordStop, awayStop, councilStop, removed, kept, unknown, earlier, alternate, solo };
   });
   await page.close();
   check("a stop you pressed after ten minutes is not retried", out.yourStop === "", out);
   check("a stop soon after the start is read as yours", out.earlyStop === "", out);
   check("a stop after ten minutes with no words, and no press, is retried", out.idleStop === "regenerate", out);
+  check("a late copy of Lumiverse's stop does not call off its retry", out.twiceStop === "regenerate", out);
   check("a stop soon after the last word is read as yours", out.wordStop === "", out);
   check("a stop with text this tab never saw is read as yours", out.awayStop === "", out);
   check("a stop while a council waits for you is not retried", out.councilStop === "", out);
