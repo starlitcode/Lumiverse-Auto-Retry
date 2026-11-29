@@ -191,7 +191,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.29.0";
+const VERSION = "5.29.1";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -10491,6 +10491,11 @@ export function setup(ctx, opts) {
                 : "no button in the group bar is named " + (name || "for that character") + ", so Regenerate is used");
             return null;
         }
+        // Lumiverse does nothing for a press on a muted member, and Regenerate
+        // would write as another character. An @mention can still call on a
+        // muted member, so a muted member's reply can need a retry.
+        if (/_memberMuted_/.test(String(named[0].className || "")))
+            return { muted: true, name: name };
         return named[0];
     }
     // The character a reply is written as, and the message it writes into, from
@@ -11704,6 +11709,18 @@ export function setup(ctx, opts) {
         // backstop timer, and the dialog would visibly linger.
         watchForConfirm(before);
         let via = null;
+        if (member && member.muted) {
+            disarmRefusalNote(chatId);
+            clearConfirmWatch();
+            s.expectingStart = 0;
+            s.selfTriggered = false;
+            s.retryClickAt = 0;
+            s.attempts = 0;
+            tellPage(RETRY_OFF_EVENT, chatId);
+            log("retry", "the failed reply was " + member.name + "'s, who is muted in this group, and Lumiverse writes no reply for a muted member from the group bar. Nothing was retried.");
+            showToast("Not retried: " + member.name + " is muted in this group. Unmute them, or @mention them again.", { force: true, kind: "warning" });
+            return;
+        }
         if (member) {
             hideToast();
             log("retry", "the failed reply was " + s.speakerName + "'s and Lumiverse removed it, so their button in the group bar is pressed");
@@ -12432,7 +12449,34 @@ export function setup(ctx, opts) {
         s.othersReply = false;
         s.awaitOther = false;
         s.wholeWatch = viewing(chatId);
-        log("replies", "a reply started (" + String(p.generationId) + "), " + (ours ? "from a retry" : "from you"));
+        // In a group chat, a reply for another character can start while a retry
+        // waits. Lumiverse starts the next @mentioned member as soon as a reply
+        // ends. It is a new message, so the reply the retry was for is still on
+        // screen. A retry works on the newest reply, so it cannot go ahead, and
+        // nothing else on screen says it was called off.
+        const nextMember = !ours &&
+            !!s.timer &&
+            !s.impRetry &&
+            !!s.speakerId &&
+            typeof p.characterId === "string" &&
+            p.characterId !== "" &&
+            p.characterId !== s.speakerId &&
+            !(p.targetMessageId != null && s.speakerMsg && String(p.targetMessageId) === s.speakerMsg);
+        log("replies", "a reply started (" + String(p.generationId) + "), " +
+            (ours ? "from a retry" : nextMember ? "for another character" : "from you"));
+        if (nextMember) {
+            const was = s.speakerName || "the last character";
+            const next = typeof p.characterName === "string" && p.characterName.trim() ? p.characterName.trim() : "another character";
+            log("retry", "the retry of " + was + "'s reply was called off, because Lumiverse started " + next +
+                "'s reply. " + was + "'s reply is still in the chat. Swipe it to try again by hand.");
+            s.pending = false;
+            hideToast();
+            showToast("The retry of " + was + "'s reply was called off, because " + next + "'s reply started. Swipe it to try again.", { force: true, kind: "warning" });
+        }
+        // A retry that was waiting is off, and the reply it was for stays where
+        // it is, so Auto Refine is told it can refine that reply after all.
+        if (!ours && !!s.timer && !s.impRetry && chatId !== NO_CHAT)
+            tellPage(RETRY_OFF_EVENT, chatId);
         if (!ours) {
             // A reply the reader started replaces the one the tries were for.
             if (s.atOnce) {

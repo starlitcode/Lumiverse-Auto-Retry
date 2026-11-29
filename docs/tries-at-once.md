@@ -42,7 +42,7 @@ The same prompt Lumiverse sent for the reply that failed.
 - The tries at once send that copy. The model gets the same request as before, and answers it several times.
 - The failed reply is not in it, the same as when you press reroll yourself.
 - A refusal note, if you use one, is added to it, the same as with a normal retry.
-- When there is no copy, for example after a restart, Lumiverse builds the prompt again, the way it would for a reroll.
+- When there is no copy, for example after a restart, Lumiverse builds the prompt again, the way it would for a reroll. In a group chat, a normal retry is used instead. See [When a normal retry is used](#when-a-normal-retry-is-used).
 - The Log says which of the two was used.
 
 More detail is in [What is sent](#what-is-sent).
@@ -120,7 +120,8 @@ Some errors stop a turn before any text comes back, such as `prohibited_content`
 
 These cases always use a normal retry, even with the setting on. The try is made by pressing the retry button, and the log says why.
 
-- **A group chat with no reply saved.** A reply added by an extension cannot say which character wrote it. A reroll on a reply that is there still goes out at once.
+- **A group chat with no reply saved.** A reply added by an extension cannot say which character wrote it.
+- **A group chat with no copy of the prompt.** When there is no copy, for example after a restart, Lumiverse would build the prompt again as the chat's first character, with no way to name another. The tries could be written as the wrong character. With a copy, the tries still go out at once. See [What prompt it uses](#what-prompt-it-uses).
 - **No reply saved, and no `chats` permission.** Auto Retry reads the chat to see whether it is a group chat, and that needs the `chats` permission.
 - **Nothing to add to.** The chat is empty, or its last message is neither a reply nor yours.
 - **A Lumiverse that cannot send a reply for an extension.**

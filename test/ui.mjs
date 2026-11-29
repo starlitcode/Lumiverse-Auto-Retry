@@ -2963,6 +2963,7 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
           if (msg.type === "get_backend_version") answer({ type: "backend_version", requestId: msg.requestId, version: "test" });
           if (msg.type === "arm_refusal_note") answer({ type: "note_armed", requestId: msg.requestId, armed: false });
           if (msg.type === "newest_reply") answer(Object.assign({ type: "newest_is", requestId: msg.requestId }, newest));
+          if (msg.type === "notify") (window.__notes = window.__notes || []).push(String(msg.text));
         },
         onBackendMessage: (fn) => { backs.push(fn); return () => {}; },
         ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
@@ -3050,6 +3051,31 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
     h.GENERATION_ENDED({ chatId: "grp5", generationId: "j1", content: "", error: "Provider stream failed (503): busy" });
     await wait(400);
     const alternate = took();
+    // Mira is muted. Lumiverse does nothing for a press on her button, and
+    // Regenerate would write as another character, so nothing is pressed.
+    const mira = document.querySelector("[data-testid=mira]");
+    mira.className = "_member_x1_3 _memberMuted_x1_5";
+    newest = { ok: true, role: "user", characterId: "", messageId: "m11", name: "Mira" };
+    h.GENERATION_STARTED({ chatId: "grp6", generationId: "k6", characterId: "char-m", characterName: "Mira", targetMessageId: "m12" });
+    h.GENERATION_ENDED({ chatId: "grp6", generationId: "k6", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const muted = took();
+    mira.className = "_member_x1_3";
+    // The next @mentioned member's reply starts while a retry waits for
+    // Tobin's. It is a new message, so Tobin's retry is called off, and Auto
+    // Refine is told.
+    const offs = [];
+    const onOff = (e) => offs.push(e.detail && e.detail.chatId);
+    window.addEventListener("auto-retry:retry-off", onOff);
+    newest = { ok: true, role: "assistant", characterId: "char-t", messageId: "m20", name: "Tobin" };
+    h.GENERATION_STARTED({ chatId: "grp7", generationId: "n1", characterId: "char-t", characterName: "Tobin", targetMessageId: "m20" });
+    h.GENERATION_ENDED({ chatId: "grp7", generationId: "n1", content: "", error: "Provider stream failed (503): busy" });
+    h.GENERATION_STARTED({ chatId: "grp7", generationId: "n2", characterId: "char-m", characterName: "Mira", targetMessageId: "m21" });
+    await wait(60);
+    const chainedSaid = (window.__notes || []).join(" | ");
+    await wait(340);
+    const chained = took();
+    window.removeEventListener("auto-retry:retry-off", onOff);
     // Outside a group chat the bar is not there, and nothing is asked.
     document.querySelector("._bar_x1_2").remove();
     newest = { ok: true, role: "user", characterId: "" };
@@ -3057,7 +3083,7 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
     h.GENERATION_ENDED({ chatId: "solo", generationId: "h1", content: "", error: "Provider stream failed (503): busy" });
     await wait(400);
     const solo = took();
-    return { yourStop, earlyStop, idleStop, twiceStop, wordStop, awayStop, councilStop, removed, kept, unknown, earlier, alternate, solo };
+    return { yourStop, earlyStop, idleStop, twiceStop, wordStop, awayStop, councilStop, removed, kept, unknown, earlier, alternate, muted, chained, chainedSaid, offs, solo };
   });
   await page.close();
   check("a stop you pressed after ten minutes is not retried", out.yourStop === "", out);
@@ -3072,6 +3098,10 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
   check("a character with an alternate name is found by their own name", out.alternate === "tobin", out);
   check("a group reply still in the chat is tried again with Regenerate", out.kept === "regenerate", out);
   check("with no answer from the backend, Regenerate is used", out.unknown === "regenerate", out);
+  check("a muted member's button is not pressed, and nothing else is", out.muted === "", out);
+  check("the next member's reply starting calls off the retry of the one before", out.chained === "", out);
+  check("and Auto Refine is told the retry is off", out.offs.indexOf("grp7") >= 0, out);
+  check("and a warning says the retry was called off, and why", /called off, because Mira's reply started/.test(out.chainedSaid), out.chainedSaid);
   check("outside a group chat, Regenerate is used", out.solo === "regenerate", out);
   check("no console errors", errors.length === 0, errors);
   // With the waits for a frozen reply off, a stop Lumiverse made is left.
