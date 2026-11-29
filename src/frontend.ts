@@ -202,7 +202,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.28.2";
+const VERSION = "5.29.0";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -5370,13 +5370,26 @@ export function setup(ctx: Ctx, opts?: any) {
   const EVENTLOG_MAX = 40;
   // time is on the reader's own clock, to the millisecond, so lines that land
   // close together still read in order.
-  const eventLog: Array<{ line: string; time: string; text: string; kind: LogKind }> = [];
+  // n numbers each line, so the Log keeps a line's node while it is shown.
+  const eventLog: Array<{ line: string; time: string; text: string; kind: LogKind; n: number }> = [];
+  let eventCount = 0;
   let liveLogEl: HTMLElement | null = null;
   let liveLogBody: HTMLElement | null = null;
   // What the Log tab shows: the lines of every kind left switched on. The
   // debug report reads eventLog itself, so it keeps every line.
   function shownLog(): string[] {
     return eventLog.filter((e) => cfg[LOG_KINDS[e.kind]] !== false).map((e) => e.line);
+  }
+  // The Log as lines, each with a key that stays the same while it is shown.
+  function logViewLines(): { key: string; text: string }[] {
+    const shown = eventLog.filter((e) => cfg[LOG_KINDS[e.kind]] !== false);
+    const hidden = eventLog.length - shown.length;
+    const out: { key: string; text: string }[] = [];
+    if (hidden)
+      out.push({ key: "hidden", text: "(" + hidden + (hidden === 1 ? " line is" : " lines are") + " of a kind you hid. Show in the log, in the settings, chooses what shows.)" });
+    if (!shown.length && !hidden) out.push({ key: "none", text: "(nothing yet)" });
+    for (const e of shown) out.push({ key: "n" + e.n, text: e.line });
+    return out;
   }
   function logViewText(): string {
     const shown = shownLog();
@@ -5400,9 +5413,8 @@ export function setup(ctx: Ctx, opts?: any) {
       const d = new Date();
       const p2 = (n: number) => String(n).padStart(2, "0");
       const time = p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()) + "." + String(d.getMilliseconds()).padStart(3, "0");
-      let text = parts.join(" ");
-      if (text.length > 207) text = text.slice(0, 204) + "...";
-      eventLog.push({ line: time + " " + text, time: time, text: text, kind: kind });
+      const text = parts.join(" ");
+      eventLog.push({ line: time + " " + text, time: time, text: text, kind: kind, n: ++eventCount });
       if (eventLog.length > EVENTLOG_MAX) eventLog.shift();
       if (liveLogBody) renderLiveLog();
     } catch (_) {}
@@ -5683,12 +5695,63 @@ export function setup(ctx: Ctx, opts?: any) {
     if (paintTabs) {
       try { paintTabs(); } catch (_) {}
     }
+    const body: any = liveLogBody;
+    if (liveTab !== "log") body._arLogLines = false;
     if (liveTab === "prompt") return renderPromptView();
     if (liveTab === "stats") return renderStatsView();
     if (liveTab === "replaced") return renderReplacedView();
-    liveLogBody.style.whiteSpace = "pre-wrap";
-    liveLogBody.textContent = logViewText();
-    liveLogBody.scrollTop = liveLogBody.scrollHeight;
+    renderLogLines(body);
+  }
+  // Each line keeps its node while it is shown. A new line opens in, and a
+  // line that goes, as the oldest is dropped, closes out, the same way as a
+  // row under a switch. The Log drawn fresh, as when the tab opens or the
+  // view fades through, shows as it is, with no motion.
+  function renderLogLines(body: any) {
+    const rows = logViewLines();
+    const fresh = !body._arLogLines || body.hasAttribute("data-ar-fading");
+    const still = fresh || noMotion();
+    const atEnd = fresh || body.scrollTop + body.clientHeight >= body.scrollHeight - 4;
+    if (fresh) body.replaceChildren();
+    body._arLogLines = true;
+    body.style.whiteSpace = "normal";
+    const want = new Set(rows.map((r) => r.key));
+    const have = new Map<string, HTMLElement>();
+    for (const c of Array.from(body.children) as any[]) {
+      if (c._arGoing) continue;
+      const key = c.getAttribute("data-ar-n") || "";
+      if (want.has(key)) {
+        have.set(key, c);
+        continue;
+      }
+      c._arGoing = true;
+      if (still) c.remove();
+      else foldAway(c, () => c.remove());
+    }
+    let prev: HTMLElement | null = null;
+    for (const r of rows) {
+      let node = have.get(r.key) || null;
+      if (node && node.textContent !== r.text) node.textContent = r.text;
+      if (!node) {
+        node = document.createElement("div");
+        node.setAttribute("data-ar-n", r.key);
+        node.style.whiteSpace = "pre-wrap";
+        node.textContent = r.text;
+        body.insertBefore(node, prev ? prev.nextSibling : body.firstChild);
+        if (!still) unfold(node, true);
+      }
+      prev = node;
+    }
+    if (!atEnd) return;
+    body.scrollTop = body.scrollHeight;
+    // Held at the newest line while the new one opens.
+    if (still) return;
+    const until = Date.now() + 320;
+    const hold = () => {
+      if (!body.isConnected) return;
+      body.scrollTop = body.scrollHeight;
+      if (Date.now() < until) requestAnimationFrame(hold);
+    };
+    requestAnimationFrame(hold);
   }
 
   // What it has actually been doing, since the tab was opened.
@@ -18032,7 +18095,7 @@ export function setup(ctx: Ctx, opts?: any) {
       });
     } catch (e: any) {
       log("problem", "could not open the settings window", e);
-      notify("Auto Retry could not open its settings window: " + String((e && e.message) || e || "no reason given").slice(0, 200), "error");
+      notify("Auto Retry could not open its settings window: " + String((e && e.message) || e || "no reason given"), "error");
     }
   }
 

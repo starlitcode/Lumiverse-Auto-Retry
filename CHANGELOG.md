@@ -8,6 +8,20 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.29.0
+
+_2026-11-29_
+
+### Changed
+
+- **Log lines come in and go out smoothly.** In the on-screen panel's Log, a new line fades in and slides into place. Once the Log is full, the oldest line fades out while its space closes. This is the same as the Log in Auto Refine. Reduce motion turns it off.
+
+### Fixed
+
+- **Errors are shown in full.** A line in the Log was cut off after about 200 characters, so a long error lost its end. The whole line is shown now. The error kept for a reply that ended in another tab, and the reason kept with a replaced reply, are kept in full too.
+
+---
+
 ## 5.28.2
 
 _2026-11-28_

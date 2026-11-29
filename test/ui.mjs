@@ -842,6 +842,85 @@ console.log("\na refusal note sent with several tries at once is logged as sent"
   check("no console errors", sent.errors.length + none.errors.length === 0, sent.errors.concat(none.errors));
 }
 
+// ---- a long error in the Log ----
+// An error is shown to its last word, however long it is.
+console.log("\na long error in the Log");
+{
+  const tail = "Its last words are here.";
+  const { out, errors } = await inPanel(browser, { settings: { liveLog: true } }, (page) =>
+    page.evaluate(async (tail) => {
+      const wait = () => new Promise((r) => setTimeout(r, 150));
+      window.__handlers.GENERATION_STARTED({ chatId: "c1", generationId: "g1", messageId: "m1" });
+      await wait();
+      window.__handlers.GENERATION_ENDED({ chatId: "c1", generationId: "g1", messageId: "m1", content: "",
+        error: "Provider stream failed (401): Invalid API key. " + "The relay sent a long notice. ".repeat(20) + tail });
+      await wait();
+      const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
+      if (tab) tab.click();
+      await wait();
+      const t = document.body.innerText; return { tab: !!tab, whole: t.includes(tail), seen: t.split("\n").filter((l) => /hard failures, so not/.test(l)) };
+    }, tail),
+  );
+  check("the Log tab was found", out.tab, JSON.stringify(out));
+  check("a long error shows in the Log to its last word", out.whole, JSON.stringify(out));
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- Log lines in and out ----
+// A new line opens in, and the oldest closes out once the Log is full, the
+// same way as in Auto Refine. With Reduce motion both happen at once.
+console.log("\nLog lines in and out");
+for (const [label, viewport, touch] of [["phone", { width: 390, height: 900 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+  for (const [still, zoom] of [[false, 1], [false, 1.25], [false, 0.85], [true, 1]]) {
+    const tag = label + ", zoom " + zoom + (still ? ", Reduce motion" : "");
+    const { out, errors } = await inPanel(browser, { viewport, touch, css: "body{zoom:" + zoom + "}", settings: { liveLog: true, reduceMotion: still } }, (page) =>
+      page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        for (let i = 0; i < 45; i++) window.__handlers.GENERATION_STARTED({ chatId: "c1", generationId: "f" + i, messageId: "m" + i });
+        await new Promise((r) => setTimeout(r, 700));
+        const body = document.getElementById("__lvRetryLogBody");
+        const old = body.querySelector('[data-ar-n^="n"]');
+        // A Log drawn as one block of text has no line of its own to measure.
+        if (!old) return { goes: [0], comes: [0], oldGone: false, lastShown: false, atEnd: false };
+        const tall = (n) => (n && n.isConnected ? n.getBoundingClientRect().height : 0);
+        let added = null;
+        const mo = new MutationObserver((recs) => {
+          for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 && !added) added = n;
+        });
+        mo.observe(body, { childList: true });
+        window.__handlers.GENERATION_STARTED({ chatId: "c1", generationId: "last", messageId: "mlast" });
+        const goes = [];
+        const comes = [];
+        const t0 = performance.now();
+        while (performance.now() - t0 < 600) {
+          await frame();
+          goes.push(tall(old));
+          comes.push(tall(added));
+        }
+        mo.disconnect();
+        const lines = [...body.querySelectorAll('[data-ar-n^="n"]')];
+        return { goes, comes, oldGone: !old.isConnected, lastShown: /last|mlast|reply started/.test(lines[lines.length - 1].textContent), atEnd: body.scrollTop + body.clientHeight >= body.scrollHeight - 2 };
+      }),
+    );
+    const steps = (list) => {
+      let biggest = 0;
+      list.forEach((t, i) => { if (i) biggest = Math.max(biggest, Math.abs(t - list[i - 1])); });
+      return { travel: Math.max(...list) - Math.min(...list), biggest };
+    };
+    const g = steps(out.goes);
+    const c = steps(out.comes);
+    check(tag + ": the oldest line is taken away and the newest is shown, at the end of the Log", out.oldGone && out.lastShown && out.atEnd, JSON.stringify({ oldGone: out.oldGone, lastShown: out.lastShown, atEnd: out.atEnd }));
+    if (still) {
+      check(tag + ": a line goes at once", out.goes[0] === 0, JSON.stringify(out.goes.slice(0, 4)));
+      check(tag + ": a new line shows at once", c.travel === 0, JSON.stringify(out.comes.slice(0, 4)));
+    } else {
+      check(tag + ": the oldest line closes out over several frames", g.travel > 8 && g.biggest < g.travel * 0.6, JSON.stringify(out.goes.map(Math.round)));
+      check(tag + ": a new line opens in over several frames", c.travel > 8 && c.biggest < c.travel * 0.6, JSON.stringify(out.comes.map(Math.round)));
+    }
+    check(tag + ": no console errors", errors.length === 0, errors);
+  }
+}
+
 // ---- hiding kinds of line in the Log ----
 // Each kind of line has its own switch. A hidden line is still kept, so the
 // Log says how many are hidden and Debug info still carries them.
