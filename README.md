@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/retry-banner.png" width="100%" alt="Auto Retry: on a city rooftop at night, a woman holds out her hand under a glowing chat bubble. A ribbon of light loops to it from an old chat bubble coming apart in the sky.">
+  <img src="docs/retry-banner.png" width="100%" alt="Auto Retry: in an arcade at night, a woman in a purple cap and jacket cheers with one fist raised and her other hand on a joystick. Above the game's glowing retry arrow, a gray chat bubble breaks apart into a new white one.">
 </p>
 
 # Auto Retry
