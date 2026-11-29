@@ -34,7 +34,7 @@
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.28.2';
+const VERSION = '5.29.0';
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
 // follow the user between devices. The browser copy is a fast local cache, not
@@ -165,7 +165,7 @@ function cleanReplaced(r) {
     return {
         chatId: String(r.chatId == null ? '' : r.chatId),
         text: text,
-        reason: String(r.reason == null ? '' : r.reason).slice(0, 300),
+        reason: String(r.reason == null ? '' : r.reason),
         at: isFinite(at) && at > 0 ? at : Date.now(),
     };
 }
@@ -557,7 +557,7 @@ function noteEnding(p, userId, how) {
         endings.set(id, {
             who: watcherKey(userId),
             how: how,
-            error: how === 'ended' && p.error ? sayError(p.error).slice(0, 1000) : '',
+            error: how === 'ended' && p.error ? sayError(p.error) : '',
             hasText: typeof p.content === 'string' && p.content.trim().length > 0,
             at: Date.now(),
         });
