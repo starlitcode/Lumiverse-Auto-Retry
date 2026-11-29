@@ -51,6 +51,18 @@ The button is found by the character's own name, so a character with an alternat
 
 For example, a group chat has Mira, then Tobin. You send a message, Tobin's reply fails with an error before any text, and Lumiverse deletes it. Your message is now the newest one, so Auto Retry presses Tobin's button, and the new reply is Tobin's.
 
+### A muted character
+
+Lumiverse writes no reply for a muted character when their button is pressed. An @mention can still call on one. When a muted character's reply fails and Lumiverse deletes it, Auto Retry does not press anything, since **regenerate** would write as another character. A warning says so. Unmute the character, or @mention them again.
+
+### Several characters in a row
+
+When you @mention several characters, Lumiverse writes one reply after another. Each one starts as soon as the one before it ends. A retry only works on the newest reply, so a retry that is still waiting when the next character's reply starts is called off.
+
+- A warning says whose retry was called off, and whose reply started.
+- The reply that failed is still in the chat. Swipe it to try again by hand.
+- Auto Refine is told the retry is off, so it can refine that reply.
+
 ## Setting a button without writing a selector
 
 Each button setting has a **Pick it for me** button next to **Test**.

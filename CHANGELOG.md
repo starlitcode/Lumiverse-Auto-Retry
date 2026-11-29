@@ -8,6 +8,19 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.29.1
+
+_2026-11-29_
+
+### Fixed
+
+- **A retry called off by the next character's reply says so.** When you @mention several characters in a group chat, Lumiverse starts the next one's reply as soon as a reply ends. A retry that was still waiting was called off with no word, and the Log said the reply was from you. A warning now says whose retry was called off and whose reply started. The failed reply is still in the chat, and can be swiped by hand.
+- **Auto Refine refines a reply whose retry was called off.** When any reply that is not the retry calls off a waiting retry, Auto Retry now tells Auto Refine, so the reply it left for the retry is refined after all.
+- **A muted character's reply is not retried as someone else.** When a muted character's reply failed and Lumiverse deleted it, Auto Retry pressed their button in the group bar, which Lumiverse ignores for a muted character. It now presses nothing, and a warning says the character is muted.
+- **Several tries at once in a group chat are not written as the wrong character.** With no copy of the prompt, such as after a restart, the tries were built by Lumiverse as the chat's first character, whoever wrote the reply. In a group chat, a normal retry is now used instead, and the Log says why.
+
+---
+
 ## 5.29.0
 
 _2026-11-29_

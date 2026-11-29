@@ -36,7 +36,7 @@ declare const spindle: any;
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.29.0';
+const VERSION = '5.29.1';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
@@ -828,6 +828,11 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
     from = 'built';
     if (!spindle.generate || typeof spindle.generate.dryRun !== 'function')
       return fail('this Lumiverse cannot build a prompt for an extension');
+    // Lumiverse builds a prompt for an extension as the chat's own card, with
+    // no way to name another. In a group chat the tries would be written as
+    // that card, whoever wrote the reply. A kept prompt is the reply's own.
+    if (read.meta && read.meta.group === true)
+      return fail('this is a group chat, and Lumiverse builds a prompt for an extension as the chat\'s first character, so the tries could be written as the wrong one');
     try {
       // A reroll is built the way a swipe is. A new reply is built the way a
       // normal turn is, from the chat as it stands, ending on your message.

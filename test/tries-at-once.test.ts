@@ -683,11 +683,25 @@ describe("a turn that saved no reply", () => {
     expect(said).toContain("install it as Operator, under Extensions");
   });
 
-  test("a group chat does not stop a reroll on a reply that is there", async () => {
+  test("a group chat does not stop a reroll on a reply that is there, with the prompt it went out with", async () => {
+    const h = boot({ group: true });
+    await h.on(true);
+    await h.run(prompt(), { chatId: "c1" });
+    await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 2 });
+    await h.settle();
+    expect(h.stage("sent")[0].msg.from).toBe("kept");
+    expect(h.quietCalls.length).toBe(2);
+  });
+
+  // Lumiverse builds a prompt for an extension as the chat's own card. In a
+  // group chat that can be another character than the one who wrote the reply.
+  test("in a group chat a prompt is not built, since it could be for the wrong character", async () => {
     const h = boot({ group: true });
     await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 2 });
     await h.settle();
-    expect(h.quietCalls.length).toBe(2);
+    expect(h.dryCalls.length).toBe(0);
+    expect(h.quietCalls.length).toBe(0);
+    expect(h.stage("failed")[0].msg.why).toContain("wrong one");
   });
 });
 
