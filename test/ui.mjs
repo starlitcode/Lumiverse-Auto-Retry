@@ -5888,6 +5888,9 @@ console.log("\ncopy takes everything");
     handlers.GENERATION_STARTED({ chatId: "c", generationId: "g2" });
     handlers.GENERATION_ENDED({ chatId: "c", content: "A finished reply." });
     await frame();
+    // A line that goes closes out over a few frames, and Copy leaves it out,
+    // so the Log is read once it has gone.
+    await new Promise((r) => setTimeout(r, 450));
 
     // Every line the body is showing, so the copy can be held against it.
     const shownLines = () =>

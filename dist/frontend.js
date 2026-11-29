@@ -5725,12 +5725,16 @@ export function setup(ctx, opts) {
         if (!atEnd)
             return;
         body.scrollTop = body.scrollHeight;
-        // Held at the newest line while the new one opens.
+        // Held at the newest line while the new one opens. The hold ends when
+        // another tab is drawn in the body, or it would scroll that tab, or when
+        // a later line starts a hold of its own.
         if (still)
             return;
         const until = Date.now() + 320;
+        const token = {};
+        body._arLogHold = token;
         const hold = () => {
-            if (!body.isConnected)
+            if (!body.isConnected || !body._arLogLines || body._arLogHold !== token)
                 return;
             body.scrollTop = body.scrollHeight;
             if (Date.now() < until)
