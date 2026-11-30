@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.29.2
+
+_2026-11-30_
+
+### Fixed
+
+- **A notification that comes while you are away waits for you.** Lumiverse takes a notification down after a few seconds. One that came while Lumiverse was in the background, while your phone screen was off, or while another window had the focus was gone before you came back. It now waits, and shows when you come back to the page. At most five wait. See [Notifications while you are away](docs/settings.md#notifications-while-you-are-away).
+
+---
+
 ## 5.29.1
 
 _2026-11-29_

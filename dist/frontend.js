@@ -191,7 +191,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.29.1";
+const VERSION = "5.29.2";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -7635,6 +7635,10 @@ export function setup(ctx, opts) {
         catch (_) { }
     }
     const disposers = [];
+    // Notifications that came while nobody was looking, at most five, since
+    // Lumiverse shows no more than that in ten seconds from one extension.
+    const HELD_NOTES = 5;
+    const heldNotes = [];
     // Anything that throws writing away asks first.
     //
     // In the host's dialog where that costs nothing, and on the button itself
@@ -14351,12 +14355,70 @@ export function setup(ctx, opts) {
         const words = String(msg == null ? "" : msg).trim();
         if (!words)
             return;
+        // Lumiverse takes a notification down after a few seconds, whether or not
+        // anybody saw it. One that comes while the page is in the background, or
+        // while another window has the focus, waits until the page is back.
+        if (lookingAway()) {
+            heldNotes.push({ kind: kind, text: words });
+            while (heldNotes.length > HELD_NOTES)
+                heldNotes.shift();
+            return;
+        }
+        sendNote(kind, words);
+    }
+    function sendNote(kind, words) {
         try {
             if (ctx && typeof ctx.sendToBackend === "function")
                 ctx.sendToBackend({ type: "notify", kind: kind, text: words });
         }
         catch (_) { }
     }
+    function lookingAway() {
+        try {
+            if (typeof document === "undefined")
+                return false;
+            if (document.visibilityState === "hidden")
+                return true;
+            return typeof document.hasFocus === "function" && !document.hasFocus();
+        }
+        catch (_) {
+            return false;
+        }
+    }
+    // Not every browser says when the page comes back. An app that shows
+    // Lumiverse inside itself can leave the page marked visible the whole time.
+    // So the window getting the focus back, the page being shown again, and the
+    // first touch or key on it all count as coming back too.
+    function showHeldNotes() {
+        try {
+            if (!heldNotes.length || lookingAway())
+                return;
+            for (const one of heldNotes.splice(0))
+                sendNote(one.kind, one.text);
+        }
+        catch (_) { }
+    }
+    try {
+        if (typeof window !== "undefined" && window.addEventListener && typeof document !== "undefined") {
+            const backOn = ["focus", "pageshow"];
+            for (const t of backOn)
+                window.addEventListener(t, showHeldNotes);
+            document.addEventListener("visibilitychange", showHeldNotes);
+            document.addEventListener("pointerdown", showHeldNotes, true);
+            document.addEventListener("keydown", showHeldNotes, true);
+            disposers.push(() => {
+                try {
+                    for (const t of backOn)
+                        window.removeEventListener(t, showHeldNotes);
+                    document.removeEventListener("visibilitychange", showHeldNotes);
+                    document.removeEventListener("pointerdown", showHeldNotes, true);
+                    document.removeEventListener("keydown", showHeldNotes, true);
+                }
+                catch (_) { }
+            });
+        }
+    }
+    catch (_) { }
     // force is for messages the user has to see to understand what the app is
     // doing right now, like the button picker waiting for a press. Everything
     // else still respects the toast setting.

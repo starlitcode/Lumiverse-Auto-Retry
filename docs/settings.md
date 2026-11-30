@@ -237,6 +237,15 @@ A retry that adds a reroll already leaves the old reply to swipe back to. But re
 - **Clear** drops the one you are looking at.
 - Turn it off with **Keep the reply a retry replaced**, under **How it retries**.
 
+## Notifications while you are away
+
+Lumiverse takes a notification down after a few seconds, whether or not you saw it.
+
+- A notification that comes while Lumiverse is in the background, while your phone screen is off, or while another window has the focus, waits.
+- It shows when you come back to the page.
+- Coming back counts when the page shows again, when its window gets the focus, or at your first tap or key on the page. Some apps that show Lumiverse inside them never say that the page went away.
+- At most five wait, since Lumiverse shows no more than five in ten seconds from one extension. The oldest go first.
+
 ## With Auto Refine
 
 Auto Retry waits a few seconds before a retry. It tells [Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) in the page when it sets a retry, and when it calls one off.
