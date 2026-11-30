@@ -17438,6 +17438,61 @@ console.log("\na reply you stopped is not retried as an error");
 // block, far from the button. So every "?" in the settings finds a row that
 // holds no other "?". Rows under a switch are built either way, so they are
 // in the tree with the switch off.
+// Lumiverse takes a notification down after a few seconds, whether or not
+// anybody saw it. One that comes while the page is in the background waits
+// until the page is back.
+console.log("\na notification that comes while the page is away waits for it");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>' +
+    '<div class="_bar_x1_2"><button class="_member_x1_3 _memberMuted_x1_5" title="Mira" data-testid="mira">M</button>' +
+    '<button class="_member_x1_3" title="Tobin" data-testid="tobin">T</button></div>');
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const h = {};
+    const backs = [];
+    const answer = (m) => setTimeout(() => backs.forEach((fn) => fn(m)), 0);
+    window.__setup(
+      {
+        events: { on: (n, fn) => { h[n] = fn; return () => {}; } },
+        sendToBackend: (msg) => {
+          if (!msg) return;
+          if (msg.type === "get_backend_version") answer({ type: "backend_version", requestId: msg.requestId, version: "test" });
+          if (msg.type === "arm_refusal_note") answer({ type: "note_armed", requestId: msg.requestId, armed: false });
+          if (msg.type === "newest_reply") answer({ type: "newest_is", requestId: msg.requestId, ok: true, role: "user", characterId: "", messageId: "m1", name: "Mira" });
+          if (msg.type === "notify") (window.__notes = window.__notes || []).push(String(msg.text));
+        },
+        onBackendMessage: (fn) => { backs.push(fn); return () => {}; },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 2,
+        toast: false, stuckTimeoutMs: 240000, idleTimeoutMs: 90000, pauseWhenFailing: false, rateLimitDelayMs: 10, waitFit: false },
+    );
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(100);
+    let state = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.__notes = [];
+    h.GENERATION_STARTED({ chatId: "grp1", generationId: "g1", characterId: "char-m", characterName: "Mira", targetMessageId: "m2" });
+    h.GENERATION_ENDED({ chatId: "grp1", generationId: "g1", content: "", error: "Provider stream failed (503): busy" });
+    await wait(400);
+    const hidden = window.__notes.length;
+    state = "visible";
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait(50);
+    return { hidden: hidden, shown: window.__notes.join(" | ") };
+  });
+  check("none is sent while the page is hidden", out.hidden === 0, String(out.hidden));
+  check("and it is sent when the page is back", /muted/i.test(out.shown), out.shown || "nothing");
+  check("no page errors", errors.length === 0, errors.join(" | "));
+  await page.close();
+}
+
 console.log("\nevery description belongs to its own row");
 {
   for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
