@@ -6708,7 +6708,9 @@ console.log("\npop-ups come up and go down");
                     open = { root, onDismiss: () => {}, dismiss: () => back.remove() };
                     return open;
                   },
-                  registerInputBarAction: () => ({ onClick: (fn) => { openWindow = fn; return () => {}; }, destroy: () => {} }) } },
+                  // The settings entry, not Retry with a note, which is in the
+                  // same menu while the floating button is off.
+                  registerInputBarAction: (spec) => ({ onClick: (fn) => { if (!spec || spec.id === "auto-retry-settings") openWindow = fn; return () => {}; }, destroy: () => {} }) } },
           {},
         );
         openWindow();
