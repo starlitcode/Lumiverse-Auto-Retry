@@ -237,7 +237,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.30.0";
+const VERSION = "5.30.1";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -6647,7 +6647,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // A fixed starting width, so whether the button wraps depends on the
     // panel's width and never on how long the words are this second.
     words.setAttribute("data-ar-status-words", "1");
-    words.style.cssText = "flex:1 1 170px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums";
+    words.style.cssText = "flex:1 1 210px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums";
     statusEl.appendChild(dot);
     statusEl.appendChild(words);
     // Retry with a note, on this line because the line is above every tab, so
