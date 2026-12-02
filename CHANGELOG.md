@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.30.1
+
+_2026-12-02_
+
+### Fixed
+
+- **The status line is readable on a phone again.** **Retry with a note** on the status line took room from the words, so a line such as "Retrying in 1m 30s (try 1 of 5)." was cut short with dots on a phone. The button now goes to a line of its own when the words need the room.
+
+---
+
 ## 5.30.0
 
 _2026-12-02_
