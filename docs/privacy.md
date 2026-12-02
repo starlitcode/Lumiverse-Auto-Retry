@@ -50,14 +50,19 @@ With **Several tries at once** on, it also uses these:
 - reading the messages in a chat
 - adding a reroll to a reply, or adding a new reply
 
-### The note sent with a refusal retry
+### The notes sent with a retry
 
-The note is the only thing in the extension that changes what the model is asked. It is off by default.
+A note is the only thing in the extension that changes what the model is asked. There are two kinds:
+
+- **The note sent with a refusal retry.** It is off by default.
+- **A note you type with Retry with a note.** It is sent only when you press **Retry with this note**. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
+
+For both:
 
 - It carries only the text you typed. Your prompt is not read, copied or stored, and nothing is written to your chat.
 - Because it is not a message in your chat, it may not appear in Lumiverse's Prompt Breakdown. The on-screen panel writes a line naming the note on the retry that carried it.
 
-It goes with one refusal retry only, in one chat, and it expires after 45 seconds. Background calls from other extensions and prompt previews never take it. The full list is in [What it never does](detection.md#what-it-never-does).
+Each goes with one retry only, in one chat, and it expires after 45 seconds. Background calls from other extensions and prompt previews never take it. The full list is in [What it never does](detection.md#what-it-never-does).
 
 ### Several tries at once
 

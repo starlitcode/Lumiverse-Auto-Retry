@@ -189,7 +189,7 @@ What the extension is doing as it happens: replies starting, retries and why, re
 - **How each reply ended**: a reply starting and ending, and how it was judged.
 - **Retries**: each retry, the button it pressed, and when it gave up or paused.
 - **Tries sent at once**: the tries sent by Several tries at once, each reply that came back, and the one added.
-- **Refusal notes**: which notes went with a retry, and why a note did not.
+- **Refusal notes**: which notes went with a retry, and why a note did not. A note you sent with **Retry with a note** is shown here too.
 - **Settings and presets**: settings and presets loaded, saved, or moved to and from your account.
 - **Problems and warnings**: something that could not be done, such as a window that would not open.
 
@@ -332,7 +332,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | logReplies | true | Show the lines about how each reply started, ended and was judged in the Log tab. Shown only while `liveLog` is on. |
 | logRetries | true | Show the lines about each retry, the button it pressed, and when it gave up or paused. Shown only while `liveLog` is on. |
 | logAtOnce | true | Show the lines about Several tries at once: the tries sent, each reply that came back, and the one added. Shown only while `liveLog` is on. |
-| logNotes | true | Show the lines about refusal notes: which went with a retry, and why a note did not. Shown only while `liveLog` is on. |
+| logNotes | true | Show the lines about refusal notes: which went with a retry, and why a note did not. A note sent with **Retry with a note** is shown here too. Shown only while `liveLog` is on. |
 | logSetup | true | Show the lines about settings and presets loaded, saved, or moved to and from your account. Shown only while `liveLog` is on. |
 | logProblems | true | Show the lines about something that could not be done, such as a window that would not open. Shown only while `liveLog` is on. |
 | panelPattern | (none) | A faint pattern behind these settings and the on-screen panel: Diamonds, Stripes, Dots, Hearts or Stars. Each section of the settings, the log and the line under the tabs sit on a box over it. |

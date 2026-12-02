@@ -50,6 +50,7 @@ It works with no setup. Everything else is optional.
 
 - **Stop**, or **Cancel** on the retry pop-up, stops it right away. Any waiting retry is dropped, the count resets, and a stopped reply cannot start again by itself.
 - **Cancel** on the pop-up belongs to the extension, so it always works.
+- **Retry with a note**, in the floating button's menu or the **Extras** menu, retries the newest reply once with a note you type. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
 - To switch it off for one chat, or everywhere, see [Turning it off](docs/settings.md#turning-it-off-in-one-chat).
 
 ## Documentation
