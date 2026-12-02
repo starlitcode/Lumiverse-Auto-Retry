@@ -6285,6 +6285,8 @@ console.log("\nlayout is remembered");
     await frame();
     teardown = window.__setup(host, { liveTab: undefined, liveLog: true, toast: false });
     await frame();
+    // Where it lands, once its slide in has ended.
+    await Promise.all(panel().getAnimations().map((a) => a.finished.catch(() => {})));
     const reopened = box();
     const onTab = (() => {
       const b = [...panel().querySelectorAll('[role="tab"]')]
