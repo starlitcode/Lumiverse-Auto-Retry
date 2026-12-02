@@ -191,7 +191,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.29.2";
+const VERSION = "5.30.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -3843,10 +3843,13 @@ function refusalVerdict(text, cfg) {
 // words a stopped reply itself: "The provider declined the response", "The
 // provider blocked the prompt", "stopped the response because of a content
 // filter (content_filter)" and "because it may reproduce protected material".
-// Providers also send "content_filtered". Only used as
+// Providers also send "content_filtered". A proxy can pass on Gemini's own
+// words for a block it gave no reason for: "returned no candidates",
+// "candidate text empty", or a blockReason other than the unspecified one.
+// Only used as
 // a fallback when the user has turned normal error-retries off but still wants
 // refusals caught. Respects the user's phrase lists and the built-ins toggle.
-const REFUSAL_ERROR = /\b(?:prohibited[_ ]?content|content[_ ]?polic(?:y|ies)|safety[_ ]?(?:polic(?:y|ies)|filter|settings?)|response was blocked|blocked (?:by|for) (?:safety|content|moderation)|declined the response|blocked the prompt|reproduce protected material|content[_ ]?filter(?:ed|ing|s)?|moderation|flagged as|violat\w* (?:content|safety|polic)|finish[_ ]?reason["'\s:=]*(?:safety|prohibited|blocklist|recitation)|blocklist)\b/i;
+const REFUSAL_ERROR = /\b(?:prohibited[_ ]?content|content[_ ]?polic(?:y|ies)|safety[_ ]?(?:polic(?:y|ies)|filter|settings?)|response was blocked|blocked (?:by|for) (?:safety|content|moderation)|declined the response|blocked the prompt|reproduce protected material|content[_ ]?filter(?:ed|ing|s)?|moderation|flagged as|violat\w* (?:content|safety|polic)|finish[_ ]?reason["'\s:=]*(?:safety|prohibited|blocklist|recitation)|blocklist|(?:returned|got|had) no candidates?|no candidates? (?:was |were )?returned|candidate text (?:was |is )?empty|block[_ ]?reason["'\s:=]*(?!block_reason_unspecified)[a-z]\w*)\b/i;
 // How long a provider said to wait, in milliseconds, or 0 when it did not say.
 // Free and shared tiers usually do: the number is in the Retry-After header and
 // in the error body next to it, and it is the only figure here that is not a

@@ -704,6 +704,10 @@ describe("refusal detection on error text", () => {
       "OpenRouter generation failed: The provider declined the response (cyber). No explanation was provided.",
       "Google generation failed: The provider blocked the prompt (SAFETY).",
       "Google generation failed: The provider stopped the response because it may reproduce protected material (recitation).",
+      // Gemini's own words for a block with no reason, as a proxy passes them on.
+      "Gemini API returned no candidates.",
+      "Proxy error: candidate text empty",
+      '{"promptFeedback":{"blockReason":"OTHER"}}',
     ])
       expect({ e, hit: looksLikeRefusalError(e, cfg) }).toEqual({ e, hit: true });
   });
@@ -713,6 +717,8 @@ describe("refusal detection on error text", () => {
       "OpenRouter generation failed: The provider did not complete the response (incomplete).",
       "OpenRouter generation failed: The response reached its output token limit before finishing.",
       "content length mismatch",
+      '{"promptFeedback":{"blockReason":"BLOCK_REASON_UNSPECIFIED"}}',
+      "No candidate models were available for this route.",
     ])
       expect({ e, hit: looksLikeRefusalError(e, cfg) }).toEqual({ e, hit: false });
   });

@@ -352,6 +352,7 @@ Some providers send a refusal as an error instead of reply text. An error about 
 - It is read as a refusal before it is read as an error, so this holds whether **It came back as an error** is on or off.
 - It gets the refusal note, and **Several tries at once** takes it.
 - On the Stats tab it counts as **blocked before it was written**.
+- Gemini's own words for a block that gives no reason count too, when a proxy passes them on: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`.
 - A network error, like a dropped connection, is not a refusal. It is retried as an error.
 
 **Skip hard failures** does the opposite job. An error that will be the same next time is not retried:

@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.30.0
+
+_2026-12-02_
+
+### Added
+
+- **More of Gemini's blocks count as refusals.** A proxy can pass on Gemini's own words for a block that gives no reason: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`. These are now retried as refusals, with the refusal note, and the Stats tab counts them as **blocked before it was written**. See [Refusals that arrive as errors](docs/detection.md#refusals-that-arrive-as-errors).
+
+---
+
 ## 5.29.2
 
 _2026-11-30_
