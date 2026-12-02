@@ -193,6 +193,39 @@ const NOTE_ROLE_OPTIONS = [
   { value: "assistant", label: "Assistant" },
 ];
 const NOTE_ROLES = NOTE_ROLE_OPTIONS.map((o) => o.value);
+// Where a note can go in the prompt, and how each place is offered in the
+// panel. One list for Where the notes go and for the place of a note typed with
+// Retry with a note, so the two always offer the same places.
+const NOTE_PLACE_OPTIONS = [
+  { value: "after", label: "After the last message" },
+  { value: "before", label: "Before the last message" },
+  { value: "start", label: "At the very start" },
+  { value: "end", label: "At the very end" },
+];
+const NOTE_PLACES = NOTE_PLACE_OPTIONS.map((o) => o.value);
+// The names the Log gives a role and a place, from the lists above.
+function roleWord(role: string): string {
+  for (const o of NOTE_ROLE_OPTIONS) if (o.value === role) return o.label;
+  return "System";
+}
+function placeWords(place: string): string {
+  for (const o of NOTE_PLACE_OPTIONS) if (o.value === place) return o.label.toLowerCase();
+  return "after the last message";
+}
+// The role and the place a note typed with Retry with a note goes with, from
+// the settings. A role that is not one of the three is sent as System. An
+// empty place, or one that is not a place, follows Where the notes go, and a
+// broken Where the notes go is read as After the last message, which is what
+// the backend does with it too.
+function handNoteSpec(c: any): { role: string; placement: string } {
+  const role = String(c && c.handNoteRole != null ? c.handNoteRole : "");
+  const own = String(c && c.handNotePlacement != null ? c.handNotePlacement : "");
+  const shared = String(c && c.refusalNotePlacement != null ? c.refusalNotePlacement : "");
+  return {
+    role: NOTE_ROLES.indexOf(role) >= 0 ? role : "system",
+    placement: NOTE_PLACES.indexOf(own) >= 0 ? own : NOTE_PLACES.indexOf(shared) >= 0 ? shared : "after",
+  };
+}
 // Which retry a note starts on, when it does not say. Two, so the first retry
 // re-sends unchanged and a note is only added once a plain re-roll has failed.
 const NOTE_FROM_TRY_DEFAULT = 2;
@@ -246,6 +279,17 @@ const CONFIG = {
   showFloatingToggle: false,
   floatingToggleSize: 44,
   showExtrasToggle: false,
+  // Where Retry with a note can be opened from, besides the floating button's
+  // menu, the settings and the on-screen panel, which always have it. Both on
+  // by default, so it can be found without opening the settings first.
+  noteRetryInExtras: true,
+  noteRetryOnReply: true,
+  // How a note typed with Retry with a note is sent: its role, and its place
+  // in the prompt. An empty place follows Where the notes go, so somebody who
+  // set that for the refusal notes gets the same place here without setting
+  // it twice.
+  handNoteRole: "system",
+  handNotePlacement: "",
 
   // retry budget
   maxRetries: 3,
@@ -790,6 +834,10 @@ const RUNS: Record<string, { title: string; note: string }> = {
     title: "How far it looks",
     note: "What the check is allowed to read. A long reply is real writing rather than a refusal, and the model's own reasoning is not the reply, so neither is treated as one by default.",
   },
+  noteRetry: {
+    title: "Retry with a note",
+    note: "Retry with a note retries the newest reply once, with a note you type. These rows set where it can be opened and how the note is sent. The box has the same two choices.",
+  },
   panelLook: {
     title: "The on-screen panel",
     note: "Whether it is shown, and where it goes.",
@@ -816,7 +864,7 @@ const BULK_RUNS = ["logShow"];
 const SCHEMA: Group[] = [
   {
     title: "Basics",
-    desc: "The main switch, the ways to reach it, and what it shows you while it works.",
+    desc: "The main switch, the ways to reach it, Retry with a note, and what it shows you while it works.",
     fields: [
       {
         key: "enabled",
@@ -884,6 +932,36 @@ const SCHEMA: Group[] = [
         label: "Show a pop-up on each retry",
         type: "bool",
         hint: "A small message that says it is retrying, why, and which try it is. It counts down the wait and has a Cancel button.",
+      },
+      {
+        key: "noteRetryInExtras",
+        run: "noteRetry",
+        label: "Show Retry with a note in the Extras menu",
+        type: "bool",
+        hint: "On by default. An entry in the Extras menu by the chat box. The floating button's menu has it either way.",
+      },
+      {
+        key: "noteRetryOnReply",
+        run: "noteRetry",
+        label: "Show a Retry with a note button on the newest reply",
+        type: "bool",
+        hint: "On by default. A button in the row of buttons on the newest reply, next to Lumiverse's own.",
+      },
+      {
+        key: "handNoteRole",
+        run: "noteRetry",
+        label: "Send your note as",
+        type: "pick",
+        options: NOTE_ROLE_OPTIONS,
+        hint: "System by default. Assistant at the very end is a prefill, which some models refuse.",
+      },
+      {
+        key: "handNotePlacement",
+        run: "noteRetry",
+        label: "Where your note goes",
+        type: "pick",
+        options: [{ value: "", label: "Same as Where the notes go" }].concat(NOTE_PLACE_OPTIONS),
+        hint: "By default, the place set under Where the notes go in Refusal tuning, which is After the last message unless you changed it.",
       },
       {
         key: "liveLog",
@@ -1370,12 +1448,7 @@ const SCHEMA: Group[] = [
         run: "wholeList",
         label: "Where the notes go",
         type: "pick",
-        options: [
-          { value: "after", label: "After the last message" },
-          { value: "before", label: "Before the last message" },
-          { value: "start", label: "At the very start" },
-          { value: "end", label: "At the very end" },
-        ],
+        options: NOTE_PLACE_OPTIONS,
         hint: "Where the notes go in the prompt. After the last message puts them just before the reply. At the very end puts them after everything else.",
       },
       {
@@ -5428,6 +5501,9 @@ export function setup(ctx: Ctx, opts?: any) {
   function syncInputBarActions() {
     if (tornDown) return;
     syncToggleAction();
+    // The button on the newest reply follows its setting from the same places
+    // the Extras entries do: load, save, and the settings closing unsaved.
+    syncReplySlot();
     try {
       const canReg = !!(ctx && (ctx as any).ui && typeof (ctx as any).ui.registerInputBarAction === "function");
       // Each of these is in one place at a time. When the floating button is on
@@ -5450,11 +5526,14 @@ export function setup(ctx: Ctx, opts?: any) {
         { id: "auto-retry-open-panel", label: OPEN_PANEL_LABEL, iconSvg: OPEN_PANEL_ICON },
         openDrawerPanel,
       );
-      // Retry with a note. Always offered, in whichever menu holds the ways
-      // into the extension.
+      // Retry with a note, while Show Retry with a note in the Extras menu is
+      // on. Unlike the entries above, it stays while the floating button is on
+      // screen: it is a thing to do in the chat rather than a way into the
+      // extension's own screens, and it sits by the chat box where you type.
+      // The floating button's menu has it as well.
       syncBarEntry(
         "noteRetry",
-        inExtras,
+        canReg && cfg.noteRetryInExtras !== false,
         { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: NOTE_RETRY_ICON },
         openNoteRetry,
       );
@@ -6312,6 +6391,9 @@ export function setup(ctx: Ctx, opts?: any) {
     bodyEl: HTMLElement;
     stopStatus: () => void;
   } {
+    // The sheet that gives its buttons their tap size on a touch screen. The
+    // panel can come up before the settings ever open.
+    ensurePanelStyle();
     const head = document.createElement("div");
     head.style.cssText =
       // Wraps rather than overflowing. Three tabs plus Copy and Clear fit the
@@ -6551,7 +6633,9 @@ export function setup(ctx: Ctx, opts?: any) {
     statusEl.id = "__lvRetryStatus";
     statusEl.setAttribute("aria-live", "polite");
     statusEl.style.cssText =
-      "flex:none;display:flex;align-items:center;gap:7px;padding:5px 9px;" +
+      // Wraps, so on a narrow panel the button at the end of the line goes to
+      // a line of its own rather than squeezing the words to nothing.
+      "flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px;padding:5px 9px;" +
       "border-bottom:1px solid var(--lumiverse-border,rgba(255,255,255,.18));" +
       "color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
     const dot = document.createElement("span");
@@ -6560,9 +6644,21 @@ export function setup(ctx: Ctx, opts?: any) {
     const words = document.createElement("span");
     // Every digit the same width, so a countdown does not move the words
     // after it each second.
-    words.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums";
+    // A fixed starting width, so whether the button wraps depends on the
+    // panel's width and never on how long the words are this second.
+    words.setAttribute("data-ar-status-words", "1");
+    words.style.cssText = "flex:1 1 170px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums";
     statusEl.appendChild(dot);
     statusEl.appendChild(words);
+    // Retry with a note, on this line because the line is above every tab, so
+    // the button is in the same place whichever tab is open. It is the one
+    // button on the panel that starts a retry, and it opens a box first, so
+    // nothing is retried by pressing it.
+    const noteBtn = tinyBtn(NOTE_RETRY_LABEL);
+    noteBtn.setAttribute("data-ar-note-open", "panel");
+    noteBtn.style.marginLeft = "auto";
+    noteBtn.addEventListener("click", () => openNoteRetry());
+    statusEl.appendChild(noteBtn);
     // Repainted by the shared clock rather than by whatever happened to change,
     // because most of what this says is a number going down on its own with no
     // event behind it.
@@ -7638,6 +7734,36 @@ export function setup(ctx: Ctx, opts?: any) {
     paintNow();
   }
 
+  // Saves one setting on its own, from outside the settings window, such as a
+  // choice in the Retry with a note box. The settings window can be open
+  // behind it with changes that are not saved yet, and those must not be
+  // saved with it: what is written is the window's last saved copy with this
+  // one setting changed. The window's own row shows the new value, and
+  // closing the window without saving keeps it. Returns whether this browser
+  // kept it.
+  function saveOneSetting(key: string, value: any): boolean {
+    if (!modalBaseline) {
+      cfg[key] = value;
+      const kept = saveSaved();
+      saveToAccount();
+      return kept;
+    }
+    const pending: any = {};
+    for (const g of SCHEMA) for (const f of g.fields) pending[f.key] = cfg[f.key];
+    for (const k of Object.keys(modalBaseline)) cfg[k] = modalBaseline[k];
+    cfg[key] = value;
+    modalBaseline[key] = value;
+    const kept = saveSaved();
+    saveToAccount();
+    for (const k of Object.keys(pending)) cfg[k] = pending[k];
+    cfg[key] = value;
+    try {
+      if (fieldSetters[key]) fieldSetters[key](value);
+      applyDeps();
+    } catch (_) {}
+    return kept;
+  }
+
   // Settings marked live are applied as they are typed. Nothing is saved by
   // this: cfg is what the panel is holding, and closing the panel without
   // saving restores the baseline and re-syncs, which puts it back.
@@ -8370,6 +8496,8 @@ export function setup(ctx: Ctx, opts?: any) {
         "showFloatingToggle",
         "floatingToggleSize",
         "showExtrasToggle",
+        "noteRetryInExtras",
+        "noteRetryOnReply",
         "maxRetries",
         "tryAtOnce",
         "tryAtOnceMax",
@@ -8426,6 +8554,11 @@ export function setup(ctx: Ctx, opts?: any) {
         "refusalNotes",
         "refusalNotePlacement",
         "refusalNoteStrictType",
+        // How a note typed with Retry with a note is sent. Kept with the other
+        // note settings, and left out of note presets, which hold only the
+        // refusal notes and where they go.
+        "handNoteRole",
+        "handNotePlacement",
       ],
     },
     {
@@ -11316,17 +11449,22 @@ export function setup(ctx: Ctx, opts?: any) {
         const notes = due.map((n: any) => ({ text: n.text, role: n.role }));
         if (due.length < all.length)
           log("notes", "sending " + due.length + " of " + all.length + " notes; the rest start on a later try");
-        armNotes(chatId, notes, false).then(resolve, () => resolve(false));
+        armNotes(chatId, notes, String(cfg.refusalNotePlacement || "after"), false).then(resolve, () => resolve(false));
       } catch (_) {
         resolve(false);
       }
     });
   }
   // Puts notes in place on the backend for the next prompt built in this chat,
-  // and resolves once the backend says so, or after NOTE_ACK_MS. byHand marks
-  // a note you typed for one retry with Retry with a note, so the Log names it
-  // as yours rather than as a refusal note.
-  function armNotes(chatId: string, notes: Array<{ text: string; role: string }>, byHand: boolean): Promise<boolean> {
+  // at placement, and resolves once the backend says so, or after
+  // NOTE_ACK_MS. byHand marks a note you typed for one retry with Retry with a
+  // note, so the Log names it as yours rather than as a refusal note.
+  function armNotes(
+    chatId: string,
+    notes: Array<{ text: string; role: string }>,
+    placement: string,
+    byHand: boolean,
+  ): Promise<boolean> {
     return new Promise((resolve) => {
       try {
         if (!ctx || typeof (ctx as any).sendToBackend !== "function") return resolve(false);
@@ -11357,7 +11495,7 @@ export function setup(ctx: Ctx, opts?: any) {
           type: "arm_refusal_note",
           chatId: chatId,
           notes: notes,
-          placement: String(cfg.refusalNotePlacement || "after"),
+          placement: placement,
           // A note you typed goes with the retry you asked for, whatever
           // Lumiverse calls it.
           strictType: byHand ? false : !!cfg.refusalNoteStrictType,
@@ -11834,11 +11972,11 @@ export function setup(ctx: Ctx, opts?: any) {
   }
 
   // ---- a retry with a note, started by hand ----
-  // Retry with a note, in the floating button's menu or the Extras menu. You
-  // type a note for one retry of the newest reply. The note goes the same way
-  // as a refusal note: put in place on the backend for this chat, taken by the
-  // next prompt built in it, and taken back if the press starts nothing. It
-  // goes as a System message, in the place Where the notes go sets. The press
+  // Retry with a note. You type a note for one retry of the newest reply. The
+  // note goes the same way as a refusal note: put in place on the backend for
+  // this chat, taken by the next prompt built in it, and taken back if the
+  // press starts nothing. It goes with the role and in the place that Send
+  // your note as and Where your note goes set (see handNoteSpec). The press
   // is the same swipe or regenerate a retry uses. You started it, so the reply
   // that comes back is judged like one you started, with a full set of tries.
   //
@@ -11864,7 +12002,8 @@ export function setup(ctx: Ctx, opts?: any) {
     if (busy()) return busy();
     if (!pickRetryControl())
       return "No swipe or regenerate button is on screen. Open the chat with the reply, then try again.";
-    const armed = await armNotes(chatId, [{ text: note, role: "system" }], true);
+    const spec = handNoteSpec(cfg);
+    const armed = await armNotes(chatId, [{ text: note, role: spec.role }], spec.placement, true);
     if (!armed) {
       disarmRefusalNote(chatId);
       return "The note could not be put in place, so nothing was retried. Try again in a moment.";
@@ -11875,7 +12014,11 @@ export function setup(ctx: Ctx, opts?: any) {
       disarmRefusalNote(chatId);
       return busy();
     }
-    log("notes", 'retrying the newest reply by hand, with your note: "' + note.trim() + '"');
+    log(
+      "notes",
+      'retrying the newest reply by hand, with your note as a ' + roleWord(spec.role) + " message, " +
+        placeWords(spec.placement) + ': "' + note.trim() + '"',
+    );
     s.handNoteAt = Date.now();
     s.expectingStart = Date.now();
     const via = fireRetry();
@@ -11888,6 +12031,150 @@ export function setup(ctx: Ctx, opts?: any) {
     armStartWatchdog(chatId, via, true);
     paintNow();
     return "";
+  }
+
+  // ---- Retry with a note, on the newest reply ----
+  // A button in the row of buttons Lumiverse draws on a message, on the
+  // newest message while it is a finished reply. The row is the host's own:
+  // the bubble mode marks it and leaves a mount in it for extensions, and the
+  // other mode is found from its Edit button. Where neither is there, no
+  // button is drawn. A retry presses the swipe or regenerate button of the
+  // newest message on screen, so the button goes on the same message.
+  //
+  // The button takes the class and the icon size of the first button in the
+  // row, so a theme reaches it the same way it reaches the host's own.
+  const REPLY_SLOT = "data-ar-note-slot";
+  const MESSAGE_EL = "[data-message-id][data-part]";
+  let replyEye: MutationObserver | null = null;
+  let replySoon: any = null;
+  function messageRow(msg: Element): Element | null {
+    try {
+      const pill = msg.querySelector('[data-component="BubbleActions"]');
+      if (pill) return pill.querySelector('[data-spindle-mount="message_actions"]') || pill;
+      const edit = msg.querySelector('button[title="Edit"]');
+      if (edit && edit.parentElement) return edit.parentElement;
+    } catch (_) {}
+    return null;
+  }
+  // The newest message on screen that is not in another extension's part of
+  // the page, or null.
+  function newestMessage(): Element | null {
+    try {
+      const all = document.querySelectorAll(MESSAGE_EL);
+      for (let i = all.length - 1; i >= 0; i--) {
+        const one = all[i];
+        if (one.closest && one.closest(OTHER_UI)) continue;
+        // The row the list draws around a message carries its id too, so the
+        // message itself is the innermost of the two.
+        if (one.querySelector && one.querySelector(MESSAGE_EL)) continue;
+        return one;
+      }
+    } catch (_) {}
+    return null;
+  }
+  function dropReplyButtons(keep?: Element | null) {
+    try {
+      const all = document.querySelectorAll("[" + REPLY_SLOT + "]");
+      for (let i = 0; i < all.length; i++) if (all[i] !== keep) all[i].remove();
+    } catch (_) {}
+  }
+  function fillReplySlot() {
+    if (typeof document === "undefined") return;
+    if (tornDown || cfg.noteRetryOnReply === false) {
+      dropReplyButtons();
+      return;
+    }
+    const msg = newestMessage();
+    // A reply still being written has no row yet, and a message of yours is
+    // not what a retry redoes. A message open for editing has its row taken
+    // away by the host.
+    const ready =
+      !!msg &&
+      msg.getAttribute("data-part") === "character" &&
+      !msg.querySelector('textarea,[contenteditable="true"],[data-spindle-mount="message_edit_actions"]');
+    const row = ready && msg ? messageRow(msg) : null;
+    if (!row) {
+      dropReplyButtons();
+      return;
+    }
+    const have = row.querySelector("[" + REPLY_SLOT + "]");
+    dropReplyButtons(have);
+    if (have) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute(REPLY_SLOT, "1");
+    b.setAttribute("data-ar-note-open", "reply");
+    markOwnUI(b);
+    b.title = NOTE_RETRY_LABEL;
+    b.setAttribute("aria-label", NOTE_RETRY_LABEL);
+    b.innerHTML = NOTE_RETRY_ICON;
+    // The host's own look, read off the first of its buttons in the row.
+    let like: any = null;
+    try {
+      const hostBtns = (row.closest('[data-component="BubbleActions"]') || row).querySelectorAll("button");
+      for (let i = 0; i < hostBtns.length; i++)
+        if (!hostBtns[i].hasAttribute(REPLY_SLOT) && !hostBtns[i].hasAttribute("data-arf-slot")) {
+          like = hostBtns[i];
+          break;
+        }
+    } catch (_) {}
+    if (like) {
+      try {
+        if (like.className) b.className = String(like.className);
+        const ours = b.querySelector("svg");
+        const theirs = like.querySelector("svg");
+        if (ours && theirs)
+          for (const k of ["width", "height", "stroke-width"]) {
+            const v = theirs.getAttribute(k);
+            if (v) ours.setAttribute(k, v);
+          }
+      } catch (_) {}
+    }
+    b.addEventListener("click", (e: any) => {
+      try {
+        e.preventDefault();
+        e.stopPropagation();
+      } catch (_) {}
+      openNoteRetry();
+    });
+    row.appendChild(b);
+  }
+  function fillReplySlotSoon() {
+    if (replySoon) return;
+    replySoon = setTimeout(() => {
+      replySoon = null;
+      fillReplySlot();
+    }, 150);
+  }
+  // Watches the page only while the button is wanted. A message that finishes
+  // changes its data-part, so that is watched as well as messages coming and
+  // going.
+  function syncReplySlot() {
+    if (typeof document === "undefined") return;
+    const want = !tornDown && cfg.noteRetryOnReply !== false;
+    if (want && !replyEye && typeof MutationObserver !== "undefined" && document.body) {
+      try {
+        replyEye = new MutationObserver(() => fillReplySlotSoon());
+        replyEye.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-part"] });
+      } catch (_) {
+        replyEye = null;
+      }
+    } else if (!want && replyEye) {
+      try {
+        replyEye.disconnect();
+      } catch (_) {}
+      replyEye = null;
+    }
+    fillReplySlot();
+  }
+  function stopReplySlot() {
+    if (replySoon) clearTimeout(replySoon);
+    replySoon = null;
+    try {
+      replyEye && replyEye.disconnect();
+    } catch (_) {}
+    replyEye = null;
+    if (typeof document !== "undefined") dropReplyButtons();
   }
 
   // ---- several tries at once ----
@@ -16086,8 +16373,11 @@ export function setup(ctx: Ctx, opts?: any) {
       };
 
       // Rows naming a run go under one heading together. Anything without a
-      // run goes straight into the group, and closes any run above it.
-      const emitFields = (into: HTMLElement) => {
+      // run goes straight into the group, and closes any run above it. Returns
+      // the box of each run, so something built by hand can go in after its
+      // rows.
+      const emitFields = (into: HTMLElement): Record<string, HTMLElement> => {
+        const runEls: Record<string, HTMLElement> = {};
         let open: { key: string; el: HTMLElement } | null = null;
         for (const f of group.fields) {
           const key = f.run;
@@ -16098,6 +16388,7 @@ export function setup(ctx: Ctx, opts?: any) {
           }
           if (!open || open.key !== key) {
             open = { key: key, el: subGroup(into, RUNS[key].title, RUNS[key].note) };
+            runEls[key] = open.el;
             if (BULK_RUNS.indexOf(key) >= 0)
               open.el.appendChild(
                 bulkBar(group.fields.filter((g) => g.run === key && g.type === "bool").map((g) => g.key)),
@@ -16105,6 +16396,7 @@ export function setup(ctx: Ctx, opts?: any) {
           }
           open.el.appendChild(addRow(buildRow(f), f));
         }
+        return runEls;
       };
 
       {
@@ -16114,7 +16406,10 @@ export function setup(ctx: Ctx, opts?: any) {
         const body = document.createElement("div");
         body.style.cssText = "display:none;flex-direction:column;gap:10px";
         if (group.desc) body.appendChild(sectionDesc(group.desc, false));
-        emitFields(body);
+        const runEls = emitFields(body);
+        // The button that opens Retry with a note, under the rows that set how
+        // it works.
+        if (runEls.noteRetry) runEls.noteRetry.appendChild(buildNoteRetryOpenRow());
         const hasExtra = (n: string) =>
           Array.isArray(group.extra) ? group.extra.indexOf(n as any) >= 0 : group.extra === n;
         // Two kinds of thing hang off the end of a section, in this order.
@@ -16820,6 +17115,25 @@ export function setup(ctx: Ctx, opts?: any) {
     paint();
     permPaint = paint;
     return box;
+  }
+
+  // The way into Retry with a note from the settings, shaped like the row
+  // below it for the chat you are in. It holds no setting. The box it opens
+  // sits over this window, which stays open behind it.
+  function buildNoteRetryOpenRow(): HTMLElement {
+    const row = document.createElement("div");
+    row.setAttribute("data-ar-note-open-row", "1");
+    row.style.cssText = "display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap";
+    const label = document.createElement("span");
+    label.textContent = "Retry the newest reply in this chat with a note";
+    label.style.cssText = "flex:1 1 160px;min-width:0;font-size:13.5px";
+    const act = btn(NOTE_RETRY_LABEL, false);
+    act.setAttribute("data-ar-note-open", "settings");
+    act.style.cssText += "min-height:0;padding:5px 12px;font-size:12px;flex:none";
+    act.addEventListener("click", () => openNoteRetry());
+    row.appendChild(label);
+    row.appendChild(act);
+    return row;
   }
 
   // Per-chat on and off, shaped like the rows around it so it does not read as
@@ -18181,12 +18495,18 @@ export function setup(ctx: Ctx, opts?: any) {
   // while the page is open, so closing the dialog by mistake loses nothing.
   // The box is focused by code only after a mouse press. On a touch screen,
   // focus would open the keyboard over the dialog.
+  //
+  // Its two choices, the role and the place, are the settings Send your note
+  // as and Where your note goes. A change here is saved at once, the same as
+  // in the settings, so the next note goes the same way.
   let noteDraft = "";
   function openNoteRetry() {
     if (typeof document === "undefined" || tornDown) return;
     if (closeNoteRetry) {
       try { closeNoteRetry(); } catch (_) {}
     }
+    // For the drawn dropdown arrow and the tap sizes on a touch screen.
+    ensurePanelStyle();
     const overlay = document.createElement("div");
     overlay.id = "__lvRetryNoteDialog";
     markOwnUI(overlay);
@@ -18206,7 +18526,7 @@ export function setup(ctx: Ctx, opts?: any) {
     title.style.cssText = "flex:none;font-size:14px;font-weight:600";
     const desc = document.createElement("div");
     desc.textContent =
-      "Retries the newest reply in this chat once, with this note. The note is sent exactly as typed, as a System message, in the place set under Where the notes go. It is not written to your chat.";
+      "Retries the newest reply in this chat once, with this note. The note is sent exactly as typed, with the role and in the place picked below. It is not written to your chat.";
     desc.style.cssText = "flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-text-muted,rgba(255,255,255,.7))";
     const ta = document.createElement("textarea");
     ta.value = noteDraft;
@@ -18220,7 +18540,54 @@ export function setup(ctx: Ctx, opts?: any) {
       noteDraft = ta.value;
       said.textContent = "";
       said.style.display = "none";
+      said.removeAttribute("data-ar-why");
     });
+    // The two choices. Side by side where there is room for both, and one
+    // above the other on a phone, where each takes the whole width.
+    const picks = document.createElement("div");
+    picks.style.cssText = "display:flex;flex-wrap:wrap;gap:8px 12px;flex:none";
+    const pick = (key: string) => {
+      const f = fieldByKey[key];
+      const wrap = document.createElement("div");
+      wrap.setAttribute("data-ar-note-pick", key);
+      wrap.style.cssText = "display:flex;flex-direction:column;gap:4px;flex:1 1 200px;min-width:0";
+      const name = document.createElement("div");
+      name.id = nextId() + "-name";
+      name.textContent = f.label;
+      name.style.cssText = "font-size:12px;color:var(--lumiverse-text-muted,rgba(255,255,255,.7))";
+      const sel = document.createElement("select");
+      sel.setAttribute("aria-labelledby", name.id);
+      for (const o of f.options || []) {
+        const opt = document.createElement("option");
+        opt.value = o.value;
+        opt.textContent = o.label;
+        sel.appendChild(opt);
+      }
+      sel.value = coerce("pick", cfg[key], (CONFIG as any)[key], f);
+      styleField(sel);
+      sel.style.width = "100%";
+      sel.addEventListener("change", () => {
+        const v = coerce("pick", sel.value, (CONFIG as any)[key], f);
+        if (saveOneSetting(key, v)) {
+          if (said.getAttribute("data-ar-why") === "save") {
+            said.textContent = "";
+            said.style.display = "none";
+            said.removeAttribute("data-ar-why");
+          }
+          return;
+        }
+        // Nothing else on screen says a choice was not kept.
+        said.textContent = "This choice is used for now, but this browser could not save it. Check that it is not blocking site data.";
+        said.style.display = "block";
+        said.setAttribute("data-ar-why", "save");
+        log("problem", "a choice in the Retry with a note box could not be saved in this browser");
+      });
+      wrap.appendChild(name);
+      wrap.appendChild(selectBox(sel));
+      return wrap;
+    };
+    picks.appendChild(pick("handNoteRole"));
+    picks.appendChild(pick("handNotePlacement"));
     // What stopped the retry, when something did. Said here, next to the
     // note, since the dialog stays open for another try.
     const said = document.createElement("div");
@@ -18259,6 +18626,7 @@ export function setup(ctx: Ctx, opts?: any) {
       }
       said.textContent = why;
       said.style.display = "block";
+      said.removeAttribute("data-ar-why");
     });
     // A press that started outside the box and ended outside it closes the
     // dialog. One that started inside, such as a drag to select text, does not.
@@ -18276,6 +18644,7 @@ export function setup(ctx: Ctx, opts?: any) {
     box.appendChild(title);
     box.appendChild(desc);
     box.appendChild(ta);
+    box.appendChild(picks);
     box.appendChild(said);
     box.appendChild(row);
     overlay.appendChild(box);
@@ -19048,6 +19417,7 @@ export function setup(ctx: Ctx, opts?: any) {
       } catch (_) {}
       closeNoteRetry = null;
     }
+    stopReplySlot();
     if (closeResetPicker) {
       try {
         closeResetPicker();
@@ -19192,4 +19562,6 @@ export const __testing = {
   CONFIG,
   SCHEMA,
   MOVED_DEFAULTS,
+  handNoteSpec,
+  NOTE_PLACE_OPTIONS,
 };
