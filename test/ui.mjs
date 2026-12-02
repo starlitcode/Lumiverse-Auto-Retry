@@ -3052,6 +3052,118 @@ console.log("\ncontinuing a cut-off reply");
   check("no console errors", cancel.errors.length === 0, cancel.errors);
 }
 
+// ---- retry with a note ----
+// Retry with a note opens a dialog from the Extras menu. The note typed in it
+// is put in place on the backend, then the retry button is pressed, and the
+// Log shows the note. The box is not focused by code on a touch screen.
+// Checked on a phone and on a laptop.
+console.log("\nretry with a note");
+{
+  const NOTE = "Odile has not read the letter yet. Keep it folded in her coat pocket.";
+  for (const [name, viewport, touch] of [["phone", { width: 380, height: 700 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
+    const { out, errors } = await inPanel(
+      browser,
+      {
+        viewport, touch,
+        body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
+        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+      },
+      (page) =>
+        page.evaluate(async (NOTE) => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const h = window.__handlers;
+          let regen = 0;
+          document.getElementById("regen").addEventListener("click", () => regen++);
+          // The backend answers the arm as it would.
+          const answered = new Set();
+          const answer = setInterval(() => {
+            for (const m of window.__sent)
+              if (m.type === "arm_refusal_note" && m.requestId && !answered.has(m.requestId)) {
+                answered.add(m.requestId);
+                window.__fromBackend({ type: "note_armed", requestId: m.requestId, armed: m.notes.length > 0 });
+              }
+          }, 20);
+          // A finished reply, so the chat is known.
+          h.GENERATION_STARTED({ chatId: "c1", generationId: "g1" });
+          h.GENERATION_ENDED({ chatId: "c1", generationId: "g1", content: "The kettle had boiled dry by the time Odile came back down." });
+          await wait(100);
+          const entry = window.__acts["auto-retry-note"];
+          if (!entry) return { entry: false };
+          entry.cb();
+          await wait(300);
+          const dlg = () => document.getElementById("__lvRetryNoteDialog");
+          const box = dlg().querySelector('[role="dialog"]');
+          const ta = dlg().querySelector("textarea");
+          const focused = document.activeElement === ta;
+          const r = box.getBoundingClientRect();
+          const fits = r.left >= 0 && r.right <= window.innerWidth + 0.5 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5 &&
+            document.documentElement.scrollWidth <= window.innerWidth;
+          const buttons = [...box.querySelectorAll("button")];
+          const minTap = Math.min(...buttons.map((b) => b.getBoundingClientRect().height));
+          const send = buttons.find((b) => b.textContent.trim() === "Retry with this note");
+          const status = () => box.querySelector('[role="status"]').textContent;
+
+          // Nothing typed.
+          send.click();
+          await wait(100);
+          const empty = status();
+          const regenAfterEmpty = regen;
+
+          // A reply being written.
+          ta.value = NOTE;
+          ta.dispatchEvent(new Event("input", { bubbles: true }));
+          h.GENERATION_STARTED({ chatId: "c1", generationId: "g2" });
+          send.click();
+          await wait(150);
+          const busy = status();
+          h.GENERATION_ENDED({ chatId: "c1", generationId: "g2", content: "Odile set the cup down beside the unopened letter." });
+          await wait(100);
+
+          // Closed and opened again: the note is still there.
+          buttons.find((b) => b.textContent.trim() === "Cancel").click();
+          await wait(400);
+          const closed = !dlg();
+          entry.cb();
+          await wait(300);
+          const kept = dlg().querySelector("textarea").value;
+
+          // Sent.
+          const sentBefore = window.__sent.length;
+          [...dlg().querySelectorAll("button")].find((b) => b.textContent.trim() === "Retry with this note").click();
+          await wait(400);
+          const arm = window.__sent.slice(sentBefore).find((m) => m.type === "arm_refusal_note");
+          const closedAfterSend = !dlg();
+          const regenAfterSend = regen;
+          h.GENERATION_STARTED({ chatId: "c1", generationId: "g3" });
+          window.__fromBackend({ type: "note_sent", count: 1 });
+          await wait(100);
+          clearInterval(answer);
+          const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
+          if (tab) tab.click();
+          await wait(150);
+          return { entry: true, focused, fits, minTap, empty, regenAfterEmpty, busy, closed, kept, arm, closedAfterSend, regenAfterSend,
+            log: document.body.innerText };
+        }, NOTE),
+    );
+    check(name + ": Retry with a note is in the Extras menu", out.entry, out);
+    if (!out.entry) continue;
+    check(name + ": the box is " + (touch ? "not focused on a touch screen" : "focused after a mouse"), out.focused === !touch, out.focused);
+    check(name + ": the dialog fits the screen", out.fits, out);
+    check(name + ": its buttons are big enough to tap", out.minTap >= 32, out.minTap);
+    check(name + ": with no note it says so and presses nothing", out.empty === "Write a note first." && out.regenAfterEmpty === 0, out);
+    check(name + ": while a reply is being written it says so", /A reply is being written/.test(out.busy), out.busy);
+    check(name + ": a note closed and opened again is still there", out.closed && out.kept === NOTE, out);
+    check(name + ": the note is put in place for this chat, as typed, as a System message",
+      !!out.arm && out.arm.chatId === "c1" && out.arm.notes.length === 1 && out.arm.notes[0].text === NOTE &&
+        out.arm.notes[0].role === "system" && out.arm.strictType === false, out.arm);
+    check(name + ": then the retry button is pressed once, and the dialog closes", out.regenAfterSend === 1 && out.closedAfterSend, out);
+    check(name + ": the Log shows the note", out.log.includes('retrying the newest reply by hand, with your note: "' + NOTE + '"'), out.log.slice(-1200));
+    check(name + ": the Log names the reply it started, and that the note went",
+      /from your retry with a note/.test(out.log) && /your note was sent with the retry/.test(out.log), out.log.slice(-1200));
+    check(name + ": no console errors", errors.length === 0, errors);
+  }
+}
+
 // ---- a stop Lumiverse made, and a group chat's speaker ----
 // Lumiverse stops a reply itself after ten minutes with no new words, and
 // reports it as a stop. That is retried, while a stop you pressed is not. In
@@ -5644,10 +5756,11 @@ console.log("\nfloat button menu");
     out.ringNearlyUp && out.ringNearlyUp.offset === 0, JSON.stringify(out.ringNearlyUp));
   check("the ring starts at the top rather than at three o'clock",
     out.ringMid && out.ringMid.spins, JSON.stringify(out.ringMid));
-  // Two, because nothing else is switched on here. The panel button joins
-  // them when its setting is on, which the "where the ways into the
-  // extension live" checks cover. This is the floor.
-  check("with its two entries, nothing else being on", out.entries.length === 2, out.entries);
+  // Three, because nothing else is switched on here: settings, Retry with a
+  // note, and hide. The panel button joins them when its setting is on, which
+  // the "where the ways into the extension live" checks cover. This is the
+  // floor.
+  check("with its three entries, nothing else being on", out.entries.length === 3, out.entries);
   check("and neither of them offers to move it, since dragging does that",
     !out.entries.some((t) => /corner|move/i.test(t)), out.entries);
   // The thing someone holding this button is most likely to be after, so it is
@@ -5657,7 +5770,7 @@ console.log("\nfloat button menu");
   // The keys are what the answer comes back as, so they are the contract, not
   // the labels.
   check("its entries carry the keys the answer is read from",
-    out.keys.join(",") === "settings,hide", out.keys);
+    out.keys.join(",") === "settings,note,hide", out.keys);
   // Hide is last whatever else is in the menu, because it is the only entry
   // that closes the menu for good.
   check("and hide is the last of them", out.keys[out.keys.length - 1] === "hide", out.keys);

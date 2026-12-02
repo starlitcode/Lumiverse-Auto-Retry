@@ -594,6 +594,8 @@ To use only your own phrases, turn off **Use the built-in phrase list** and fill
 
 Off by default. Every other retry sends your request again unchanged. This one can add a note you write, for that one try.
 
+A retry you start yourself with **Retry with a note** also carries a note. See [Retrying with a note by hand](#retrying-with-a-note-by-hand).
+
 Turn on **Send a note with a refusal retry** in **Refusal tuning**, and write the note in the box. It is sent exactly as you typed it. Nothing is added, removed or checked.
 
 **You can send up to ten notes.** **+** adds one and **−** removes one. They go out together, in the order you wrote them. An empty note is skipped. If every note is empty, nothing is sent.
@@ -689,6 +691,59 @@ If a note is not working, more words rarely help. Usually the words are wrong, t
 - **At the very start**: before everything, ahead of the card and the chat.
 
 The note is only there for one retry. The next reply is back to your normal prompt, whichever you pick.
+
+## Retrying with a note by hand
+
+You can start a retry of the newest reply yourself, with a note you type for that one retry.
+
+**In short**
+
+- **Retry with a note** is in the floating button's menu. With the floating button off, it is in the **Extras** menu by the chat box.
+- It opens a box for your note. Nothing is retried until you press **Retry with this note**.
+- The note goes with that one retry, the same way as a [refusal note](#sending-a-note-with-the-retry). It is not written to your chat.
+- The Log shows the note you sent.
+
+**What happens, step by step**
+
+1. Choose **Retry with a note**. A box opens. On a phone, the keyboard does not open until you tap the box.
+2. Type your note, and read it over. It is sent exactly as typed.
+3. Press **Retry with this note**.
+4. Auto Retry checks that no reply is being written and no retry is waiting. If one is, the box says so and nothing is retried.
+5. Its backend puts the note in place for this chat.
+6. It presses your swipe or regenerate button, the same one a retry presses. See [Swipe or regenerate](buttons.md#swipe-or-regenerate).
+7. The box closes. The new reply is checked like a reply you started yourself, with all its tries.
+
+If you close the box without sending, what you typed is kept until the page is reloaded.
+
+**What it sends**
+
+Your prompt, unchanged, with your note added as one **System** message. It goes in the place set under **Where the notes go** in **Refusal tuning**, **After the last message** by default. See [Where the note goes](#where-the-note-goes). That row shows while **Send a note with a refusal retry** is on, and the search box finds it while it is off. **Only send them on a regenerate or a swipe** does not apply to it, since you started the retry yourself. **Send a note with a refusal retry** does not need to be on.
+
+**An example**
+
+Bram's last reply opens the cellar door with a key. In your scene, the key is still on its hook by the stove. You choose **Retry with a note** and type:
+
+```
+The cellar key is still on the hook by the stove. Bram has to go back up for it before the door opens.
+```
+
+You press **Retry with this note**. The Log shows:
+
+```
+note is in place for the next retry
+retrying the newest reply by hand, with your note: "The cellar key is still on the hook by the stove. Bram has to go back up for it before the door opens."
+a reply started (gen-8), from your retry with a note
+your note was sent with the retry
+a reply came back fine, 79 chars
+```
+
+**Limits**
+
+- It needs the `interceptor` permission, the same as a refusal note. Without it, the box says so and nothing is retried.
+- It retries the newest reply on screen. In a group chat, that is the newest character's reply.
+- It works while Auto Retry is switched off, since you start it yourself. A reply that comes back wrong is then not retried.
+- If the press starts no reply, the note is taken back, the same as for a refusal note.
+- A note you type is not counted with the refusal notes on the **Stats** tab.
 
 ## Trying it on a reply
 

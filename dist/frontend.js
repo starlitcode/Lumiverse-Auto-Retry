@@ -832,7 +832,7 @@ const SCHEMA = [
                 run: "logShow",
                 label: "Refusal notes",
                 type: "bool",
-                hint: "On by default. Which notes went with a retry, and why a note did not.",
+                hint: "On by default. Which notes went with a retry, and why a note did not. This includes a note sent with Retry with a note.",
             },
             {
                 key: "logSetup",
@@ -4904,6 +4904,9 @@ function iconSvg(body) {
         "</svg>");
 }
 const OPEN_PANEL_ICON = iconSvg('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/>');
+// A speech bubble with a line of writing in it, for Retry with a note.
+const NOTE_RETRY_LABEL = "Retry with a note";
+const NOTE_RETRY_ICON = iconSvg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="10" x2="16" y2="10"/>');
 export function setup(ctx, opts) {
     // cfg is mutable so the settings modal can change it live. Order: code
     // defaults, then GitHub opts, then whatever the user saved in the UI.
@@ -5404,6 +5407,9 @@ export function setup(ctx, opts) {
             // the tab already puts it in the Ctrl+K palette for free, which covers a
             // keyboard without any code here.
             syncBarEntry("openPanel", inExtras && canOpenPanel(), { id: "auto-retry-open-panel", label: OPEN_PANEL_LABEL, iconSvg: OPEN_PANEL_ICON }, openDrawerPanel);
+            // Retry with a note. Always offered, in whichever menu holds the ways
+            // into the extension.
+            syncBarEntry("noteRetry", inExtras, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: NOTE_RETRY_ICON }, openNoteRetry);
         }
         catch (e) {
             // Said once, not on every save: the menu is synced each time settings
@@ -7417,9 +7423,9 @@ export function setup(ctx, opts) {
         floatMenuToken = null;
     }
     // The menu shown by holding or right-clicking the floating button. It holds
-    // the ways into the extension's own screens and hiding the button itself.
-    // Nothing here changes how a reply is retried. The settings panel is the only
-    // place that does.
+    // the ways into the extension's own screens, Retry with a note, and hiding
+    // the button itself. Nothing here changes a setting for how a reply is
+    // retried. The settings panel is the only place that does.
     //
     // Drawn by Lumiverse rather than by us. It arrives in the user's own theme,
     // accent and dark or light mode, clamps itself to the screen, and closes on
@@ -7472,6 +7478,9 @@ export function setup(ctx, opts) {
                     // panel floating it is already on screen, and an entry that opens
                     // what you can see is noise in a menu opened for something else.
                     ...(canOpenPanel() ? [{ key: "panel", label: OPEN_PANEL_LABEL }] : []),
+                    // A retry of the newest reply with a note you type. It opens a
+                    // dialog first, so nothing is retried by choosing it.
+                    { key: "note", label: NOTE_RETRY_LABEL },
                     { key: "line", label: "", type: "divider" },
                     // Last, under everything else, because it is the only entry here
                     // that closes this menu for good.
@@ -7507,6 +7516,9 @@ export function setup(ctx, opts) {
         }
         else if (selectedKey === "panel") {
             openDrawerPanel();
+        }
+        else if (selectedKey === "note") {
+            openNoteRetry();
         }
         else if (selectedKey === "hide") {
             cfg.showFloatingToggle = false;
@@ -9578,6 +9590,9 @@ export function setup(ctx, opts) {
             contPressAt: 0,
             continuing: false,
             contBase: "",
+            // When Retry with a note pressed the retry button, so the start it
+            // causes is named as yours, with your note.
+            handNoteAt: 0,
             // The question out to the backend about how a reply ended, or null.
             endAsk: null,
             startWatchdog: null,
@@ -11433,6 +11448,8 @@ export function setup(ctx, opts) {
     // drop a note the user is still owed. The backend holds one at a
     // time, so one id is enough to describe the whole state.
     let armedNoteChat = null;
+    // Whether the note armed is one you typed with Retry with a note.
+    let armedByHand = false;
     // Take a note back when the click it was armed for never happened. The
     // backend reads an empty list as "nothing armed", so a disarm is the same
     // message carrying nothing. Without it the note sat waiting out its full
@@ -11443,6 +11460,7 @@ export function setup(ctx, opts) {
             if (armedNoteChat == null || String(chatId) !== armedNoteChat)
                 return;
             armedNoteChat = null;
+            armedByHand = false;
             if (!ctx || typeof ctx.sendToBackend !== "function")
                 return;
             ctx.sendToBackend({ type: "arm_refusal_note", chatId: chatId, notes: [] });
@@ -11500,6 +11518,20 @@ export function setup(ctx, opts) {
                 const notes = due.map((n) => ({ text: n.text, role: n.role }));
                 if (due.length < all.length)
                     log("notes", "sending " + due.length + " of " + all.length + " notes; the rest start on a later try");
+                armNotes(chatId, notes, false).then(resolve, () => resolve(false));
+            }
+            catch (_) {
+                resolve(false);
+            }
+        });
+    }
+    // Puts notes in place on the backend for the next prompt built in this chat,
+    // and resolves once the backend says so, or after NOTE_ACK_MS. byHand marks
+    // a note you typed for one retry with Retry with a note, so the Log names it
+    // as yours rather than as a refusal note.
+    function armNotes(chatId, notes, byHand) {
+        return new Promise((resolve) => {
+            try {
                 if (!ctx || typeof ctx.sendToBackend !== "function")
                     return resolve(false);
                 const reqId = "ar-arm-" + Date.now() + "-" + Math.random().toString(36).slice(2);
@@ -11535,10 +11567,13 @@ export function setup(ctx, opts) {
                     chatId: chatId,
                     notes: notes,
                     placement: String(cfg.refusalNotePlacement || "after"),
-                    strictType: !!cfg.refusalNoteStrictType,
+                    // A note you typed goes with the retry you asked for, whatever
+                    // Lumiverse calls it.
+                    strictType: byHand ? false : !!cfg.refusalNoteStrictType,
                     requestId: reqId,
                 });
                 armedNoteChat = String(chatId);
+                armedByHand = byHand;
             }
             catch (_) {
                 resolve(false);
@@ -12020,6 +12055,63 @@ export function setup(ctx, opts) {
         // A member press is not followed by Regenerate or the next swipe: either
         // would write the reply as the wrong character.
         armStartWatchdog(chatId, via, via !== "member");
+    }
+    // ---- a retry with a note, started by hand ----
+    // Retry with a note, in the floating button's menu or the Extras menu. You
+    // type a note for one retry of the newest reply. The note goes the same way
+    // as a refusal note: put in place on the backend for this chat, taken by the
+    // next prompt built in it, and taken back if the press starts nothing. It
+    // goes as a System message, in the place Where the notes go sets. The press
+    // is the same swipe or regenerate a retry uses. You started it, so the reply
+    // that comes back is judged like one you started, with a full set of tries.
+    //
+    // Resolves to "" once the retry button was pressed, or to what stopped it,
+    // in words for the dialog.
+    async function retryWithNote(text) {
+        const note = String(text == null ? "" : text);
+        if (!note.trim())
+            return "Write a note first.";
+        if (permIs("interceptor") === false)
+            return "A note needs the interceptor permission, which is not granted. An admin can approve it under Extensions.";
+        let chatId = lastChatId;
+        if (chatId == null)
+            chatId = await new Promise((done) => askActiveChat(undefined, (r) => done(r.chatId)));
+        if (chatId == null || chatId === NO_CHAT)
+            return "Auto Retry cannot tell which chat is open yet. Send a message in the chat, then try again.";
+        const s = st(chatId);
+        const busy = () => s.live || find(cfg.stopSelector)
+            ? "A reply is being written. Wait for it to finish, then try again."
+            : s.pending || s.timer || s.atOnce || s.expectingStart
+                ? "Auto Retry is already retrying this reply. Wait for it, or press Cancel on its pop-up, then try again."
+                : "";
+        if (busy())
+            return busy();
+        if (!pickRetryControl())
+            return "No swipe or regenerate button is on screen. Open the chat with the reply, then try again.";
+        const armed = await armNotes(chatId, [{ text: note, role: "system" }], true);
+        if (!armed) {
+            disarmRefusalNote(chatId);
+            return "The note could not be put in place, so nothing was retried. Try again in a moment.";
+        }
+        // Asked again, since a reply can start while the note is being put in
+        // place.
+        if (busy()) {
+            disarmRefusalNote(chatId);
+            return busy();
+        }
+        log("notes", 'retrying the newest reply by hand, with your note: "' + note.trim() + '"');
+        s.handNoteAt = Date.now();
+        s.expectingStart = Date.now();
+        const via = fireRetry();
+        if (!via) {
+            s.handNoteAt = 0;
+            s.expectingStart = 0;
+            disarmRefusalNote(chatId);
+            return "The retry button could not be pressed, so the note was taken back.";
+        }
+        armStartWatchdog(chatId, via, true);
+        paintNow();
+        return "";
     }
     // ---- several tries at once ----
     // From the second try on, with the setting on, the backend sends the prompt
@@ -12754,8 +12846,12 @@ export function setup(ctx, opts) {
             p.characterId !== "" &&
             p.characterId !== s.speakerId &&
             !(p.targetMessageId != null && s.speakerMsg && String(p.targetMessageId) === s.speakerMsg);
+        // A retry you started with Retry with a note. It is yours, so it is
+        // counted as a new reply, and the Log says it carries your note.
+        const byHand = !ours && s.handNoteAt > 0 && Date.now() - s.handNoteAt < OURS_WINDOW_MS;
+        s.handNoteAt = 0;
         log("replies", "a reply started (" + String(p.generationId) + "), " +
-            (ownContinue ? "from a continue" : ours ? "from a retry" : nextMember ? "for another character" : "from you"));
+            (ownContinue ? "from a continue" : ours ? "from a retry" : byHand ? "from your retry with a note" : nextMember ? "for another character" : "from you"));
         if (nextMember) {
             const was = s.speakerName || "the last character";
             const next = typeof p.characterName === "string" && p.characterName.trim() ? p.characterName.trim() : "another character";
@@ -15162,6 +15258,8 @@ export function setup(ctx, opts) {
     let closeExpandEditor = null;
     // Same, for the warning that stands in front of the crisis-support check.
     let closeCrisisNotice = null;
+    // Same, for the Retry with a note dialog.
+    let closeNoteRetry = null;
     // A column of checkboxes, one per entry, all ticked to start with. The debug
     // report and the export dialog both offer the same shape of choice, and had
     // the same fifteen lines each to draw it.
@@ -18493,6 +18591,131 @@ export function setup(ctx, opts) {
         // The textarea is not focused, so opening it doesn't pop the
         // on-screen keyboard on mobile. Tap the text when you want to edit.
     }
+    // The dialog for Retry with a note. What was typed and not sent is kept
+    // while the page is open, so closing the dialog by mistake loses nothing.
+    // The box is focused by code only after a mouse press. On a touch screen,
+    // focus would open the keyboard over the dialog.
+    let noteDraft = "";
+    function openNoteRetry() {
+        if (typeof document === "undefined" || tornDown)
+            return;
+        if (closeNoteRetry) {
+            try {
+                closeNoteRetry();
+            }
+            catch (_) { }
+        }
+        const overlay = document.createElement("div");
+        overlay.id = "__lvRetryNoteDialog";
+        markOwnUI(overlay);
+        overlay.setAttribute("data-ar-shade", "1");
+        overlay.style.cssText =
+            "position:fixed;inset:0;z-index:" + Z_OVERLAY + ";display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--lumiverse-modal-backdrop,rgba(0,0,0,.6));font-family:var(--lumiverse-font-family,system-ui)";
+        const box = document.createElement("div");
+        box.setAttribute("role", "dialog");
+        box.setAttribute("data-ar-card", "1");
+        box.setAttribute("aria-modal", "true");
+        box.setAttribute("aria-label", NOTE_RETRY_LABEL);
+        box.tabIndex = -1;
+        box.style.cssText =
+            "display:flex;flex-direction:column;gap:10px;width:min(520px,100%);max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:thin;box-sizing:border-box;padding:14px;background-color:var(--lumiverse-card-bg-solid,rgb(24,20,34));background-image:linear-gradient(var(--lumiverse-bg-elevated,rgba(35,30,48,.9)),var(--lumiverse-bg-elevated,rgba(35,30,48,.9)));border:1px solid var(--lumiverse-border,rgba(255,255,255,.16));border-radius:var(--lumiverse-radius-lg,12px);box-shadow:var(--lumiverse-shadow-xl,0 20px 60px rgba(0,0,0,.5));color:var(--lumiverse-text,#eee)";
+        const title = document.createElement("div");
+        title.textContent = NOTE_RETRY_LABEL;
+        title.style.cssText = "flex:none;font-size:14px;font-weight:600";
+        const desc = document.createElement("div");
+        desc.textContent =
+            "Retries the newest reply in this chat once, with this note. The note is sent exactly as typed, as a System message, in the place set under Where the notes go. It is not written to your chat.";
+        desc.style.cssText = "flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-text-muted,rgba(255,255,255,.7))";
+        const ta = document.createElement("textarea");
+        ta.value = noteDraft;
+        ta.rows = 4;
+        ta.setAttribute("aria-label", "Your note for this retry");
+        ta.placeholder =
+            "Odile has not read the letter yet. Keep it folded in her coat pocket, and end the reply before she opens it.";
+        ta.style.cssText = "flex:none;width:100%;box-sizing:border-box;resize:vertical;min-height:96px;line-height:1.5";
+        styleField(ta);
+        ta.addEventListener("input", () => {
+            noteDraft = ta.value;
+            said.textContent = "";
+            said.style.display = "none";
+        });
+        // What stopped the retry, when something did. Said here, next to the
+        // note, since the dialog stays open for another try.
+        const said = document.createElement("div");
+        said.setAttribute("role", "status");
+        said.style.cssText = "display:none;flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-warning,#f59e0b)";
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;flex:none;flex-wrap:wrap";
+        const cancel = btn("Cancel", false);
+        const send = btn("Retry with this note", true);
+        let sending = false;
+        const onKey = (e) => {
+            if (e && e.key === "Escape")
+                close();
+        };
+        function close() {
+            leaveAway(overlay);
+            try {
+                document.removeEventListener("keydown", onKey);
+            }
+            catch (_) { }
+            if (closeNoteRetry === close)
+                closeNoteRetry = null;
+        }
+        cancel.addEventListener("click", close);
+        send.addEventListener("click", async () => {
+            if (sending)
+                return;
+            sending = true;
+            send.disabled = true;
+            let why = "";
+            try {
+                why = await retryWithNote(ta.value);
+            }
+            catch (e) {
+                why = "The retry could not be started: " + String((e && e.message) || e || "no reason was given");
+            }
+            sending = false;
+            send.disabled = false;
+            if (!why) {
+                noteDraft = "";
+                close();
+                return;
+            }
+            said.textContent = why;
+            said.style.display = "block";
+        });
+        // A press that started outside the box and ended outside it closes the
+        // dialog. One that started inside, such as a drag to select text, does not.
+        let downOutside = false;
+        overlay.addEventListener("pointerdown", (e) => {
+            downOutside = e.target === overlay;
+        });
+        overlay.addEventListener("click", (e) => {
+            if (e.target === overlay && downOutside)
+                close();
+            downOutside = false;
+        });
+        document.addEventListener("keydown", onKey);
+        row.appendChild(cancel);
+        row.appendChild(send);
+        box.appendChild(title);
+        box.appendChild(desc);
+        box.appendChild(ta);
+        box.appendChild(said);
+        box.appendChild(row);
+        overlay.appendChild(box);
+        (document.body || document.documentElement).appendChild(overlay);
+        ensureReadableTree(box);
+        try {
+            if (fromMouse())
+                ta.focus();
+            else
+                box.focus();
+        }
+        catch (_) { }
+        closeNoteRetry = close;
+    }
     // The one setting that is asked about before it is allowed on.
     //
     // Every other switch here changes how replies are judged. This one decides
@@ -19207,6 +19430,11 @@ export function setup(ctx, opts) {
                         return;
                     }
                     if (msg.type === "note_skipped") {
+                        if (armedByHand) {
+                            armedByHand = false;
+                            log("notes", "your note was not sent: " + String(msg.reason || "no reason was given"));
+                            return;
+                        }
                         stats.notesSkipped += 1;
                         stats.lastNoteSkip = String(msg.reason || "unknown");
                         log("notes", "refusal note not sent: " + stats.lastNoteSkip);
@@ -19232,6 +19460,13 @@ export function setup(ctx, opts) {
                         return;
                     }
                     if (msg.type === "note_sent") {
+                        // A note you typed is not a refusal note, so it is not counted
+                        // with them on the Stats tab.
+                        if (armedByHand) {
+                            armedByHand = false;
+                            log("notes", "your note was sent with the retry");
+                            return;
+                        }
                         stats.notesSent += 1;
                         const n = Number(msg.count) || 0;
                         log("notes", "refusal note sent with the retry (" + n + (n === 1 ? " note" : " notes") + ")");
@@ -19318,6 +19553,13 @@ export function setup(ctx, opts) {
             }
             catch (_) { }
             closeCrisisNotice = null;
+        }
+        if (closeNoteRetry) {
+            try {
+                closeNoteRetry();
+            }
+            catch (_) { }
+            closeNoteRetry = null;
         }
         if (closeResetPicker) {
             try {
