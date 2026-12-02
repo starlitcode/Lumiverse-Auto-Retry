@@ -10373,8 +10373,12 @@ export function setup(ctx, opts) {
                         // pattern, and a margin of -1px puts the section where it would be
                         // with no edge. Its width cannot move smoothly: the browser draws an
                         // edge under 1px as 1px, so the last pixel of each went in one step.
+                        // The padding moves at an even speed. A line of text that wraps
+                        // when the padding reaches its last pixel then wraps while
+                        // everything is still moving. With a curve that slows to a stop,
+                        // that wrap came after the rest had settled, as a step of its own.
                         "[data-ar-sec]{border:1px solid transparent;margin:-1px;" +
-                        "transition:padding .24s ease,margin .24s ease,border-color .24s ease}";
+                        "transition:padding .24s linear,margin .24s linear,border-color .24s ease}";
                 (document.head || document.documentElement).appendChild(el);
                 motionStyleEl = el;
             }

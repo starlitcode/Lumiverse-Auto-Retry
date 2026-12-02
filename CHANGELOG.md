@@ -18,6 +18,9 @@ _2026-12-02_
 - **Retry with a note.** A new entry in the floating button's menu, or in the **Extras** menu while the floating button is off. It opens a box where you type a note, and **Retry with this note** retries the newest reply once with that note, as a System message in the place **Where the notes go** sets. The Log shows the note. Nothing is retried until you press the button, and the note is never written to your chat. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
 - **More of Gemini's blocks count as refusals.** A proxy can pass on Gemini's own words for a block that gives no reason: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`. These are now retried as refusals, with the refusal note, and the Stats tab counts them as **blocked before it was written**. See [Refusals that arrive as errors](docs/detection.md#refusals-that-arrive-as-errors).
 
+### Fixed
+
+- **Picking a background pattern lands smoothly.** A label that wrapped onto a second line as the boxes grew did so after everything else had stopped, as a small jump. The boxes now grow at an even speed, so it wraps while they are still moving.
 ---
 
 ## 5.29.2
