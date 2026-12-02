@@ -16,7 +16,8 @@ const SRC = readFileSync(new URL("../src/frontend.ts", import.meta.url), "utf8")
 // forever, or shown forever, with no error anywhere.
 function dependencies(): Array<{ key: string; needs: string[] }> {
   const out: Array<{ key: string; needs: string[] }> = [];
-  const re = /key:\s*"([A-Za-z0-9_]+)",\s*\n\s*needs(?:All)?:\s*\[([^\]]*)\]/g;
+  // A run line may sit between the key and what it needs.
+  const re = /key:\s*"([A-Za-z0-9_]+)",\s*\n(?:\s*run:\s*"[A-Za-z]+",\s*\n)?\s*needs(?:All)?:\s*\[([^\]]*)\]/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(SRC))) {
     out.push({
@@ -96,9 +97,13 @@ describe("a row that hangs off a switch", () => {
     expect(deps.length).toBeGreaterThanOrEqual(7);
   });
 
+  // An entry written key=value waits on one choice of a list rather than on a
+  // switch. The key is what has to be a real setting.
+  const keyOf = (n: string) => (n.indexOf("=") < 0 ? n : n.slice(0, n.indexOf("=")));
+
   test("every switch named is a real setting", () => {
     const missing = deps.flatMap((d) =>
-      d.needs.filter((n) => !(n in CONFIG)).map((n) => d.key + " needs " + n),
+      d.needs.filter((n) => !(keyOf(n) in CONFIG)).map((n) => d.key + " needs " + n),
     );
     expect(missing).toEqual([]);
   });
@@ -110,10 +115,27 @@ describe("a row that hangs off a switch", () => {
     // empty there means off.
     const notBool = deps.flatMap((d) =>
       d.needs
+        .filter((n) => n.indexOf("=") < 0)
         .filter((n) => CONFIG[n] !== "true" && CONFIG[n] !== "false" && CONFIG[n] !== '""')
         .map((n) => d.key + " needs " + n + ", which defaults to " + CONFIG[n]),
     );
     expect(notBool).toEqual([]);
+  });
+
+  test("a row waiting on a choice names a list and one of its choices", () => {
+    // A typo in the choice would leave the row hidden for good, since no pick
+    // in the list could ever match it.
+    const choices = deps.flatMap((d) => d.needs.filter((n) => n.indexOf("=") >= 0).map((n) => ({ row: d.key, n })));
+    expect(choices.length).toBeGreaterThan(0);
+    const bad = choices.filter(({ n }) => {
+      const key = keyOf(n);
+      const value = n.slice(key.length + 1);
+      const at = SRC.indexOf('key: "' + key + '",', SRC.indexOf("const SCHEMA"));
+      if (at < 0) return true;
+      const field = SRC.slice(at, SRC.indexOf("\n      },", at));
+      return !/type: "pick"/.test(field) || field.indexOf('{ value: "' + value + '"') < 0;
+    });
+    expect(bad).toEqual([]);
   });
 
   test("nothing hangs off itself", () => {
@@ -140,7 +162,7 @@ describe("a row that hangs off a switch", () => {
     for (const d of deps) {
       const mine = required.get(d.key) as Set<string>;
       for (const n of d.needs) {
-        const parent = required.get(n);
+        const parent = required.get(keyOf(n));
         if (!parent) continue; // the switch is always on screen, so nothing to inherit
         for (const p of parent) {
           if (!mine.has(p)) bad.push(d.key + " hangs off " + n + " but does not require " + p);

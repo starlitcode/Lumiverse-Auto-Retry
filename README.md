@@ -30,6 +30,7 @@ Also:
 - Every retry waits a little longer than the last, and longer again when the server says it is busy.
 - All the reasons share one retry limit, so no reply is retried more than you allow, and it can never loop forever.
 - (optional, off by default) From the second try, it can ask for several replies at the same time and keep the first good one. See [Several tries at once](docs/tries-at-once.md).
+- (optional, off by default) A cut-off reply can be finished with Lumiverse's own **Continue** instead of retried. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
 - An impersonation you start with **Impersonate** is tried again when it errors, is refused, comes back blank, is broken or is clearly cut off. What you had typed is put back first. See [Impersonations](docs/detection.md#impersonations).
 
 ## Install

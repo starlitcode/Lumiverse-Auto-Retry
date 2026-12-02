@@ -170,10 +170,12 @@ const RETRY_OFF_EVENT = "auto-retry:retry-off";
 // it, a reply about to be retried was being refined.
 const JUDGING_EVENT = "auto-retry:judging";
 const JUDGED_EVENT = "auto-retry:judged";
-function tellPage(name: string, chatId: string) {
+// A retry that is a continue says so with continue: true on its detail, so
+// Auto Refine can name it as one. The chat id is the only field it needs.
+function tellPage(name: string, chatId: string, extra?: Record<string, any>) {
   try {
     if (typeof window !== "undefined" && typeof CustomEvent === "function")
-      window.dispatchEvent(new CustomEvent(name, { detail: { chatId: String(chatId) } }));
+      window.dispatchEvent(new CustomEvent(name, { detail: Object.assign({}, extra || {}, { chatId: String(chatId) }) }));
   } catch (_) {}
 }
 // The roles a note may carry, and how each is offered in the panel. One list,
@@ -328,6 +330,15 @@ const CONFIG = {
   retryOnLoop: true, // a word or phrase repeated over and over to the end of the reply, a few sentences said again and again, a short pattern repeated many times, or words with no punctuation running on to the end (see loopVerdict)
   retryOnLoopThinking: false, // the thinking is stuck repeating, even when the reply after it looks fine (see thinkingProblem)
   retryOnTruncated: true, // final content present but cut off mid-sentence (structural heuristic, see looksTruncated)
+  // What a reply caught as cut off gets: "retry" starts it over, the same as
+  // any other bad reply, and "continue" presses Lumiverse's own Continue, so
+  // the model finishes the same reply and the text it wrote stays. A reply
+  // cut off inside its thinking is retried either way, since a continue would
+  // only write more thinking.
+  cutOffAction: "retry",
+  // The most continues in a row for one reply. Past it, the reply is retried
+  // from the start. Continues are not tries, so this is its own limit.
+  continueMax: 2,
   // Also treat "the reply stops on a letter" as cut off. The test for an
   // ending reads any script's punctuation, and an emoji, so a scene closing on
   // a Japanese, Chinese, Greek or Arabic period has an ending. What is left
@@ -396,6 +407,10 @@ const CONFIG = {
   // extra button labels Auto Retry may press on a dialog that appears after it
   // clicks retry. One per line. Blank means the built-in list only.
   confirmButtonLabels: "",
+
+  // Lumiverse's own mark on its Continue action first, then its English
+  // label. Pressed to continue a cut-off reply, while that is picked.
+  continueSelector: '[data-composer-action="continue"] button, button[title="Continue"]',
 
   stopSelector:
     '[aria-label="Stop generation"], button[aria-label*="stop" i], button[title*="stop" i], [class*="_sendBtnStop_"]',
@@ -711,6 +726,9 @@ interface Field {
   // It also keeps a chain honest. A row whose parent row is itself hidden has
   // to name the parent's switch as well as its own, or it is left on screen
   // with nothing above it, describing a setting that is not there.
+  //
+  // An entry written key=value waits on a list rather than a switch: it is met
+  // while that choice is picked, such as "cutOffAction=continue".
   needsAll?: string[];
 }
 type ExtraKind = "refusalTester" | "notePresets";
@@ -783,6 +801,10 @@ const RUNS: Record<string, { title: string; note: string }> = {
   broken: {
     title: "Broken replies",
     note: "A reply from a model that broke down: one character over and over, a jumble, the prompt's own format written into the reply, or a loop. A reply like this is never worth keeping, so all of these are on by default.",
+  },
+  cutOff: {
+    title: "Replies cut off",
+    note: "A reply that stops partway. When a reply is cut off picks what happens next: a retry starts the reply over, and a continue asks the model to finish it.",
   },
   frozen: {
     title: "Replies that freeze",
@@ -1149,12 +1171,37 @@ const SCHEMA: Group[] = [
       },
       {
         key: "retryOnTruncated",
+        run: "cutOff",
         label: "It cut off mid-sentence",
         type: "bool",
         hint: "Retry when a reply stops partway, such as an open quote, an unclosed asterisk, or a trailing comma.",
       },
       {
+        key: "cutOffAction",
+        run: "cutOff",
+        needs: ["retryOnTruncated"],
+        label: "When a reply is cut off",
+        type: "pick",
+        options: [
+          { value: "retry", label: "Retry it" },
+          { value: "continue", label: "Continue it" },
+        ],
+        hint: "Retry it starts the reply over. Continue it presses Lumiverse's Continue, so the model finishes the same reply. A reply cut off in its thinking is always retried.",
+      },
+      {
+        key: "continueMax",
+        run: "cutOff",
+        needsAll: ["retryOnTruncated", "cutOffAction=continue"],
+        label: "Most continues in a row",
+        type: "num",
+        int: true,
+        min: 1,
+        max: 5,
+        hint: "The default is " + def("continueMax") + ". A reply still cut off after this many continues is retried from the start.",
+      },
+      {
         key: "retryOnNoPunct",
+        run: "cutOff",
         label: "It stops on a word, with nothing after it",
         type: "bool",
         hint: "On by default. Catches a reply that ends on a word with no punctuation after it. An emoji or any punctuation counts as an ending.",
@@ -1359,6 +1406,14 @@ const SCHEMA: Group[] = [
         type: "text",
         selector: true,
         hint: "Used when there is no swipe button, or when Retry by adding a new reroll is off. It replaces the reply.",
+      },
+      {
+        key: "continueSelector",
+        needsAll: ["retryOnTruncated", "cutOffAction=continue"],
+        label: "Your Continue button",
+        type: "text",
+        selector: true,
+        hint: "Pressed to continue a cut-off reply, the same as pressing it yourself.",
       },
       {
         key: "stopSelector",
@@ -1823,6 +1878,52 @@ function endsOnPunctuation(t: string): boolean {
   }
 }
 
+// A thinking block opened in the reply and never closed, in any of the
+// formats the stripper knows: the tag names, the Harmony channel, the formats
+// that close on a token of their own, and a Prefix and Suffix read from the
+// connection. Checked on the raw text, before anything is removed.
+function thinkingLeftOpen(raw: string, cfg?: any): boolean {
+  if (thinkOpenedNeverClosed(raw, cfg)) return true;
+  // The channel form has no closing tag of its own: the block ends at the next
+  // control token, so an analysis channel with none after it was cut off.
+  if (new RegExp("<\\|channel\\|>\\s*(?:" + THINK_CHANNELS + ")\\b", "i").test(raw) &&
+      !new RegExp(HARMONY_END, "i").test(raw))
+    return true;
+  // The same question for the formats that close on a token of their own: an
+  // opener with nothing closing it is thinking the reply never came out of.
+  for (const pair of thinkPairs())
+    if (new RegExp(pair.open, "i").test(raw) && !new RegExp(pair.close, "i").test(raw)) return true;
+  return false;
+}
+
+// What a reply that is cut off gets while When a reply is cut off is set to
+// Continue it. Pure, so the tests drive the same code that runs.
+// - "continue": cut off in its reply text, so it is continued.
+// - "thinking": cut off inside its thinking. A thinking block was opened and
+//   never closed, or the model's separate thinking was still coming when the
+//   reply ended. A continue would only add to the thinking, so it is retried.
+// - "empty": the thinking closed and no reply text came after it. It is
+//   retried as well.
+// - "": continuing is not picked, or the problem is not a cut-off reply.
+// problem is what replyProblem, or the check for a blank reply, found.
+function continueVerdict(content: string, problem: string, cfg: any): "" | "continue" | "thinking" | "empty" {
+  if (!cfg || !cfg.retryOnTruncated || cfg.cutOffAction !== "continue") return "";
+  if (problem === "cut off mid-reasoning") return "thinking";
+  if (problem !== "cut off" && problem !== "thinking only, no reply") return "";
+  const raw = String(content == null ? "" : content).replace(/\s+$/, "");
+  if (!raw || thinkingLeftOpen(raw, cfg)) return "thinking";
+  if (!stripThinkingAlways(raw, cfg).trim()) return "empty";
+  return problem === "cut off" ? "continue" : "";
+}
+// The Log line for a cut-off reply that is retried rather than continued.
+function noContinueSaid(verdict: string): string {
+  if (verdict === "thinking")
+    return "the reply was cut off inside its thinking, so it is retried from the start instead of continued. A continue would only add to the thinking";
+  if (verdict === "empty")
+    return "the reply was cut off after its thinking, with no reply text, so it is retried from the start instead of continued";
+  return "";
+}
+
 function looksTruncated(
   text: string,
   retryOnNoPunct: boolean,
@@ -1833,19 +1934,7 @@ function looksTruncated(
 
   // An opened reasoning block with no close means the reply was cut inside the
   // model's thinking. Checked on the raw text, before anything is removed.
-  if (
-    thinkOpenedNeverClosed(raw, cfg)
-  )
-    return true;
-  // The channel form has no closing tag of its own: the block ends at the next
-  // control token, so an analysis channel with none after it was cut off.
-  if (new RegExp("<\\|channel\\|>\\s*(?:" + THINK_CHANNELS + ")\\b", "i").test(raw) &&
-      !new RegExp(HARMONY_END, "i").test(raw))
-    return true;
-  // The same question for the formats that close on a token of their own: an
-  // opener with nothing closing it is thinking the reply never came out of.
-  for (const pair of thinkPairs())
-    if (new RegExp(pair.open, "i").test(raw) && !new RegExp(pair.close, "i").test(raw)) return true;
+  if (thinkingLeftOpen(raw, cfg)) return true;
 
   // The checks below count fences, backticks, asterisks and quotes. A closed
   // reasoning block sits outside the visible reply and its punctuation throws
@@ -8292,6 +8381,8 @@ export function setup(ctx: Ctx, opts?: any) {
         "retryOnLoop",
         "retryOnLoopThinking",
         "retryOnTruncated",
+        "cutOffAction",
+        "continueMax",
         "retryImpersonations",
         "retryOnNoPunct",
         "retryOnShort",
@@ -8325,6 +8416,7 @@ export function setup(ctx: Ctx, opts?: any) {
       keys: [
         "regenerateSelector",
         "swipeNextSelector",
+        "continueSelector",
         "stopSelector",
         "impersonateSelector",
         "inputSelector",
@@ -9343,6 +9435,17 @@ export function setup(ctx: Ctx, opts?: any) {
       // The reply last read as stopped by Lumiverse itself, so a late copy
       // of that stop is not read as yours.
       gaveUpGen: "",
+      // Continuing a cut-off reply. continues counts the continues in a row
+      // for the reply on screen. contNext says the wait under way ends in a
+      // press of Continue, not a retry. contPressAt is when that press went
+      // out, so the start it causes is known. continuing says the reply in
+      // the air is a continue, and contBase is the text it continues, used
+      // when its end carries no text of its own.
+      continues: 0,
+      contNext: false,
+      contPressAt: 0,
+      continuing: false,
+      contBase: "",
       // The question out to the backend about how a reply ended, or null.
       endAsk: null,
       startWatchdog: null,
@@ -9455,6 +9558,14 @@ export function setup(ctx: Ctx, opts?: any) {
     // The reason starts a new line, which the message box shows as a second
     // line and the one-line status shows as a space. On one line in the box,
     // a countdown that changed length moved where the reason wrapped.
+    if (s.retryAt && s.contNext)
+      return {
+        text:
+          "Continuing in " + sayTime(s.retryAt - Date.now()) +
+          " (continue " + s.continues + " of " + continueMost() + ")" +
+          (s.retryReason ? ".\n" + s.retryReason : ""),
+        busy: true,
+      };
     if (s.retryAt)
       return {
         text:
@@ -9470,7 +9581,7 @@ export function setup(ctx: Ctx, opts?: any) {
     if (s.expectingStart) {
       const waiting = Date.now() - s.expectingStart;
       return {
-        text: "Waiting for the retry to start" + (waiting >= 1000 ? ", " + sayTime(waiting) : ""),
+        text: "Waiting for the " + (s.contNext ? "continue" : "retry") + " to start" + (waiting >= 1000 ? ", " + sayTime(waiting) : ""),
         busy: true,
       };
     }
@@ -9837,6 +9948,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // make a later arming think a click is still outstanding.
     s.expectingStart = 0;
     s.pending = false;
+    s.contNext = false;
   };
 
   // Read through errorText, the same as the hard failures: an error that
@@ -11219,7 +11331,10 @@ export function setup(ctx: Ctx, opts?: any) {
   // imp is for an impersonation, which is tried again by pressing Impersonate.
   // It is set here, past the guard below, so it can never mark a retry that is
   // already waiting, or tries at once already out, as one for an impersonation.
-  function scheduleRetry(chatId: string, reason: string, err?: any, waited?: boolean, imp?: boolean) {
+  // said is a line for the Log about why this is a retry and not a continue.
+  // It is written only once the retry is really set, so it is never followed
+  // by a line saying nothing was retried.
+  function scheduleRetry(chatId: string, reason: string, err?: any, waited?: boolean, imp?: boolean, said?: string) {
     const s = st(chatId);
     // Tries at once still out are this chat's retry already.
     if (!cfg.enabled || s.pending || s.atOnce) return;
@@ -11305,6 +11420,7 @@ export function setup(ctx: Ctx, opts?: any) {
     const delay = waited ? 0 : computeDelay(s.attempts, rl, err);
     clearTimers(s);
     s.pending = true;
+    if (said) log("retry", said);
     log("retry",
       "retry " +
         s.attempts +
@@ -11344,6 +11460,151 @@ export function setup(ctx: Ctx, opts?: any) {
       else if (!button && atOnceFits(chatId, reason, s.attempts)) runAtOnce(chatId, reason).catch((e) => retryFailed(chatId, e));
       else clickRetry(chatId, reason).catch((e) => retryFailed(chatId, e));
     }, delay);
+  }
+
+  // ---- continuing a cut-off reply ----
+  // With "When a reply is cut off" set to Continue it, a reply caught as cut
+  // off gets Lumiverse's own Continue in place of a retry. It is the same as
+  // pressing Continue yourself: Lumiverse sends the reply as it stands, with
+  // the continue nudge from your preset, and adds what comes back to the same
+  // message. Auto Retry adds nothing to that prompt.
+  //
+  // It is not done, and the reply is retried from the start, when:
+  // - the reply stopped inside its thinking, or after it with no reply text
+  //   (see continueVerdict);
+  // - the reply has been continued continueMax times in a row already;
+  // - the newest message is not that reply;
+  // - there is no Continue button, or pressing it starts nothing.
+  function continueMost(): number {
+    return Math.max(1, Math.min(5, Math.round(Number(cfg.continueMax)) || CONFIG.continueMax));
+  }
+  // True when a continue was set. Otherwise the reply is left to the usual
+  // retry, which the caller sets next, and the text returned is what the Log
+  // says about it just before that retry, or nothing.
+  function tryContinue(chatId: string, content: string): true | string {
+    const s = st(chatId);
+    // Each of these is left to the retry, which says why it does nothing.
+    if (!cfg.enabled || s.pending || s.atOnce || s.standingBy) return "";
+    if (chatIsOff(chatId) || (cfg.pauseWhenFailing && Date.now() < pausedUntil) || Date.now() < s.suppressUntil)
+      return "";
+    if (s.continues >= continueMost()) {
+      const said =
+        "the reply was continued " + s.continues + (s.continues === 1 ? " time" : " times") +
+        " and is still cut off, so it is retried from the start";
+      s.continues = 0;
+      return said;
+    }
+    s.continues += 1;
+    s.contBase = content;
+    // The same first wait as a retry, so Cancel has time to land. A continue
+    // is not a try, so the wait does not grow with the tries.
+    const delay = computeDelay(1, false);
+    clearTimers(s);
+    s.pending = true;
+    s.contNext = true;
+    s.retryAt = Date.now() + delay;
+    s.retryReason = "Cut off";
+    log("retry",
+      "continuing the cut-off reply in " + (delay / 1000).toFixed(1) + "s (continue " +
+        s.continues + " of " + continueMost() + ")");
+    // Auto Refine leaves the reply while a continue is set, the same as for a
+    // retry, and refines it once the continue has finished it.
+    tellPage(RETRYING_EVENT, chatId, { continue: true });
+    const opening = chatStatus(s);
+    showToast(opening ? opening.text : "Continuing", {
+      cancel: () => standDown(chatId, true, true),
+      sticky: true,
+    });
+    startToastCountdown(s);
+    paintNow();
+    s.timer = setTimeout(() => {
+      s.timer = null;
+      s.retryAt = 0;
+      s.pending = false;
+      pressContinue(chatId).catch((e) => retryFailed(chatId, e));
+    }, delay);
+    return true;
+  }
+  // The continue could not go ahead, so the reply is retried from the start
+  // straight away. The wait was already spent on the continue.
+  function continueFellBack(chatId: string, why: string) {
+    const s = st(chatId);
+    s.contNext = false;
+    s.contPressAt = 0;
+    s.continues = 0;
+    scheduleRetry(chatId, "cut off", undefined, true, false, why + ", so the reply is retried from the start instead");
+  }
+  // Called off before the press: Stop, Cancel, Auto Retry switched off, or a
+  // reply that started meanwhile.
+  function continueCalledOff(chatId: string) {
+    const s = st(chatId);
+    s.contNext = false;
+    s.contPressAt = 0;
+    s.selfTriggered = false;
+    tellPage(RETRY_OFF_EVENT, chatId);
+  }
+  async function pressContinue(chatId: string) {
+    const s = st(chatId);
+    // The same moment's grace a retry gives the host to put its buttons back
+    // after a reply ends.
+    for (let waited = 0; !find(cfg.continueSelector, CONFIG.continueSelector) && waited < CONTROL_GRACE_MS; waited += 150) {
+      if (Date.now() < s.suppressUntil) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (Date.now() < s.suppressUntil || !cfg.enabled || chatIsOff(chatId) || s.live) return continueCalledOff(chatId);
+    // Continue adds to the newest message. In a group chat the next
+    // character's reply can be newest by now, and continuing that would add
+    // to the wrong reply. Asked of the backend, which reads the chat.
+    let bar: any[] = [];
+    try {
+      bar = Array.from(document.querySelectorAll(MEMBER_BUTTON)).filter((b: any) => !b.closest(OTHER_UI));
+    } catch (_) {}
+    const newest = chatId === NO_CHAT ? null : await askNewest(chatId, s.speakerId);
+    if (Date.now() < s.suppressUntil || !cfg.enabled || chatIsOff(chatId) || s.live) return continueCalledOff(chatId);
+    if (newest) {
+      if (newest.role !== "assistant" || (s.speakerMsg && newest.messageId && newest.messageId !== s.speakerMsg))
+        return continueFellBack(chatId, "the newest message in the chat is not the reply that was cut off");
+      if (!s.speakerMsg && s.speakerId && newest.characterId && newest.characterId !== s.speakerId)
+        return continueFellBack(chatId, "the newest reply in the chat is another character's");
+    } else if (bar.length >= 2) {
+      return continueFellBack(chatId, "Auto Retry could not check that the cut-off reply is still the newest message in this group chat");
+    }
+    const btn = find(cfg.continueSelector, CONFIG.continueSelector);
+    if (!btn) return continueFellBack(chatId, "no Continue button is on screen");
+    // Marked before the press, since some builds send the start straight off
+    // the click.
+    s.selfTriggered = true;
+    s.retryClickAt = Date.now();
+    s.contPressAt = Date.now();
+    s.expectingStart = Date.now();
+    hideToast();
+    if (!clickHostControl(btn)) {
+      s.selfTriggered = false;
+      s.retryClickAt = 0;
+      s.expectingStart = 0;
+      return continueFellBack(chatId, "the Continue button could not be pressed");
+    }
+    log("retry", "pressed Continue (continue " + s.continues + " of " + continueMost() + ")");
+    paintNow();
+    watchContinueStart(chatId, START_WAIT_ROUNDS);
+  }
+  // A press of Continue that starts nothing falls back to a retry. The stop
+  // button on screen means a reply is running and its start is only slow.
+  function watchContinueStart(chatId: string, left: number) {
+    const s = st(chatId);
+    if (!s.expectingStart) return;
+    if (s.startWatchdog) clearTimeout(s.startWatchdog);
+    const due = Date.now() + START_GRACE_MS;
+    s.startWatchdog = setTimeout(() => {
+      s.startWatchdog = null;
+      if (!s.expectingStart) return;
+      if (pageSlept(due)) return watchContinueStart(chatId, left);
+      if (left > 0 && find(cfg.stopSelector)) return watchContinueStart(chatId, left - 1);
+      s.expectingStart = 0;
+      s.selfTriggered = false;
+      s.retryClickAt = 0;
+      continueFellBack(chatId, "pressing Continue started no reply");
+    }, START_GRACE_MS);
   }
 
   // A reply another tab handles needs a retry. That tab retries it after its
@@ -12165,6 +12426,16 @@ export function setup(ctx: Ctx, opts?: any) {
       s.selfTriggered ||
       (s.retryClickAt > 0 && Date.now() - s.retryClickAt < OURS_WINDOW_MS);
     s.standingBy = false;
+    // A continue Auto Retry pressed for a cut-off reply. It adds to the same
+    // reply, so it keeps the count of continues in a row, and the message it
+    // writes into. Any other start is a new reply, and the count starts over.
+    const ownContinue = ours && s.contPressAt > 0 && Date.now() - s.contPressAt < OURS_WINDOW_MS;
+    s.contPressAt = 0;
+    s.continuing = ownContinue;
+    if (!ownContinue) {
+      s.continues = 0;
+      s.contBase = "";
+    }
     // A reply another tab handles. Anything this tab had waiting for this chat
     // stands down, the same as for a reply you start yourself. A start this
     // tab caused is its own, whatever the mark says, because after a takeover
@@ -12175,6 +12446,8 @@ export function setup(ctx: Ctx, opts?: any) {
       // tries.
       const continuing = !!s.standby || s.awaitOther;
       s.awaitOther = false;
+      // The other tab's continue of a cut-off reply is not a try.
+      const otherContinue = kind === "continue";
       if (s.atOnce) {
         endedAs(s.atOnce, "stopped, because a reply started that another tab handles");
         endAtOnce(s, true);
@@ -12182,7 +12455,7 @@ export function setup(ctx: Ctx, opts?: any) {
       }
       clearTimers(s);
       s.pending = false;
-      s.attempts = continuing ? s.attempts + 1 : 0;
+      s.attempts = otherContinue ? s.attempts : continuing ? s.attempts + 1 : 0;
       s.suppressUntil = 0;
       s.selfTriggered = false;
       s.retryClickAt = 0;
@@ -12221,19 +12494,21 @@ export function setup(ctx: Ctx, opts?: any) {
       !(p.targetMessageId != null && s.speakerMsg && String(p.targetMessageId) === s.speakerMsg);
     log("replies",
       "a reply started (" + String(p.generationId) + "), " +
-        (ours ? "from a retry" : nextMember ? "for another character" : "from you"),
+        (ownContinue ? "from a continue" : ours ? "from a retry" : nextMember ? "for another character" : "from you"),
     );
     if (nextMember) {
       const was = s.speakerName || "the last character";
       const next = typeof p.characterName === "string" && p.characterName.trim() ? p.characterName.trim() : "another character";
+      // A continue waits on a timer too, and is called off the same way.
+      const what = s.contNext ? "continue" : "retry";
       log("retry",
-        "the retry of " + was + "'s reply was called off, because Lumiverse started " + next +
+        "the " + what + " of " + was + "'s reply was called off, because Lumiverse started " + next +
           "'s reply. " + was + "'s reply is still in the chat. Swipe it to try again by hand.",
       );
       s.pending = false;
       hideToast();
       showToast(
-        "The retry of " + was + "'s reply was called off, because " + next + "'s reply started. Swipe it to try again.",
+        "The " + what + " of " + was + "'s reply was called off, because " + next + "'s reply started. Swipe it to try again.",
         { force: true, kind: "warning" },
       );
     }
@@ -12256,7 +12531,13 @@ export function setup(ctx: Ctx, opts?: any) {
     s.genId = p.generationId;
     s.stoppedByYou = "";
     s.aliveAt = Date.now();
-    noteSpeaker(s, p);
+    {
+      // A continue writes into the reply it continues, and Lumiverse names no
+      // message on its start, so the one already known is kept.
+      const keepMsg = ownContinue && p.targetMessageId == null ? s.speakerMsg : "";
+      noteSpeaker(s, p);
+      if (keepMsg) s.speakerMsg = keepMsg;
+    }
     rememberGeneration(p.generationId, chatId);
     ensureChatName(realId);
     // Whether a reply is in the air, as opposed to which one was last seen.
@@ -12839,7 +13120,16 @@ export function setup(ctx: Ctx, opts?: any) {
     // sitting there finished.
     const hasContentField = typeof p.content === "string";
     const ended = hasContentField ? String(p.content).trim() : "";
-    const content = ended.length ? ended : streamed.trim();
+    // A continue streams only what it adds. Lumiverse puts the whole reply on
+    // the end event, and where a build does not, what streamed goes after the
+    // text it continued.
+    const wasContinue = s.continuing;
+    s.continuing = false;
+    const content = ended.length
+      ? ended
+      : wasContinue && s.contBase
+        ? (String(s.contBase) + streamed).trim()
+        : streamed.trim();
     // Capped like everything else that holds reply text. Up to two dozen chats
     // keep one of these, so leaving this one uncapped while the store it feeds
     // is capped only moves where the memory goes.
@@ -12849,10 +13139,8 @@ export function setup(ctx: Ctx, opts?: any) {
     // so it is left alone rather than re-rolled on a guess.
     const isEmpty = content.length === 0 && (hasContentField || !s.sawContent);
     if (cfg.retryOnEmpty && isEmpty) {
-      scheduleRetry(
-        chatId,
-        s.sawReasoning && !s.sawContent ? "cut off mid-reasoning" : "empty",
-      );
+      const why = s.sawReasoning && !s.sawContent ? "cut off mid-reasoning" : "empty";
+      scheduleRetry(chatId, why, undefined, false, false, noContinueSaid(continueVerdict(content, why, cfg)));
       return;
     }
     if (content.length === 0) {
@@ -12868,15 +13156,25 @@ export function setup(ctx: Ctx, opts?: any) {
       return;
     }
     if (problem) {
-      scheduleRetry(chatId, problem);
+      // With Continue it picked, a reply cut off in its text is continued, and
+      // one cut off in its thinking is retried with a line saying why.
+      const verdict = continueVerdict(content, problem, cfg);
+      let said = noContinueSaid(verdict);
+      if (verdict === "continue") {
+        const tried = tryContinue(chatId, content);
+        if (tried === true) return;
+        said = tried;
+      }
+      scheduleRetry(chatId, problem, undefined, false, false, said);
       return;
     }
     // A reply that came back fine means whatever was wrong has cleared.
     failedRuns = 0;
     pausedUntil = 0;
     stats.good += 1;
-    log("replies", "a reply came back fine,", content.length + " chars");
+    log("replies", wasContinue ? "the continued reply came back fine," : "a reply came back fine,", content.length + " chars");
     s.attempts = 0; // clean success
+    s.continues = 0;
   }
 
   // An impersonation that ended, judged with the same checks as a reply, apart
@@ -14215,6 +14513,12 @@ export function setup(ctx: Ctx, opts?: any) {
             ? "new reroll (swipe first, regenerate as fallback)"
             : "regenerate (swipe as fallback)"),
       );
+      // Only pressed while a cut-off reply is set to be continued.
+      lines.push("  cut-off reply: " + (cfg.cutOffAction === "continue" ? "continued, up to " + continueMost() + " in a row" : "retried"));
+      if (cfg.cutOffAction === "continue") {
+        lines.push("  continue:   " + selectorState(cfg.continueSelector));
+        lines.push("  continueSelector   = " + cfg.continueSelector);
+      }
     }
     if (inc(o.environment)) {
       // First in this section, because it is the one line that explains a
@@ -15334,22 +15638,37 @@ export function setup(ctx: Ctx, opts?: any) {
       const f = fieldByKey[k];
       return f ? f.label : k;
     };
+    // What a row waits on is a switch, or a list with one of its choices
+    // written as key=value, such as "cutOffAction=continue". A switch is met
+    // while it is on, and a choice while that choice is picked.
+    const depMet = (k: string): boolean => {
+      const at = k.indexOf("=");
+      if (at < 0) return !!(cfg as any)[k];
+      return String((cfg as any)[k.slice(0, at)]) === k.slice(at + 1);
+    };
+    const depSaid = (k: string): string => {
+      const at = k.indexOf("=");
+      if (at < 0) return '"' + nameOf(k) + '" switched on';
+      const f = fieldByKey[k.slice(0, at)];
+      const o = f && f.options ? f.options.find((x) => x.value === k.slice(at + 1)) : null;
+      return '"' + nameOf(k.slice(0, at)) + '" set to "' + (o ? o.label : k.slice(at + 1)) + '"';
+    };
     // Whether a row is shown, or on its way to being shown. A row folding
     // away is still on screen for a moment and does not count.
     const rowShown = (node: any) => node.style.display !== "none" && node._arGoing !== false;
     const paintDepNotes = (searching: boolean) => {
       for (const d of depNotes) {
-        const unmet = d.groups.filter((g) => !g.some((k) => !!(cfg as any)[k]));
+        const unmet = d.groups.filter((g) => !g.some(depMet));
         const show = searching && unmet.length > 0 && rowShown(d.row);
         d.note.style.display = show ? "block" : "none";
         // Rebuilt each time: which switch is the one still missing changes as
         // the others are turned on.
         d.note.textContent = show
-          ? "Needs " +
-            unmet
-              .map((g) => g.map((k) => '"' + nameOf(k) + '"').join(" or "))
-              .join(" and ") +
-            " switched on."
+          ? unmet.every((g) => g.every((k) => k.indexOf("=") < 0))
+            ? "Needs " +
+              unmet.map((g) => g.map((k) => '"' + nameOf(k) + '"').join(" or ")).join(" and ") +
+              " switched on."
+            : "Needs " + unmet.map((g) => g.map(depSaid).join(" or ")).join(" and ") + "."
           : "";
 
       }
@@ -15423,7 +15742,7 @@ export function setup(ctx: Ctx, opts?: any) {
         return;
       }
       for (const d of depRows) {
-        const on = d.groups.every((g) => g.some((k) => !!(cfg as any)[k]));
+        const on = d.groups.every((g) => g.some(depMet));
         showsNow(d.row, on);
       }
       for (const d of depSections) {
@@ -18615,6 +18934,8 @@ export const __testing = {
   isOwnHardFailure,
   errorText,
   looksTruncated,
+  continueVerdict,
+  noContinueSaid,
   spamVerdict,
   carryThinkingSwitches,
   sayTime,
