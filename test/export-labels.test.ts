@@ -49,12 +49,12 @@ describe("every tick box is named after what it carries", () => {
   const rules: Array<{ word: RegExp; keys: string[]; why: string }> = [
     {
       word: /button/i,
-      keys: ["showFloatingToggle", "showExtrasToggle", "floatingToggleSize"],
+      keys: ["showFloatingToggle", "showExtrasToggle", "floatingToggleSize", "noteRetryInExtras", "noteRetryOnReply"],
       why: "it carries whether the on/off buttons are shown",
     },
     {
       word: /note/i,
-      keys: ["refusalNote", "refusalNotes", "refusalNotePlacement", "refusalNoteStrictType"],
+      keys: ["refusalNote", "refusalNotes", "refusalNotePlacement", "refusalNoteStrictType", "handNoteRole", "handNotePlacement"],
       why: "it carries the note wording sent on a retry",
     },
     {

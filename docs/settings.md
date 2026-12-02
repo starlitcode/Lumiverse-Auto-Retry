@@ -11,7 +11,7 @@ There are about fifty options. The quickest way to reach one is the **Search set
 
 The panel has seven sections. Each one opens and closes with its heading: press **▼** to close one and **▶** to open it. Three are open when the panel opens:
 
-- **Basics**: the main switch, the floating button, the Extras entry, the retry pop-up, the on-screen panel, and the switch for the chat you are in.
+- **Basics**: the main switch, the floating button, the Extras entry, the retry pop-up, Retry with a note, the on-screen panel, and the switch for the chat you are in.
 - **How it retries**: how many tries, whether to send several at once, how long it waits between them, when it pauses itself, and whether a retry adds a new reroll or redoes the reply.
 - **When to count a reply as bad**: which kinds of bad reply start a retry, the two waits for a reply that freezes or never arrives, and the switch that fits those waits to the model.
 
@@ -24,6 +24,7 @@ Four start closed. Nothing in them is needed to use the extension. A section you
 
 The longer sections have headings inside them, each with a line saying what its rows are for:
 
+- **Basics**: **Retry with a note**, then **The on-screen panel**, then **Show in the log**.
 - **How it retries**: **When it gives up**, then **How long it waits between tries**.
 - **When to count a reply as bad**: **Errors**, then **Broken replies**, then the other checks, then **Replies that freeze**.
 - **Refusal tuning**: **What counts as one**, **Wording you supply**, **How far it looks**, then the note rows.
@@ -81,7 +82,7 @@ A small button over the chat. One tap switches Auto Retry on or off.
 - A tap makes the button dip a little, so you can tell your tap was felt.
 - If your device is set to reduce motion, no ring is drawn. Holding still opens the menu.
 
-Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel lives in the sidebar), and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
+Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel lives in the sidebar), **Retry with a note**, and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
 
 Auto Refine's floating button works the same way.
 
@@ -93,6 +94,20 @@ A button in the chat input's Extras menu, next to the settings button. It takes 
 - In a chat you switched off, the label says so.
 - Tapping it always switches Auto Retry on or off everywhere.
 - It is hidden while the floating button is on, because the two do the same job. Turn the floating button off and this one comes back.
+
+## Retry with a note
+
+**Retry with a note** retries the newest reply once, with a note you type. How it works is in [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
+
+Its rows are in **Basics**, under the **Retry with a note** heading:
+
+- **Show Retry with a note in the Extras menu** (on by default). The entry stays in the Extras menu while the floating button is on, too. The floating button's menu has it either way.
+- **Show a Retry with a note button on the newest reply** (on by default). A button in the row of buttons Lumiverse draws on the newest reply.
+- **Send your note as**: **System** (the default), **User** or **Assistant**.
+- **Where your note goes**: **Same as Where the notes go** (the default), or one of the four places. **Same as Where the notes go** uses the place set for the refusal notes in **Refusal tuning**.
+- A **Retry with a note** button, which opens the box from the settings. The settings stay open behind it.
+
+The box has the same two choices. A choice changed in the box is saved straight away, and the rows here show it. Other changes in the settings that you have not saved are not saved with it.
 
 ## Reduce motion
 
@@ -159,6 +174,8 @@ Changing this moves the panel straight away. Closing the settings without saving
 **To open the panel from the sidebar:** hold the floating button and choose **Open the Auto Retry panel**. With the floating button off, the same button is in the **Extras** menu. On a computer, **Ctrl+K** then typing `Auto Retry` also works. The floating panel does not need opening, because it is already on screen.
 
 The panel has four tabs. Switch tabs by tapping, or with the left and right arrow keys. **Copy** and **Clear** act on the tab you are on.
+
+The line under the tabs ends with a **Retry with a note** button. It opens the box for a note. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand). On a narrow panel, the button goes on a line of its own.
 
 ### The line under the tabs
 
@@ -267,6 +284,8 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | showFloatingToggle | false | Put a small draggable on/off button over the chat. |
 | floatingToggleSize | 44 | How wide that floating button is, in pixels (28-96). The button on the chat resizes as you type, so the size can be seen before it is saved, and closing the settings without saving puts it back. Shown only while `showFloatingToggle` is on. |
 | showExtrasToggle | false | Add an on/off button to the chat input's Extras menu. Its label says whether Auto Retry is on or off. Hidden while the floating button is on. |
+| noteRetryInExtras | true | Show **Retry with a note** in the chat input's Extras menu, whether or not the floating button is on. The floating button's menu has it either way. |
+| noteRetryOnReply | true | Show a **Retry with a note** button in the row of buttons on the newest reply, once it has finished. |
 | maxRetries | 3 | The most tries for one message. Nothing retries past this. The lowest is 1. To stop it retrying, switch it off instead. |
 | tryAtOnce | false | From the second try, send the same prompt several times at once and add the first reply that passes as a new reroll. Each one costs a whole reply. Needs the `chat_mutation` permission. See [Several tries at once](tries-at-once.md). |
 | tryAtOnceMax | 3 | The most replies sent at once (2-5). The second try sends 2, the third 3, and so on up to this. Shown only while `tryAtOnce` is on. |
@@ -317,6 +336,8 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | refusalNotes | one empty note | The notes themselves. Each carries its own role (system, user or assistant) and its own first try, so notes can be set to escalate. Up to ten. Whichever have come due are sent together, in order. Empty ones are skipped, and nothing is sent while they all are. Shown only while `refusalNote` is on. |
 | refusalNotePlacement | after | For the whole list, not one note. Where the notes that are due go: after the last message, before it, at the very end (after anything Lumiverse adds behind the chat), or at the very start. Shown only while `refusalNote` is on. |
 | refusalNoteStrictType | false | For the whole list, not one note: it decides whether any of them are sent at all. Only attach them when Lumiverse reports the generation as a regenerate or a swipe. Lumiverse reports most replies as "normal", even a regenerate, so this can stop notes going out at all. That is why it is off. Shown only while `refusalNote` is on. |
+| handNoteRole | system | The role of a note typed with **Retry with a note**: `system`, `user` or `assistant`. |
+| handNotePlacement | (blank) | Where a note typed with **Retry with a note** goes. Blank uses `refusalNotePlacement`. Otherwise `after`, `before`, `start` or `end`, the same places as `refusalNotePlacement`. |
 | regenerateSelector | (see file) | Your regenerate button. See [Buttons it clicks](buttons.md). |
 | swipeNextSelector | (see file) | Your next / swipe button, which a retry presses first while `retryByNewReroll` is on. |
 | continueSelector | (see file) | Your Continue button, pressed to continue a cut-off reply. Shown only while `cutOffAction` is `continue`. |

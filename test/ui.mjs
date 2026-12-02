@@ -2532,10 +2532,10 @@ console.log("\nthe drawer panel on phone and desktop");
       const hr = head.getBoundingClientRect();
       const hostR = host.getBoundingClientRect();
       const res = {
-        text: (status.querySelector("span:last-child").textContent || "").trim(),
+        text: (status.querySelector("[data-ar-status-words]").textContent || "").trim(),
         // The countdown is inside what is drawn, not past the ellipsis.
         countdownSeen: (() => {
-          const span = status.querySelector("span:last-child");
+          const span = status.querySelector("[data-ar-status-words]");
           const t = span.firstChild;
           const m = t && /Retrying in \S+/.exec(t.textContent || "");
           if (!m) return false;
@@ -3056,20 +3056,26 @@ console.log("\ncontinuing a cut-off reply");
 // Retry with a note opens a dialog from the Extras menu. The note typed in it
 // is put in place on the backend, then the retry button is pressed, and the
 // Log shows the note. The box is not focused by code on a touch screen.
-// Checked on a phone and on a laptop.
+//
+// The dialog has two choices, Send your note as and Where your note goes.
+// Each is saved as soon as it is picked, without saving anything else the
+// settings window behind it holds unsaved, and the next note goes with them.
+// An empty place follows Where the notes go. Checked on a phone and on a
+// laptop.
 console.log("\nretry with a note");
 {
   const NOTE = "Odile has not read the letter yet. Keep it folded in her coat pocket.";
-  for (const [name, viewport, touch] of [["phone", { width: 380, height: 700 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
+  const NOTE2 = "The tram is late because of the snow. Odile waits under the bakery awning, not in the station.";
+  for (const [name, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
     const { out, errors } = await inPanel(
       browser,
       {
         viewport, touch,
         body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
-        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, refusalNotePlacement: "before" },
       },
       (page) =>
-        page.evaluate(async (NOTE) => {
+        page.evaluate(async ([NOTE, NOTE2]) => {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const h = window.__handlers;
           let regen = 0;
@@ -3102,6 +3108,28 @@ console.log("\nretry with a note");
           const minTap = Math.min(...buttons.map((b) => b.getBoundingClientRect().height));
           const send = buttons.find((b) => b.textContent.trim() === "Retry with this note");
           const status = () => box.querySelector('[role="status"]').textContent;
+          const desc = box.innerText;
+
+          // The two choices: each a dropdown in the box that draws its arrow,
+          // tall enough to tap, side by side on a laptop and stacked on a phone.
+          const pickEl = (k) => box.querySelector('[data-ar-note-pick="' + k + '"]');
+          const roleSel = pickEl("handNoteRole") && pickEl("handNoteRole").querySelector("select");
+          const placeSel = pickEl("handNotePlacement") && pickEl("handNotePlacement").querySelector("select");
+          if (!roleSel || !placeSel) return { entry: true, picks: false, desc };
+          const arrow = [roleSel, placeSel].every((sel) => {
+            const wrap = sel.parentElement;
+            const after = getComputedStyle(wrap, "::after");
+            return wrap.classList.contains("ar-selwrap") && after.content !== "none" && parseFloat(after.borderRightWidth) > 0 &&
+              getComputedStyle(sel).appearance === "none";
+          });
+          const rr = roleSel.getBoundingClientRect();
+          const pr = placeSel.getBoundingClientRect();
+          const pickTap = Math.min(rr.height, pr.height);
+          const sideBySide = Math.abs(rr.top - pr.top) < 1 && pr.left >= rr.right;
+          const stacked = pr.top >= rr.bottom;
+          const picksIn = pr.right <= r.right + 0.5 && rr.right <= r.right + 0.5;
+          const startRole = roleSel.value;
+          const startPlace = placeSel.value;
 
           // Nothing typed.
           send.click();
@@ -3127,7 +3155,8 @@ console.log("\nretry with a note");
           await wait(300);
           const kept = dlg().querySelector("textarea").value;
 
-          // Sent.
+          // Sent with the choices as they start: System, and the place Where
+          // the notes go holds.
           const sentBefore = window.__sent.length;
           [...dlg().querySelectorAll("button")].find((b) => b.textContent.trim() === "Retry with this note").click();
           await wait(400);
@@ -3136,30 +3165,332 @@ console.log("\nretry with a note");
           const regenAfterSend = regen;
           h.GENERATION_STARTED({ chatId: "c1", generationId: "g3" });
           window.__fromBackend({ type: "note_sent", count: 1 });
+          h.GENERATION_ENDED({ chatId: "c1", generationId: "g3", content: "Odile kept her hand on the pocket the whole way down the stairs." });
+          await wait(150);
+
+          // A setting changed in the settings window and not saved.
+          const jitterBox = document.querySelector('[data-ar-row="jitter"] input[type="checkbox"]');
+          if (jitterBox) jitterBox.click();
+          await wait(50);
+
+          // The choices changed in the dialog, then a second note sent.
+          entry.cb();
+          await wait(300);
+          const pick2 = (k, v) => {
+            const sel = dlg().querySelector('[data-ar-note-pick="' + k + '"] select');
+            sel.value = v;
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          };
+          const savesBefore = window.__sent.filter((m) => m.type === "save_settings").length;
+          pick2("handNoteRole", "user");
+          pick2("handNotePlacement", "start");
+          await wait(50);
+          const saves = window.__sent.filter((m) => m.type === "save_settings").slice(savesBefore);
+          let stored = null;
+          try { stored = JSON.parse(localStorage.getItem("lv-auto-retry:settings:v1") || "null"); } catch (_) {}
+          const rowRole = document.querySelector('[data-ar-row="handNoteRole"] select');
+          const rowPlace = document.querySelector('[data-ar-row="handNotePlacement"] select');
+          const ta2 = dlg().querySelector("textarea");
+          ta2.value = NOTE2;
+          ta2.dispatchEvent(new Event("input", { bubbles: true }));
+          const sent2 = window.__sent.length;
+          [...dlg().querySelectorAll("button")].find((b) => b.textContent.trim() === "Retry with this note").click();
+          await wait(400);
+          const arm2 = window.__sent.slice(sent2).find((m) => m.type === "arm_refusal_note");
+          h.GENERATION_STARTED({ chatId: "c1", generationId: "g4" });
+          window.__fromBackend({ type: "note_sent", count: 1 });
           await wait(100);
+          // Opened once more, it shows the choices that were saved.
+          entry.cb();
+          await wait(300);
+          const again = {
+            role: dlg().querySelector('[data-ar-note-pick="handNoteRole"] select').value,
+            place: dlg().querySelector('[data-ar-note-pick="handNotePlacement"] select').value,
+          };
           clearInterval(answer);
           const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
           if (tab) tab.click();
           await wait(150);
-          return { entry: true, focused, fits, minTap, empty, regenAfterEmpty, busy, closed, kept, arm, closedAfterSend, regenAfterSend,
-            log: document.body.innerText };
-        }, NOTE),
+          return { entry: true, picks: true, desc, arrow, pickTap, sideBySide, stacked, picksIn, startRole, startPlace,
+            focused, fits, minTap, empty, regenAfterEmpty, busy, closed, kept, arm, closedAfterSend, regenAfterSend,
+            hadJitter: !!jitterBox, saves: saves.map((m) => ({ role: m.settings.handNoteRole, place: m.settings.handNotePlacement, jitter: m.settings.jitter })),
+            stored: stored && { role: stored.handNoteRole, place: stored.handNotePlacement, jitter: stored.jitter },
+            row: { role: rowRole && rowRole.value, place: rowPlace && rowPlace.value },
+            arm2, again, log: document.body.innerText };
+        }, [NOTE, NOTE2]),
     );
     check(name + ": Retry with a note is in the Extras menu", out.entry, out);
     if (!out.entry) continue;
+    check(name + ": the dialog has the two choices", out.picks, out.desc);
+    if (!out.picks) continue;
+    check(name + ": its description names the role and the place picked, not a fixed one",
+      /with the role and in the place picked below/.test(out.desc) && !/as a System message/.test(out.desc), out.desc);
+    check(name + ": both are dropdowns with the drawn arrow", out.arrow, out);
+    check(name + ": both are big enough to tap", out.pickTap >= 32, out.pickTap);
+    check(name + ": they sit " + (touch ? "one above the other" : "side by side") + ", inside the dialog",
+      (touch ? out.stacked : out.sideBySide) && out.picksIn, out);
+    check(name + ": they start on System and Same as Where the notes go", out.startRole === "system" && out.startPlace === "", out);
     check(name + ": the box is " + (touch ? "not focused on a touch screen" : "focused after a mouse"), out.focused === !touch, out.focused);
     check(name + ": the dialog fits the screen", out.fits, out);
     check(name + ": its buttons are big enough to tap", out.minTap >= 32, out.minTap);
     check(name + ": with no note it says so and presses nothing", out.empty === "Write a note first." && out.regenAfterEmpty === 0, out);
     check(name + ": while a reply is being written it says so", /A reply is being written/.test(out.busy), out.busy);
     check(name + ": a note closed and opened again is still there", out.closed && out.kept === NOTE, out);
-    check(name + ": the note is put in place for this chat, as typed, as a System message",
+    check(name + ": the note is put in place for this chat, as typed, as a System message, where Where the notes go puts it",
       !!out.arm && out.arm.chatId === "c1" && out.arm.notes.length === 1 && out.arm.notes[0].text === NOTE &&
-        out.arm.notes[0].role === "system" && out.arm.strictType === false, out.arm);
+        out.arm.notes[0].role === "system" && out.arm.placement === "before" && out.arm.strictType === false, out.arm);
     check(name + ": then the retry button is pressed once, and the dialog closes", out.regenAfterSend === 1 && out.closedAfterSend, out);
-    check(name + ": the Log shows the note", out.log.includes('retrying the newest reply by hand, with your note: "' + NOTE + '"'), out.log.slice(-1200));
+    check(name + ": the Log shows the note, with its role and its place",
+      out.log.includes('retrying the newest reply by hand, with your note as a System message, before the last message: "' + NOTE + '"'),
+      out.log.slice(-1500));
     check(name + ": the Log names the reply it started, and that the note went",
-      /from your retry with a note/.test(out.log) && /your note was sent with the retry/.test(out.log), out.log.slice(-1200));
+      /from your retry with a note/.test(out.log) && /your note was sent with the retry/.test(out.log), out.log.slice(-1500));
+    check(name + ": a choice in the dialog is saved to the account at once",
+      out.saves.length >= 1 && out.saves[out.saves.length - 1].role === "user" && out.saves[out.saves.length - 1].place === "start", out.saves);
+    check(name + ": and in this browser", !!out.stored && out.stored.role === "user" && out.stored.place === "start", out.stored);
+    check(name + ": without saving a change the settings window holds unsaved",
+      out.hadJitter && out.stored && out.stored.jitter === true && out.saves.every((x) => x.jitter === true), out);
+    check(name + ": the settings window's own rows show the new choices", out.row.role === "user" && out.row.place === "start", out.row);
+    check(name + ": the next note goes as a User message, at the very start",
+      !!out.arm2 && out.arm2.notes[0].text === NOTE2 && out.arm2.notes[0].role === "user" && out.arm2.placement === "start", out.arm2);
+    check(name + ": the dialog opens again on the choices saved", out.again.role === "user" && out.again.place === "start", out.again);
+    check(name + ": the Log shows the second note with its role and its place",
+      out.log.includes('with your note as a User message, at the very start: "' + NOTE2 + '"'), out.log.slice(-1500));
+    check(name + ": no console errors", errors.length === 0, errors);
+  }
+}
+
+// ---- retry with a note, a saved choice that is not one ----
+// A saved copy can hold anything: a hand-edited backup, or a value from a
+// later version. A role that is not one of the three reads as System, and a
+// place that is not a place reads as Same as Where the notes go, in the
+// settings, in the dialog and in the note that goes.
+console.log("\nretry with a note, a saved choice that is not one");
+{
+  const { out, errors } = await inPanel(
+    browser,
+    {
+      viewport: { width: 1280, height: 800 },
+      seed: { "lv-auto-retry:settings:v1": JSON.stringify({ handNoteRole: "narrator", handNotePlacement: "middle", refusalNotePlacement: "end" }) },
+      body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
+      settings: { toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+    },
+    (page) =>
+      page.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const h = window.__handlers;
+        const answer = setInterval(() => {
+          for (const m of window.__sent)
+            if (m.type === "arm_refusal_note" && m.requestId && !m.__done) {
+              m.__done = true;
+              window.__fromBackend({ type: "note_armed", requestId: m.requestId, armed: m.notes.length > 0 });
+            }
+        }, 20);
+        h.GENERATION_STARTED({ chatId: "c1", generationId: "g1" });
+        h.GENERATION_ENDED({ chatId: "c1", generationId: "g1", content: "Brannoch stacked the crates by the wrong door again." });
+        await wait(100);
+        const row = {
+          role: document.querySelector('[data-ar-row="handNoteRole"] select').value,
+          place: document.querySelector('[data-ar-row="handNotePlacement"] select').value,
+        };
+        window.__acts["auto-retry-note"].cb();
+        await wait(300);
+        const dlg = document.getElementById("__lvRetryNoteDialog");
+        const shown = {
+          role: dlg.querySelector('[data-ar-note-pick="handNoteRole"] select').value,
+          place: dlg.querySelector('[data-ar-note-pick="handNotePlacement"] select').value,
+        };
+        const ta = dlg.querySelector("textarea");
+        ta.value = "The crates go by the loading door. Brannoch moves them before anyone notices.";
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        const before = window.__sent.length;
+        [...dlg.querySelectorAll("button")].find((b) => b.textContent.trim() === "Retry with this note").click();
+        await wait(400);
+        clearInterval(answer);
+        const arm = window.__sent.slice(before).find((m) => m.type === "arm_refusal_note");
+        return { row, shown, arm };
+      }),
+  );
+  check("the settings read it as System and Same as Where the notes go", out.row.role === "system" && out.row.place === "", out.row);
+  check("so does the dialog", out.shown.role === "system" && out.shown.place === "", out.shown);
+  check("and the note goes as System, at the place Where the notes go holds",
+    !!out.arm && out.arm.notes[0].role === "system" && out.arm.placement === "end", out.arm);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- retry with a note, where it opens ----
+// Besides the Extras menu and the floating button's menu, the dialog opens
+// from a button in the settings window, from a button on the line above the
+// panel's tabs, and from a button in the row of buttons on the newest reply.
+// The reply button goes only on the newest message while it is a finished
+// reply, never in another extension's part of the page, takes the look of the
+// host's first button in that row, and goes away with its switch. Checked on a
+// phone and on a laptop.
+console.log("\nretry with a note, where it opens");
+{
+  const msg = (id, part, inner) =>
+    '<div data-message-id="' + id + '" data-part="' + part + '"><p>text</p>' + inner + "</div>";
+  const pill = (id) =>
+    '<div data-component="BubbleActions"><button type="button" title="Copy" class="host-pill-btn"><svg width="13" height="13" stroke-width="2.5"></svg></button>' +
+    '<button type="button" title="Edit" class="host-pill-btn"><svg width="13" height="13" stroke-width="2.5"></svg></button>' +
+    '<span data-spindle-mount="message_actions" data-spindle-scope="message:' + id + ':actions" style="display:contents"></span></div>';
+  const CHAT =
+    '<div id=chat data-chat-scroll="true">' +
+    msg("m1", "user", pill("m1")) +
+    msg("m2", "character", pill("m2")) +
+    "</div>";
+  for (const [name, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
+    const { out, errors } = await inPanel(
+      browser,
+      {
+        viewport, touch,
+        body: '<div id=modal></div>' + CHAT + '<span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
+        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+      },
+      (page) =>
+        page.evaluate(async ([touch, pillM3]) => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const dlg = () => document.getElementById("__lvRetryNoteDialog");
+          const closeDlg = async () => {
+            const c = dlg() && [...dlg().querySelectorAll("button")].find((b) => b.textContent.trim() === "Cancel");
+            if (c) c.click();
+            await wait(400);
+          };
+          const res = {};
+          const wide = () => document.documentElement.scrollWidth <= window.innerWidth;
+
+          // The settings window.
+          const inSettings = document.querySelector('#modal [data-ar-note-open="settings"]');
+          res.settings = !!inSettings;
+          if (inSettings) {
+            inSettings.scrollIntoView({ block: "center" });
+            await wait(50);
+            const r = inSettings.getBoundingClientRect();
+            const row = inSettings.closest("[data-ar-note-open-row]").getBoundingClientRect();
+            const modal = document.getElementById("modal").getBoundingClientRect();
+            res.settingsTap = r.height;
+            res.settingsFits = row.right <= modal.right + 0.5 && r.right <= modal.right + 0.5 && wide();
+            // It sits under the rows that set how the note is sent.
+            const run = inSettings.parentElement.parentElement;
+            res.settingsInRun = !!run.querySelector('[data-ar-row="handNotePlacement"]');
+            inSettings.click();
+            await wait(300);
+            res.settingsOpens = !!dlg();
+            res.settingsStillOpen = !!document.querySelector('#modal [data-ar-note-open="settings"]');
+            await closeDlg();
+          }
+
+          // The panel, on the line above its tabs.
+          const inPanel = document.querySelector('#__lvRetryLog [data-ar-note-open="panel"]');
+          res.panel = !!inPanel;
+          if (inPanel) {
+            const r = inPanel.getBoundingClientRect();
+            const line = document.getElementById("__lvRetryStatus");
+            res.panelTap = r.height;
+            res.panelFits = r.right <= line.getBoundingClientRect().right + 0.5 && line.scrollWidth <= line.clientWidth + 1 && wide();
+            inPanel.click();
+            await wait(300);
+            res.panelOpens = !!dlg();
+            await closeDlg();
+          }
+
+          // The newest reply.
+          await wait(300);
+          const slots = () => [...document.querySelectorAll("[data-ar-note-slot]")];
+          const where = () => slots().map((b) => b.closest("[data-message-id]").getAttribute("data-message-id"));
+          res.replyAt = where();
+          const b = slots()[0];
+          if (b) {
+            const svg = b.querySelector("svg");
+            res.inMount = !!b.parentElement && b.parentElement.getAttribute("data-spindle-mount") === "message_actions";
+            res.dressed = b.className === "host-pill-btn" && svg && svg.getAttribute("width") === "13" && svg.getAttribute("stroke-width") === "2.5";
+            res.named = b.title === "Retry with a note" && b.getAttribute("aria-label") === "Retry with a note";
+            b.click();
+            await wait(300);
+            res.replyOpens = !!dlg();
+            await closeDlg();
+          }
+          // Another extension's own chat, drawn after it, is left alone.
+          const other = document.createElement("div");
+          other.setAttribute("data-spindle-ext", "someone-else");
+          other.innerHTML = '<div data-message-id="x1" data-part="character"><div data-component="BubbleActions"><button title="Copy">C</button></div></div>';
+          document.body.appendChild(other);
+          await wait(300);
+          res.afterOther = where();
+          // A reply being written: no button anywhere until it finishes.
+          const chat = document.getElementById("chat");
+          const m3 = document.createElement("div");
+          m3.setAttribute("data-message-id", "m3");
+          m3.setAttribute("data-part", "streaming");
+          m3.innerHTML = "<p>The bakery lights</p>";
+          chat.appendChild(m3);
+          await wait(300);
+          res.whileStreaming = where();
+          m3.setAttribute("data-part", "character");
+          m3.insertAdjacentHTML("beforeend", pillM3);
+          await wait(300);
+          res.afterFinish = where();
+          // A message of yours as the newest: no button.
+          const m4 = document.createElement("div");
+          m4.setAttribute("data-message-id", "m4");
+          m4.setAttribute("data-part", "user");
+          m4.innerHTML = "<p>Where is the tram?</p>" + pillM3.replace(/m3/g, "m4");
+          chat.appendChild(m4);
+          await wait(300);
+          res.afterUser = where();
+          m4.remove();
+          // The other display mode: no pill, a row found from its Edit button.
+          const m5 = document.createElement("div");
+          m5.setAttribute("data-message-id", "m5");
+          m5.setAttribute("data-part", "character");
+          m5.innerHTML = '<p>Odile counted the coins twice.</p><div class="row-of-buttons"><button title="Edit" class="minimal-btn"><svg width="15" height="15"></svg></button><button title="Delete" class="minimal-btn">D</button></div>';
+          chat.appendChild(m5);
+          await wait(300);
+          res.minimal = where();
+          const mb = slots()[0];
+          res.minimalInRow = !!mb && mb.parentElement.className === "row-of-buttons" && mb.className === "minimal-btn";
+          res.noSideways = wide();
+          // Turned off in the settings and saved: the button goes.
+          const box = document.querySelector('[data-ar-row="noteRetryOnReply"] input[type="checkbox"]');
+          res.hasSwitch = !!box;
+          if (box) {
+            box.click();
+            const save = [...document.querySelectorAll("#modal button")].find((x) => x.textContent.trim() === "Save");
+            if (save) save.click();
+            await wait(300);
+          }
+          res.afterOff = where();
+          return res;
+        }, [touch, pill("m3")]),
+    );
+    check(name + ": the settings window has a Retry with a note button", out.settings, out);
+    if (out.settings) {
+      check(name + ": it sits with the rows that set how the note is sent", out.settingsInRun, out);
+      check(name + ": it is big enough to tap" + (touch ? "" : ", or a laptop's size"), touch ? out.settingsTap >= 32 : out.settingsTap >= 24, out.settingsTap);
+      check(name + ": it fits, with no sideways scroll", out.settingsFits, out);
+      check(name + ": it opens the dialog, and the settings stay open behind it", out.settingsOpens && out.settingsStillOpen, out);
+    }
+    check(name + ": the panel has a Retry with a note button above its tabs", out.panel, out);
+    if (out.panel) {
+      check(name + ": it is big enough to tap" + (touch ? "" : ", or a laptop's size"), touch ? out.panelTap >= 32 : out.panelTap >= 18, out.panelTap);
+      check(name + ": it fits its line, with no sideways scroll", out.panelFits, out);
+      check(name + ": it opens the dialog", out.panelOpens, out);
+    }
+    check(name + ": the newest reply, and only it, has the button", JSON.stringify(out.replyAt) === '["m2"]', out.replyAt);
+    if (out.replyAt && out.replyAt.length) {
+      check(name + ": in the host's mount in its row of buttons", out.inMount, out);
+      check(name + ": dressed like the host's first button in that row", out.dressed, out);
+      check(name + ": named for what it does", out.named, out);
+      check(name + ": it opens the dialog", out.replyOpens, out);
+    }
+    check(name + ": another extension's chat drawn after it is left alone", JSON.stringify(out.afterOther) === '["m2"]', out.afterOther);
+    check(name + ": no button while a reply is being written", JSON.stringify(out.whileStreaming) === "[]", out.whileStreaming);
+    check(name + ": it moves to the reply once it is finished", JSON.stringify(out.afterFinish) === '["m3"]', out.afterFinish);
+    check(name + ": none while the newest message is yours", JSON.stringify(out.afterUser) === "[]", out.afterUser);
+    check(name + ": in the other display mode it joins the row the Edit button is in",
+      JSON.stringify(out.minimal) === '["m5"]' && out.minimalInRow, out);
+    check(name + ": no sideways scroll", out.noSideways, out);
+    check(name + ": its switch turns it off", out.hasSwitch && JSON.stringify(out.afterOff) === "[]", out);
     check(name + ": no console errors", errors.length === 0, errors);
   }
 }
@@ -6990,7 +7321,7 @@ console.log("\nphone panel");
       }
       const panel = document.getElementById("__lvRetryLog");
       const status = document.getElementById("__lvRetryStatus");
-      const words = status.querySelector("span:last-child");
+      const words = status.querySelector("[data-ar-status-words]");
       const pr = panel.getBoundingClientRect();
       const res = {
         text: (words.textContent || "").trim(),
@@ -11264,10 +11595,15 @@ console.log("\nwhere the ways into the extension live");
   // left out on purpose: it is the one way in that always works, so it stays in
   // the Extras menu in every case below.
   const MOVABLE = ["auto-retry-open-panel"];
+  // Retry with a note stays in the Extras menu in every case while its switch
+  // is on, since it is a thing to do in the chat rather than a way into the
+  // extension's screens. The last case turns its switch off.
   const CASES = [
     { name: "with the button on screen", button: true, menu: true },
     { name: "with a button but no menu API", button: true, menu: false },
     { name: "with no button", button: false, menu: true },
+    { name: "with the button on screen and the note entry switched off", button: true, menu: true, noteOff: true },
+    { name: "with no button and the note entry switched off", button: false, menu: true, noteOff: true },
   ];
   for (const mode of CASES) {
     const page = await browser.newPage({ viewport: { width: 412, height: 800 } });
@@ -11323,6 +11659,7 @@ console.log("\nwhere the ways into the extension live");
           panelHome: "drawer",
           showFloatingToggle: mode.button,
           showExtrasToggle: true,
+          noteRetryInExtras: !mode.noteOff,
           toast: false,
         },
       );
@@ -11366,9 +11703,13 @@ console.log("\nwhere the ways into the extension live");
     // state. So it hides even on a Lumiverse that cannot draw a menu at all.
     check(mode.name + ": the on/off entry is " + (mode.button ? "down for the button" : "in Extras"),
       (out.inExtras.indexOf("auto-retry-toggle") >= 0) === !mode.button, out.inExtras);
+    check(mode.name + ": Retry with a note is " + (mode.noteOff ? "not in Extras" : "in Extras"),
+      (out.inExtras.indexOf("auto-retry-note") >= 0) === !mode.noteOff, out.inExtras);
     if (carried) {
       check(mode.name + ": the menu offers the panel",
         out.menuKeys.indexOf("panel") >= 0, out.menuKeys);
+      check(mode.name + ": and Retry with a note, whatever the Extras switch says",
+        out.menuKeys.indexOf("note") >= 0, out.menuKeys);
       // The on/off button is the one that does not move into the menu. The
       // floating button is already that switch, in one tap.
       check(mode.name + ": and no on/off entry, which the button already is",
@@ -11434,10 +11775,25 @@ console.log("\nthe description button is sized for what is pointing at it");
       await wait(40);
       const opened = !!document.querySelector('[role="tooltip"]');
       // And it never sits on top of another control, which is what a hit area
-      // laid over the row would have done.
+      // laid over the row would have done. Only the part of it that is drawn
+      // counts: a "?" scrolled past the bottom of the list is cut off by the
+      // list, and its box can lie where the Save button is without covering it.
       const controls = [...document.querySelectorAll("#modal input,#modal select,#modal button")];
+      const drawn = (el) => {
+        const r = el.getBoundingClientRect();
+        let left = r.left, right = r.right, top = r.top, bottom = r.bottom;
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const cs = getComputedStyle(p);
+          if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+          const c = p.getBoundingClientRect();
+          left = Math.max(left, c.left); right = Math.min(right, c.right);
+          top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom);
+        }
+        return { left, right, top, bottom };
+      };
       const overlaps = hints.some((h) => {
-        const a = h.getBoundingClientRect();
+        const a = drawn(h);
+        if (a.right <= a.left || a.bottom <= a.top) return false;
         return controls.some((o) => {
           if (o === h) return false;
           const c = o.getBoundingClientRect();
@@ -16246,7 +16602,9 @@ console.log("\nteardown");
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await stage(page, "<div id=modal></div>");
+  // A finished reply with a row of buttons, so the Retry with a note button on
+  // it is there to be taken away.
+  await stage(page, '<div id=modal></div><div data-message-id="r1" data-part="character"><div data-component="BubbleActions"><button title="Copy">C</button><span data-spindle-mount="message_actions" style="display:contents"></span></div></div>');
   await page.addStyleTag({ content: THEME });
   await page.addScriptTag({ content: SOURCE, type: "module" });
   await page.waitForFunction(() => !!window.__setup);
@@ -16301,8 +16659,15 @@ console.log("\nteardown");
     if (expand) expand.click();
     await new Promise((r) => setTimeout(r, 30));
     const editorWasOpen = doneButton();
+    const replyButtonWasUp = !!document.querySelector("[data-ar-note-slot]");
     teardown();
+    // A change to the page after teardown would bring the button back if the
+    // watcher behind it were still running.
+    document.body.appendChild(document.createElement("div"));
+    await new Promise((r) => setTimeout(r, 300));
     return {
+      replyButtonWasUp,
+      replyButtonGone: !document.querySelector("[data-ar-note-slot]"),
       registered,
       duplicate,
       left: [...live.keys()],
@@ -16316,7 +16681,7 @@ console.log("\nteardown");
   });
   await page.close();
   // Settings, the on/off button, and Retry with a note, which is there while
-  // the floating button is off.
+  // its own switch is on.
   check("all three Extras entries register", out.registered.length === 3 && out.registered.indexOf("auto-retry-note") >= 0, out.registered);
   check("none register twice", !out.duplicate);
   check("teardown removes every one", out.left.length === 0, out.left);
@@ -16324,6 +16689,8 @@ console.log("\nteardown");
     out.hintWasOpen && out.toastWasUp && out.editorWasOpen, out);
   check("teardown removes the toast and any hint", out.toastGone && out.hintGone);
   check("and the full-size editor with them", out.editorGone, out);
+  check("the Retry with a note button on the newest reply was up, and teardown takes it away",
+    out.replyButtonWasUp && out.replyButtonGone, out);
   check("no console errors", errors.length === 0, errors);
 }
 
