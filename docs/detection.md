@@ -288,6 +288,75 @@ This matters because nothing else would catch it. Speech closes its own quotatio
 
 A made-up tag is the hardest case. Cards ask for a planning block wrapped in a tag of their own. A reply cut off inside one can end on a period with balanced quotes, so the tag is the only sign.
 
+## Continuing a cut-off reply
+
+A cut-off reply is retried by default, like any other bad reply. **When a reply is cut off**, under **Replies cut off** in the settings, can pick a continue instead.
+
+**In short**
+
+- **Retry it** (the default) starts the reply over.
+- **Continue it** presses Lumiverse's own **Continue** button. The model finishes the same reply, and the text it already wrote stays.
+- Auto Retry adds nothing to a continue. It is the same as pressing **Continue** yourself.
+- **Most continues in a row** is the limit for one reply, 2 by default. A reply still cut off after that is retried from the start.
+- A reply cut off inside its thinking is always retried, never continued.
+
+**What happens, step by step**
+
+1. A reply ends, and Auto Retry finds it cut off. See [Cut-off detection](#cut-off-detection).
+2. It checks where the reply stopped:
+   - Inside its thinking, with the thinking never closed: it is retried from the start. A continue would only add to the thinking.
+   - After its thinking, with no reply text after it: it is retried from the start.
+   - In the reply text: it goes on to step 3.
+3. It waits as long as before a first retry, 2 seconds by default. The pop-up says **Continuing in**, with a **Cancel** button.
+4. It checks that the reply is still the newest message in the chat. In a group chat, it checks that the newest reply is still the same character's.
+5. It presses **Continue**.
+6. Lumiverse writes the rest of the reply into the same message.
+7. Auto Retry checks the whole reply again, from its first word. If it is still cut off, it goes back to step 2. If something else is wrong with it, such as a refusal, it is retried.
+
+A continue is not a try. It does not count toward **Most tries per message**. A retry after the continues starts the count of continues again.
+
+**What it sends**
+
+Nothing of its own. Lumiverse builds the prompt for a continue the same way as when you press **Continue** yourself:
+
+- your chat, with the cut-off reply moved to the very end of the prompt
+- then the **Continue Nudge** from your preset, as a system message. Lumiverse's default reads `[Continue your last message without repeating its original content.]`
+
+The wording of a continue is your preset's **Continue Nudge**. To change it, open your preset in Lumiverse's Loom Builder, open **Prompt Behavior**, and edit **Continue Nudge**. With **Continue Prefill** on, under **Completion** in the same preset, Lumiverse sends the reply as a prefill and sends no nudge.
+
+No retry note goes with a continue.
+
+**An example**
+
+Kestrel's reply ends: `Kestrel set the lantern on the crate and turned toward the`. It stops on a word with nothing after it, so it is cut off. **When a reply is cut off** is set to **Continue it**. The Log shows:
+
+```
+a reply started (gen-1), from you
+continuing the cut-off reply in 2.0s (continue 1 of 2)
+pressed Continue (continue 1 of 2)
+a reply started (gen-2), from a continue
+the continued reply came back fine, 64 chars
+```
+
+The model wrote ` door.` and Lumiverse added it to the same message. The whole reply now ends on a period, so it is left alone.
+
+**When it retries instead**
+
+A continue is called off, and the reply is retried from the start, when:
+
+- the reply was cut off inside its thinking, or had no reply text after its thinking. The Log says so.
+- the reply has been continued **Most continues in a row** times and is still cut off. The Log says so.
+- the newest message in the chat is no longer the cut-off reply, such as when the next character's reply in a group chat has started
+- in a group chat, Auto Retry could not read the chat to check which reply is newest
+- there is no **Continue** button on screen, or pressing it starts nothing
+
+**Limits**
+
+- **Stop**, **Cancel**, the floating on/off button and the switch for this chat all call a continue off, the same as a retry.
+- The **Continue** button is found the same way as the other buttons. See [Buttons it clicks](buttons.md). If you hid **Continue** from Lumiverse's input bar, Auto Retry cannot press it, so a cut-off reply is retried instead.
+- With two tabs open on one chat, the tab that owns the reply does the continue. A tab that takes over from an asleep tab retries the reply instead.
+- [Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) leaves a reply that is about to be continued, and refines the whole reply once the continue has finished. See [With Auto Refine](settings.md#with-auto-refine).
+
 ## Accidental-refusal detection
 
 Sometimes a model steps out of the story and declines something it would normally write. This is usually a safety filter being wrong, or a moderation call that changes from one try to the next. Sending the same request again often gets a normal reply. `retryOnRefusal` (on by default) retries these like any other bad reply.

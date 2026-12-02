@@ -45,6 +45,7 @@ const QUOTES_ITS_DEFAULT = [
   "breakerRuns",
   "refusalMaxChars",
   "boxSolid",
+  "continueMax",
 ];
 
 describe("a hint that names a default names the real one", () => {

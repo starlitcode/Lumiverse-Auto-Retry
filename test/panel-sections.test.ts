@@ -173,7 +173,9 @@ describe("the sections of the settings panel", () => {
         const r = m ? m[1] : "";
         if (r) runsChecked++;
         if (r === last) continue;
-        expect(seen).not.toContain(r);
+        // Rows with no run have no heading to split, so they may sit on both
+        // sides of a run.
+        if (r) expect(seen).not.toContain(r);
         seen.push(r);
         last = r;
       }

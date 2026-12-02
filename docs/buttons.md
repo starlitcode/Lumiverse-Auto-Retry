@@ -10,6 +10,10 @@ There are three button settings for a reply, in the order a retry uses them:
 - **regenerate** redoes the reply in place. This is the backup.
 - **stop** stops a reply that has frozen.
 
+And one for a cut-off reply, shown while **When a reply is cut off** is set to **Continue it**:
+
+- **Continue** finishes a cut-off reply in the same message. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply).
+
 And two for an impersonation, shown while **Check an impersonation too** is on:
 
 - **Impersonate** is pressed to try an impersonation again.
@@ -18,7 +22,7 @@ And two for an impersonation, shown while **Check an impersonation too** is on:
 How a retry finds the button:
 
 - Your own selectors are tried first, then the built-in list. So a list you saved in an older version can never hide a button the built-in list would find.
-- Each built-in list starts with the mark Lumiverse puts on its own controls: the Regenerate button, the box that holds the swipe arrows, and the Impersonate button. These keep working if a label's wording or language changes. The next / swipe arrow is the last button in its box, which also works while it shows that a new reroll is ready.
+- Each built-in list starts with the mark Lumiverse puts on its own controls: the Regenerate button, the Continue button, the box that holds the swipe arrows, and the Impersonate button. These keep working if a label's wording or language changes. The next / swipe arrow is the last button in its box, which also works while it shows that a new reroll is ready.
 - The input box is looked for under the same list Auto Refine uses, from Lumiverse's own name for the box down to any text box.
 - It presses the button on the newest message.
 - A button that is hidden or grayed out is skipped, because pressing it would do nothing and waste a retry.

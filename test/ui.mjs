@@ -2928,6 +2928,130 @@ console.log("\nretrying");
   check("no console errors", errors.length === 0, errors);
 }
 
+// ---- continuing a cut-off reply ----
+// With When a reply is cut off set to Continue it, a reply cut off in its
+// text gets Lumiverse's own Continue, up to the limit in a row, and then a
+// retry. A reply cut off in its thinking, or with nothing after its thinking,
+// is retried, and the Log says why. Auto Refine is told the reply is being
+// continued, and Cancel calls a continue off like a retry.
+console.log("\ncontinuing a cut-off reply");
+{
+  const BAR =
+    '<div id=modal></div><div>' +
+    '<span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>' +
+    '<span data-composer-action="continue" style="display:contents"><button title="Continue" id=cont>C</button></span></div>';
+  const { out, errors } = await inPanel(
+    browser,
+    {
+      body: BAR,
+      settings: { liveLog: true, cutOffAction: "continue", continueMax: 2, retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10,
+        jitter: false, maxRetries: 3, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false },
+    },
+    (page) =>
+      page.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const h = window.__handlers;
+        const n = { cont: 0, regen: 0 };
+        document.getElementById("cont").addEventListener("click", () => n.cont++);
+        document.getElementById("regen").addEventListener("click", () => n.regen++);
+        const heard = [];
+        for (const name of ["auto-retry:retrying", "auto-retry:retry-off"])
+          window.addEventListener(name, (e) => heard.push(name.slice(11) + (e.detail && e.detail.continue ? "+continue" : "")));
+        const CUT = "Kestrel set the lantern on the crate and turned toward the";
+        const at = () => ({ cont: n.cont, regen: n.regen });
+
+        // Cut off in its text: continued.
+        h.GENERATION_STARTED({ chatId: "c1", generationId: "g1" });
+        h.GENERATION_ENDED({ chatId: "c1", generationId: "g1", content: CUT });
+        await wait(150);
+        const first = at();
+        // The continue starts, as Lumiverse names it, and ends still cut off.
+        h.GENERATION_STARTED({ chatId: "c1", generationId: "g2", generationType: "continue" });
+        h.GENERATION_ENDED({ chatId: "c1", generationId: "g2", content: CUT + " door and the" });
+        await wait(150);
+        const second = at();
+        // Two in a row is the limit, so the third cut-off is retried.
+        h.GENERATION_STARTED({ chatId: "c1", generationId: "g3", generationType: "continue" });
+        h.GENERATION_ENDED({ chatId: "c1", generationId: "g3", content: CUT + " door and the window and" });
+        await wait(150);
+        const third = at();
+
+        // Cut off inside the thinking: retried, never continued.
+        h.GENERATION_STARTED({ chatId: "c2", generationId: "t1" });
+        h.GENERATION_ENDED({ chatId: "c2", generationId: "t1", content: "<think>Kestrel should wait before she" });
+        await wait(150);
+        const thinking = at();
+        // The thinking closed, and no reply text after it: retried.
+        h.GENERATION_STARTED({ chatId: "c3", generationId: "e1" });
+        h.GENERATION_ENDED({ chatId: "c3", generationId: "e1", content: "<think>Kestrel should wait.</think>\n  " });
+        await wait(150);
+        const empty = at();
+        // A continued reply that came back fine is left alone.
+        h.GENERATION_STARTED({ chatId: "c4", generationId: "f1" });
+        h.GENERATION_ENDED({ chatId: "c4", generationId: "f1", content: CUT });
+        await wait(150);
+        h.GENERATION_STARTED({ chatId: "c4", generationId: "f2", generationType: "continue" });
+        h.GENERATION_ENDED({ chatId: "c4", generationId: "f2", content: CUT + " door." });
+        await wait(150);
+        const fine = at();
+
+        const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
+        if (tab) tab.click();
+        await wait(150);
+        return { first, second, third, thinking, empty, fine, heard, log: document.body.innerText };
+      }),
+  );
+  check("a reply cut off in its text presses Continue, not Regenerate", out.first.cont === 1 && out.first.regen === 0, out.first);
+  check("a continue still cut off is continued again", out.second.cont === 2 && out.second.regen === 0, out.second);
+  check("past the limit in a row it is retried from the start", out.third.cont === 2 && out.third.regen === 1, out.third);
+  check("the Log says why it was retried after the continues",
+    /continued 2 times and is still cut off, so it is retried from the start/.test(out.log), out.log.slice(-1500));
+  check("a reply cut off inside its thinking is retried, not continued", out.thinking.cont === 2 && out.thinking.regen === 2, out.thinking);
+  check("the Log says the thinking was cut off",
+    /cut off inside its thinking, so it is retried from the start instead of continued/.test(out.log), out.log.slice(-1500));
+  check("a reply with nothing after its thinking is retried, not continued", out.empty.cont === 2 && out.empty.regen === 3, out.empty);
+  check("the Log says there was no reply text after the thinking",
+    /cut off after its thinking, with no reply text, so it is retried from the start instead of continued/.test(out.log), out.log.slice(-1500));
+  check("a continued reply that came back fine is left alone", out.fine.cont === 3 && out.fine.regen === 3, out.fine);
+  check("the Log names a continue's start and its good end",
+    /from a continue/.test(out.log) && /the continued reply came back fine/.test(out.log), out.log.slice(-1500));
+  check("Auto Refine is told a continue is set, and that it is a continue",
+    out.heard[0] === "retrying+continue" && out.heard.filter((x) => x === "retrying+continue").length === 3, out.heard);
+  check("no console errors", errors.length === 0, errors);
+
+  // Cancel on the pop-up calls a continue off, and Auto Refine is told.
+  const cancel = await inPanel(
+    browser,
+    {
+      body: BAR,
+      settings: { cutOffAction: "continue", retryDelayMs: 3000, backoffFactor: 1, maxDelayMs: 3000, jitter: false,
+        toast: true, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false },
+    },
+    (page) =>
+      page.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        let cont = 0;
+        document.getElementById("cont").addEventListener("click", () => cont++);
+        const heard = [];
+        for (const name of ["auto-retry:retrying", "auto-retry:retry-off"])
+          window.addEventListener(name, (e) => heard.push(name.slice(11)));
+        window.__handlers.GENERATION_STARTED({ chatId: "k1", generationId: "k1" });
+        window.__handlers.GENERATION_ENDED({ chatId: "k1", generationId: "k1", content: "The rope slipped through his" });
+        await wait(150);
+        const toast = document.getElementById("__lvRetryToast");
+        const said = toast ? toast.innerText : "";
+        const btn = toast && [...toast.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Cancel");
+        if (btn) btn.click();
+        await wait(3300);
+        return { said, hadCancel: !!btn, cont, heard };
+      }),
+  );
+  check("the pop-up says a continue is coming", /Continuing in/.test(cancel.out.said) && /continue 1 of 2/.test(cancel.out.said), cancel.out.said);
+  check("Cancel calls the continue off", cancel.out.hadCancel && cancel.out.cont === 0, cancel.out);
+  check("and Auto Refine is told it is off", cancel.out.heard.join() === "retrying,retry-off", cancel.out.heard);
+  check("no console errors", cancel.errors.length === 0, cancel.errors);
+}
+
 // ---- a stop Lumiverse made, and a group chat's speaker ----
 // Lumiverse stops a reply itself after ten minutes with no new words, and
 // reports it as a stop. That is retried, while a stop you pressed is not. In
@@ -13864,6 +13988,82 @@ console.log("\ndependent rows");
     out.goneAfterClearing === true, out);
   check("turning it back on brings the section back", out.sectionBack === true, out);
   check("no console errors", errors.length === 0, errors);
+}
+
+// ---- the rows for a cut-off reply ----
+// When a reply is cut off sits straight under the cut-off switch, and the
+// rows that only matter for a continue show only while Continue it is
+// picked. Checked on a phone and on a laptop.
+console.log("\nthe rows for a cut-off reply");
+{
+  for (const [name, viewport, touch] of [["phone", { width: 380, height: 760 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
+    const { out, errors } = await inPanel(browser, { viewport, touch }, async (page) =>
+      page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const settle = () => new Promise((r) => setTimeout(r, 450));
+        for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+        await settle();
+        const row = (k) => document.querySelector('[data-ar-row="' + k + '"]');
+        const shown = (k) => (row(k) ? row(k).style.display !== "none" && row(k).getClientRects().length > 0 : null);
+        const sel = () => row("cutOffAction").querySelector("select");
+        const pick = async (v) => {
+          sel().value = v;
+          sel().dispatchEvent(new Event("change", { bubbles: true }));
+          await frame();
+          await settle();
+        };
+        // Rows in the order they are drawn, as keys.
+        const order = [...document.querySelectorAll("[data-ar-row]")].map((r) => r.getAttribute("data-ar-row"));
+        const under = order.indexOf("cutOffAction") === order.indexOf("retryOnTruncated") + 1;
+        const heading = /replies cut off/i.test(document.body.innerText);
+        const options = [...sel().options].map((o) => o.textContent);
+        const atFirst = { pick: sel().value, cut: shown("cutOffAction"), max: shown("continueMax"), btn: shown("continueSelector") };
+
+        await pick("continue");
+        const picked = { max: shown("continueMax"), btn: shown("continueSelector") };
+        const fits = (k) => {
+          const r = row(k).getBoundingClientRect();
+          return r.left >= 0 && r.right <= window.innerWidth + 0.5;
+        };
+        const fit = fits("cutOffAction") && fits("continueMax") && document.documentElement.scrollWidth <= window.innerWidth;
+        const tall = sel().getBoundingClientRect().height;
+
+        await pick("retry");
+        const back = { max: shown("continueMax"), btn: shown("continueSelector") };
+
+        // A search finds the hidden row and says what it waits on.
+        const search = document.querySelector("input[type=search]");
+        search.value = "most continues";
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+        await frame();
+        const bits = [...row("continueMax").querySelectorAll("div")]
+          .filter((d) => d.style.display !== "none" && /^Needs /.test(d.textContent || ""));
+        const waits = bits.length ? bits[bits.length - 1].textContent : "";
+        search.value = "";
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+        await frame();
+
+        // The cut-off switch off takes the choice with it.
+        row("retryOnTruncated").querySelector("input[type=checkbox]").click();
+        await frame();
+        await settle();
+        const switchedOff = shown("cutOffAction");
+        return { under, heading, options, atFirst, picked, fit, tall, back, waits, switchedOff };
+      }),
+    );
+    check(name + ": the choice sits straight under the cut-off switch, under its own heading", out.under && out.heading, out);
+    check(name + ": it offers Retry it and Continue it, and starts on Retry it",
+      out.options.join() === "Retry it,Continue it" && out.atFirst.pick === "retry" && out.atFirst.cut === true, out);
+    check(name + ": the continue rows are hidden while Retry it is picked", out.atFirst.max === false && out.atFirst.btn === false, out);
+    check(name + ": picking Continue it shows them", out.picked.max === true && out.picked.btn === true, out);
+    check(name + ": nothing runs off the side", out.fit, out);
+    check(name + ": the dropdown is big enough to tap", out.tall >= 32 || !touch, out.tall);
+    check(name + ": picking Retry it takes them away again", out.back.max === false && out.back.btn === false, out);
+    check(name + ": a search says which choice the row waits on",
+      out.waits === 'Needs "When a reply is cut off" set to "Continue it".', out.waits);
+    check(name + ": the choice goes with the cut-off switch", out.switchedOff === false, out);
+    check(name + ": no console errors", errors.length === 0, errors);
+  }
 }
 
 // ---- the lines that only appear once something happens ----

@@ -14,6 +14,7 @@ _2026-12-02_
 
 ### Added
 
+- **A cut-off reply can be continued instead of retried.** **When a reply is cut off**, under the new **Replies cut off** heading, picks **Retry it** (the default, the same as before) or **Continue it**. Continue it presses Lumiverse's own **Continue**, so the model finishes the same reply and the text it wrote stays. Auto Retry adds nothing to a continue: the wording is the **Continue Nudge** in your preset. **Most continues in a row**, 2 by default, is the limit for one reply, and a reply still cut off after that is retried. A reply cut off inside its thinking, or with no reply text after its thinking, is always retried, and the Log says why. **Your Continue button** sets the button it presses. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
 - **More of Gemini's blocks count as refusals.** A proxy can pass on Gemini's own words for a block that gives no reason: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`. These are now retried as refusals, with the refusal note, and the Stats tab counts them as **blocked before it was written**. See [Refusals that arrive as errors](docs/detection.md#refusals-that-arrive-as-errors).
 
 ---

@@ -47,9 +47,10 @@ A setting that does nothing until another one is switched on stays hidden until 
 
 - Turning off **It looks like an accidental refusal** hides the whole **Refusal tuning** section, because nothing in it does anything while that is off.
 - Turning on **Send a note with a refusal retry** shows the note rows.
+- Picking **Continue it** for **When a reply is cut off** shows the rows for a continue. A row can wait on a choice in a list as well as on a switch.
 - The switch that hides the rows never moves itself.
 
-The search box still finds a hidden setting by name. A row found that way says which switch it is waiting on.
+The search box still finds a hidden setting by name. A row found that way says which switch, or which choice, it is waiting on.
 
 `refusalThinkTags` is the one to know about. It hides with the rest of **Refusal tuning**, but the blank-reply and short-reply checks still read it to find where the reply starts. Search for it by name to reach it while the section is hidden.
 
@@ -253,6 +254,7 @@ Auto Retry waits a few seconds before a retry. It tells [Auto Refine](https://gi
 - Auto Refine leaves a reply that Auto Retry is going to retry, so it does not pay for a rewrite of a reply that is about to be replaced.
 - If the retry is called off, such as when you press **Cancel**, Auto Refine refines the reply after all.
 - This needs Auto Refine 1.46.0 or later.
+- A continue of a cut-off reply is told to Auto Refine the same way as a retry. Auto Refine leaves the reply, and refines the whole reply once the continue has finished it. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply).
 - Auto Retry also tells Auto Refine when a reply starts, and once it has judged how that reply ended. Auto Refine waits for that, up to 3 seconds, before it starts on a reply. So it never starts on a reply that is about to be retried. This needs Auto Refine 1.54.1 or later.
 
 ## Every option and its default
@@ -294,6 +296,8 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | retryOnLoop | true | Retry a reply that repeats a word or phrase over and over to the end, says a few sentences again and again, or runs on for hundreds of words with no punctuation. See [Stuck repeating or rambling](detection.md#stuck-repeating-or-rambling). |
 | retryOnLoopThinking | false | Retry when the thinking repeats a word or phrase over and over to its end, says a few sentences again and again, or runs on for 300 words with no punctuation, even when the reply after it looks fine. See [The thinking](detection.md#the-thinking). |
 | retryOnTruncated | true | Retry a reply that ends mid-sentence. |
+| cutOffAction | retry | What a cut-off reply gets. `retry` starts it over, like any other bad reply. `continue` presses Lumiverse's own **Continue**, so the model finishes the same reply. A reply cut off in its thinking is always retried. Shown only while `retryOnTruncated` is on. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply). |
+| continueMax | 2 | The most continues in a row for one reply (1-5). A reply still cut off after this many is retried from the start. A continue does not count as a try. Shown only while `cutOffAction` is `continue`. |
 | retryOnNoPunct | true | Retry a reply that stops on a word with nothing after it. Punctuation in any script counts as an ending, and so does an emoji. |
 | retryOnShort | false | Retry short replies. Off by default, because short replies are often fine. |
 | minChars | 24 | Replies with fewer characters than this count as short. Only the text you read is counted. Thinking and HTML tags are left out. Shown only while `retryOnShort` is on. |
@@ -315,6 +319,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | refusalNoteStrictType | false | For the whole list, not one note: it decides whether any of them are sent at all. Only attach them when Lumiverse reports the generation as a regenerate or a swipe. Lumiverse reports most replies as "normal", even a regenerate, so this can stop notes going out at all. That is why it is off. Shown only while `refusalNote` is on. |
 | regenerateSelector | (see file) | Your regenerate button. See [Buttons it clicks](buttons.md). |
 | swipeNextSelector | (see file) | Your next / swipe button, which a retry presses first while `retryByNewReroll` is on. |
+| continueSelector | (see file) | Your Continue button, pressed to continue a cut-off reply. Shown only while `cutOffAction` is `continue`. |
 | confirmButtonsCustom | false | Lets you add your own dialog button words. Off: only the built-in list is used, and the box is hidden. |
 | confirmButtonLabels | (blank) | Extra dialog button labels it may press when a dialog appears after a retry, one per line. Tried before the built-in list, which is used as well. Shown and read only while `confirmButtonsCustom` is on. |
 | stopSelector | (see file) | Your stop button, used to stop a reply that has frozen. |
