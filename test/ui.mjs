@@ -10452,8 +10452,10 @@ console.log("\na restart while the panel has unsaved edits");
         onBackendMessage: (fn) => { backs.push(fn); return () => {}; },
         ui: {
           showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
-          registerInputBarAction: () => {
-            const a = { onClick: (cb) => { openPanel = cb; return () => {}; }, destroy: () => {} };
+          // The settings entry, not Retry with a note, which is in the same
+          // menu while the floating button is off.
+          registerInputBarAction: (o) => {
+            const a = { onClick: (cb) => { if (!o || o.id === "auto-retry-settings") openPanel = cb; return () => {}; }, destroy: () => {} };
             return a;
           },
         },
@@ -16313,7 +16315,9 @@ console.log("\nteardown");
     };
   });
   await page.close();
-  check("both Extras entries register", out.registered.length === 2, out.registered);
+  // Settings, the on/off button, and Retry with a note, which is there while
+  // the floating button is off.
+  check("all three Extras entries register", out.registered.length === 3 && out.registered.indexOf("auto-retry-note") >= 0, out.registered);
   check("none register twice", !out.duplicate);
   check("teardown removes every one", out.left.length === 0, out.left);
   check("a hint, a toast and the full-size editor were actually up first",
