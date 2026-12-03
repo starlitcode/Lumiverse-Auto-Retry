@@ -27,6 +27,7 @@ _2026-12-03_
 
 ### Fixed
 
+- **A reply that ends on a tracker line is not retried as cut off.** With **It has no ending punctuation** on, which is the default, a reply that ended on `Mood: Tense`, `**Location:** the mill`, `Day 3 | Evening` or a line that starts with an emoji was retried as cut off, on every reply. These now count as finished. The tracker labels are the same in Auto Refine and Auto Foley. See [Code and trackers](docs/detection.md#code-and-trackers).
 - **Handing the turn to you is not breaking off.** A reply that ended on "I'll stop here so you can decide what happens next", "I'll pause here and let you take it from there" or "I'll stop here. Your move!" was retried as breaking off. It is now left alone, unless what follows talks about your request, the rules, or a different story.
 - **A connection on a Tailscale name counts as local.** **Fit the wait to the model** gave a model at an address ending in `.ts.net`, or a local IPv4 address written as IPv6, the shorter waits for a cloud model.
 - **The docs no longer mention the Retry with a note button on a reply**, which was taken out in 5.30.3.

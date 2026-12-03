@@ -285,3 +285,51 @@ describe("the thinking as a second sign", () => {
   test("switched off, a plan in the thinking is not read", () =>
     expect(!!refusalVerdict(thinkingCases[0][1], { ...cfg, refusalReadThinking: false }).refusal).toBe(false));
 });
+
+// A reply that ends on a tracker line has ended: a label from the list the
+// three extensions share, a status line split by a pipe, a line that starts
+// with an emoji, a box, a tag. With no ending punctuation counted as cut off,
+// each of these would be retried on every reply.
+const trackerEndings: Array<[string, string]> = [
+  ["emoji status bar", "📍 Old Mill | 🕒 21:40 | ❤️ 32/40"],
+  ["bracketed status", "[Time: Dusk | Weather: Rain | Mood: Tense]"],
+  ["a stat bar", "Health: ▓▓▓▓░░ 80%"],
+  ["bold labels with pipes", "**Mood:** Anxious | **Outfit:** Raincoat"],
+  ["lenticular brackets", "【Affection: 42 ↑】"],
+  ["a box drawn with lines", "╔══ STATUS ══╗\n║ HP: 20/40 ║\n╚══════════╝"],
+  ["a folded block", "<details><summary>Status</summary>Mood: wary<br>Trust: 3/10</details>"],
+  ["a code block", "```\nHP: 32/40\nMP: 10/12\n```"],
+  ["a label with no number", "Location: The Old Mill"],
+  ["a mood label", "Mood: Tense"],
+  ["bold mood label", "**Mood:** Wary, but curious"],
+  ["a list of labels", "Status:\n- Health: 80%\n- Inventory: rope, lantern\n- Outfit: wool coat"],
+  ["an emoji thought line", "💭 She doesn't trust him yet"],
+  ["a thoughts label", "Thoughts: She doesn't trust him yet"],
+  ["a mood tag", "<mood>anxious</mood>"],
+  ["a stat in parentheses", "(Affection +2)"],
+  ["a day and time header", "Day 3 | Evening"],
+  ["a horizontal box rule", "────────────────"],
+];
+// A tracker can sit at the start, in the middle or at the end, with each line
+// in backticks after a divider.
+const trackerBlock = "___\n\n`Mood: flustered, pleased.`\n\n`Thoughts: Wait, did Corin just call my stitching neat?! Nobody says that about my stitching, it... makes my ears go hot.`\n\n`Fondness: 7%.`\n\n`Grudge: 0%.`";
+const trackerProse = "Pell turned the hem over twice before she answered. \"It's only practice,\" she said, and set the needle down.";
+describe("a tracker block anywhere leaves the reply finished, and is not a refusal", () => {
+  for (const [where, text] of [
+    ["at the end", trackerProse + "\n\n" + trackerBlock],
+    ["at the start", trackerBlock + "\n\n" + trackerProse],
+    ["in the middle", trackerProse + "\n\n" + trackerBlock + "\n\n" + trackerProse],
+    ["at the end, with no backticks", trackerProse + "\n\n" + trackerBlock.replace(/`/g, "")],
+  ])
+    test(where, () => expect({ where, cut: cut(text, true), refused: refused(text) }).toEqual({ where, cut: false, refused: false }));
+});
+
+describe("a reply that ends on a tracker is finished", () => {
+  for (const [n, t] of trackerEndings)
+    test(n, () => expect({ n, cut: cut("Wren shut the door and leaned on it. The rain kept on.\n\n" + t, true) }).toEqual({ n, cut: false }));
+});
+// And one cut off inside what looks like a tracker or a line of dialogue is still cut.
+describe("a tracker-shaped line cut off is still cut", () => {
+  for (const t of ["Mara: I was going to", "Mood: she walks to the", "\u{1F4CD} She walked toward the", "She turned and said: Run | the", "Bram: Run, before the"])
+    test(t, () => expect({ t, cut: cut("Wren shut the door.\n\n" + t, true) }).toEqual({ t, cut: true }));
+});

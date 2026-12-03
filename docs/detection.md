@@ -236,6 +236,13 @@ Some text is not prose, so the prose checks leave it out:
 
 **HTML that was closed.** Some cards draw a whole screen in every reply, like a chat window or a profile card. The text inside is not prose: a height written `6'2"` has one quotation mark with no partner. If the model reached the closing tag, nothing inside was cut off, so the inside is not counted. A reply cut off inside the card never reaches the closing tag, so it is still caught. Text after the card is checked as normal.
 
+**Tracker lines at the end.** A reply that ends on a tracker line has ended, even with no ending punctuation:
+
+- a line that opens with a tracker label and a colon, such as `Mood: Tense` or `**Location:** the mill`. The labels are the ones Auto Refine and Auto Foley use: location, place, time, date, day, weather, season, mood, emotion, feeling, outfit, clothing, wearing, inventory, status, trust, relationship, arousal, position, thought, goal, objective, quest, condition, injury, scene, note, present, appearance and tracker. A line of dialogue, such as `Mara: I was going to`, is still checked.
+- short fields split by a pipe, such as `Day 3 | Evening`
+- a line that starts with an emoji, such as `📍 The east dock`
+- A line that ends on a word that needs another after it, such as "the" or "to", is still cut.
+
 **The tags themselves.** The quotation marks inside a tag, like `<font color="#c0a060">`, are not dialogue, so they are not counted. A broken tag with its closing mark missing, like `<font color="#c0a060>`, is not counted either. Models write these sometimes.
 
 **A row of stars** with a space on each side, like `Mood: ***` or a divider line, does not count as emphasis. Emphasis touches the words it marks, so `*He nods*` and `**bold**` are still counted.
