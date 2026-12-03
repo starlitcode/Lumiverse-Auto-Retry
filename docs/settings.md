@@ -140,7 +140,7 @@ How it knows which chat you are in:
 - Lumiverse can also be asked, but it answers with your most recent chat. On the home screen, that is the chat you just left. So the address wins.
 - If your Lumiverse's addresses do not contain the chat id, it waits to be told instead.
 
-**If the button is grayed out inside a chat**, it has not been told which chat this is yet. With the `chats` permission it asks and this clears by itself. Without it, sending a message, a reply arriving, or switching chats and back will fix it. You will usually only see this right after updating the extension without leaving the chat.
+**If the button is grayed out inside a chat**, it has not been told which chat this is yet. With the `chats` permission it asks and this clears by itself. Without it, sending a message, getting a reply, or switching chats and back will fix it. You will usually only see this right after updating the extension without leaving the chat.
 
 **Where it is kept:** the list of chats you switched off is saved to your account, so every browser and device you use has the same chats switched off. It is only a list of chat ids. Exports leave it out.
 
@@ -369,7 +369,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 With streaming off, `stuckTimeoutMs` would stop a slow reply that is still being written, because no text comes until the reply is done. So:
 
 - Auto Retry learns that streaming is off from a reply that comes back whole, with no text before it.
-- It only learns this from a reply it watched from the start, in the chat the tab is showing. Lumiverse sends the text of a reply only to the tab showing its chat, and tells every tab when it ends. So a reply in another chat, a reply whose chat you left before its first words, and an impersonation are not counted.
+- It only learns this from a reply it watched from the start, in the chat the tab is showing. Lumiverse sends the text of a reply only to the tab showing its chat, and tells every tab when it ends. So replies in another chat, replies whose chat you left before their first words, and impersonations are not counted.
 - After that, `stuckTimeoutMs` stops no reply that has not started. The Log says so once for each reply.
 - It still asks the backend how the reply ended each time the wait runs out, so a reply that ended without the tab hearing it is still found.
 - A reply that has not come back an hour after it started is stopped and retried as stuck. An hour is the longest any wait can be fitted to (see [How long it waits](#how-long-it-waits)).

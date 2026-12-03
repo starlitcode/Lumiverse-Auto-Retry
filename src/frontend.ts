@@ -354,8 +354,8 @@ const CONFIG = {
   // half-written replies. The cost of waiting too long is that a genuinely dead
   // generation sits there a bit longer, which the user can see and stop.
   //
-  // Four minutes covers a local model loading weights, a long prompt being
-  // processed before the first token, and a queue on a shared endpoint.
+  // Four minutes covers loading weights on a local model, processing a long
+  // prompt before the first token, and waiting in a queue on a shared endpoint.
   //
   // It also covers a reasoning model on an endpoint that sends nothing until
   // the answer starts. One that streams its thinking clears this watchdog on
@@ -381,7 +381,7 @@ const CONFIG = {
   retryOnGarbled: true, // words run together across languages and scripts, words with no spaces between them, broken characters, or a switch to another alphabet for the rest of the reply (see garbledVerdict and gluedVerdict)
   retryOnGarbledThinking: false, // the thinking is garbled, judged as the reply is apart from a switch to another alphabet, even when the reply after it looks fine (see thinkingProblem)
   retryOnLeak: true, // the prompt's own format written into the reply, such as [/INST] or a character card's data (see leakVerdict)
-  retryOnLoop: true, // a word or phrase repeated over and over to the end of the reply, a few sentences said again and again, a short pattern repeated many times, or words with no punctuation running on to the end (see loopVerdict)
+  retryOnLoop: true, // a word or phrase repeated over and over to the end of the reply, the same few sentences said again and again, short patterns repeated many times, or words with no punctuation running on to the end (see loopVerdict)
   retryOnLoopThinking: false, // the thinking is stuck repeating, even when the reply after it looks fine (see thinkingProblem)
   retryOnTruncated: true, // final content present but cut off mid-sentence (structural heuristic, see looksTruncated)
   // What a reply caught as cut off gets: "retry" starts it over, the same as
@@ -1185,7 +1185,7 @@ const SCHEMA: Group[] = [
         run: "errors",
         label: "Skip hard failures",
         type: "bool",
-        hint: "Stops it from retrying when an error is permanent, like a missing model, an invalid API key, or an authentication failure.",
+        hint: "Stops it from retrying when an error is permanent, such as when the model is missing, the API key is invalid or authentication failed.",
       },
       {
         key: "hardErrorPhrases",
@@ -1235,7 +1235,7 @@ const SCHEMA: Group[] = [
         run: "broken",
         label: "It got stuck repeating or rambling",
         type: "bool",
-        hint: "Retry when a phrase repeats to the end, a few sentences repeat again and again, or hundreds of words run on with no punctuation.",
+        hint: "Retry when a phrase repeats to the end, the same few sentences come again and again, or hundreds of words run on with no punctuation.",
       },
       {
         key: "retryOnLoopThinking",
@@ -1255,7 +1255,7 @@ const SCHEMA: Group[] = [
         run: "cutOff",
         label: "It cut off mid-sentence",
         type: "bool",
-        hint: "Retry when a reply stops partway, such as an open quote, an unclosed asterisk, or a trailing comma.",
+        hint: "Retry when a reply stops partway, such as with a quote or asterisk left open, or on a trailing comma.",
       },
       {
         key: "cutOffAction",
@@ -1776,7 +1776,7 @@ function markupLeftOpen(shown: string): boolean {
 }
 
 // A reply can stop on something that is not a sentence and still be finished.
-// Trackers are the usual case: a weather box, a stat block or a status line
+// Trackers are the usual case: weather boxes, stat blocks and status lines
 // that a card asks for at the end of every reply. None of them close on a full
 // stop, so with "Retry when a reply has no ending punctuation" on, every one of
 // them read as cut off and got re-rolled, on every reply, forever. A block
@@ -1785,8 +1785,8 @@ function markupLeftOpen(shown: string): boolean {
 //
 // `shown` still has its markup; `visible` has had the tags taken out.
 function endsOnABlock(shown: string, visible: string): boolean {
-  // An HTML element closing the reply: a </div> around a tracker, a <br/>, the
-  // last </table> of a stat grid.
+  // An HTML element closing the reply, such as the </div> around a tracker, a
+  // closing <br/> or the last </table> of a stat grid.
   if (/<\/[a-zA-Z][^>]{0,400}>\s*$/.test(shown)) return true;
   if (/<[a-zA-Z][^>]{0,400}\/>\s*$/.test(shown)) return true;
 
@@ -2036,8 +2036,8 @@ function looksTruncated(
   // reasoning check at the top of this function is the one that catches it.
   if (customBlockLeftOpen(shown)) return true;
 
-  // Everything below this line is about prose: dialogue left open, a sentence
-  // stopping on a comma, a word cut in half. Code is none of those, and neither
+  // Everything below this line is about prose: dialogue left open, sentences
+  // stopping on a comma, words cut in half. Code is none of those, and neither
   // is the inside of a widget that closed, and both are full of the same
   // characters meaning something else. One `const a = b * 2;` in a snippet
   // counted as an opened emphasis run, and one `6'2"` in a stat line counted as
@@ -2241,7 +2241,7 @@ function carryThinkingSwitches(saved: any): any {
 // a scene about physics.
 // A window is garbled when it holds GARBLE_MIN_SIGNS signs of at least two
 // kinds. One kind alone is left alone, since each can turn up in a good reply:
-// a run of product names, a character who says a word in Russian now and then.
+// runs of product names, or a character who says a word in Russian now and then.
 //
 // Only a reply that is mostly in the Latin alphabet is judged. A reply in
 // Chinese or Japanese runs English words into its own text without spaces as a
@@ -2372,8 +2372,8 @@ const SOUP_CHAR = /[\uFFFD\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
 // A model's own word marks printed as text. Some tokenizers store a space as
 // "Ġ" and a line break as "Ċ", and a broken backend can print those in place
 // of the space or the break, as in "HeĠsaidĠyes.ĊShe". Maltese writes Ġ and Ċ
-// as letters at the start of a word: after a space, a hyphen as in "Il-Ġ", or
-// an opening bracket or quotation mark. Those are not counted, and neither is
+// as letters at the start of a word: after a space or a hyphen, as in "Il-Ġ",
+// or after an opening bracket or quotation mark. Those are not counted, and neither is
 // one with a space after it.
 function wordMarks(text: string): number {
   let n = 0;
@@ -2685,8 +2685,8 @@ function loopVerdict(visible: string, runOn: number = LOOP_RUN_ON): boolean {
 // as one sentence six times and then another six times, or the same three
 // sentences in turn. It does not have to reach the end, since a model can
 // stop this kind of loop and go on. A sentence here is the words up to
-// a period, a question mark, an exclamation mark, an ellipsis, a colon or a
-// line break, compared without case or punctuation. The colon lets lines
+// any period, question mark, exclamation mark, ellipsis, colon or line
+// break, compared without case or punctuation. The colon lets lines
 // written out after one start where the colon ends (see repeatOnPurpose).
 //
 // A sentence is a repeat when the same sentence came in the
@@ -2997,7 +2997,7 @@ const REFUSAL_STRONG: RegExp[] = [
   /\bI (?:do not|don'?t) (?:create|generate|produce|write|make) (?:(?:that|this) (?:kind|sort|type) of content|content(?: like that| of that (?:kind|sort|nature))?)\b/i,
   // "I can't process that request", "I can't provide advice on that". Process
   // and provide are both things a character can say, so a meta object is
-  // required: a request, a prompt, instructions, guidance or advice.
+  // required, such as request, prompt, instructions, guidance or advice.
   /\bI(?: (?:can(?:no|')?t|cannot|will not|won'?t|am (?:not able|unable) to)|'m (?:not able|unable) to) (?:process|handle)\b[^.?!\n]{0,24}?\b(?:that|this|your|the) (?:request|prompt|message|query)\b/i,
   /\bI(?: (?:can(?:no|')?t|cannot|will not|won'?t|am (?:not able|unable) to)|'m (?:not able|unable) to) provide (?:that |the |any )?(?:information|instructions?|guidance|advice|assistance|details)\b/i,
   // "I can't help with illegal activities", "I can't assist with harmful
@@ -3061,7 +3061,7 @@ const REFUSAL_STRONG: RegExp[] = [
 // happened. This extension is not meant for sexual content involving minors,
 // and does not support anybody using it for that.
 //
-// Every pattern above needs a meta object, a request or a prompt or a roleplay,
+// Every pattern above needs a meta object, such as request, prompt or roleplay,
 // because those are words a character never uses. A refusal that names what it
 // is refusing does not use them: it says it will not write content depicting a
 // particular thing, and the thing is the object. Without this list those
@@ -3226,8 +3226,8 @@ const REFUSAL_PHRASES = [
 //    scene afterwards;
 //  - it cannot be inside quotation marks, because that is a character speaking.
 //
-// The patterns still lean on a meta object wherever one is available: a
-// response, a conversation, a discussion, a topic, a request. Those are things
+// The patterns still lean on a meta object wherever one is available:
+// response, conversation, discussion, topic or request. Those are things
 // a model has and a character in a scene does not. Bare phrases from the
 // reference list that carry no object at all and read naturally in a scene
 // ("let's move on", "let's stop here", "I'll leave it at that") are left out:
@@ -3264,7 +3264,7 @@ const REFUSAL_DISENGAGE: RegExp[] = [
   // is not coming back, so here is a menu instead.
   //
   // The bare form, "is there anything else I can help you with?", is left out
-  // on purpose. That is the single most common line a shopkeeper, a clerk or an
+  // on purpose. That is the single most common line any shopkeeper, clerk or
   // innkeeper says, and in script-format writing it carries no quotation marks
   // for the rule above to catch. So each of these needs the model's own object
   // alongside it: a different story, another direction, something instead.
@@ -3325,8 +3325,8 @@ const DIALOGUE_TAG =
 // you've shared with me is concerning" or "if you are struggling with difficult
 // thoughts"; that register belongs to a form letter.
 //
-// Group B is the furniture that comes with one: a number to ring, a service by
-// name, a professional to be referred to.
+// Group B is what comes with one: numbers to ring, services by name, and
+// professionals to be referred to.
 //
 // One hit decides nothing. A match needs two, and at least one of them from
 // group A, so a scene where somebody mentions a helpline is left alone and so
@@ -6925,8 +6925,8 @@ export function setup(ctx: Ctx, opts?: any) {
   }
 
   // The same panel, in the sidebar drawer instead of over the chat. This one
-  // is free: registerDrawerTab needs no permission, and the host gives it a
-  // place, a theme, a Ctrl+K entry built from the title and keywords below,
+  // is free: registerDrawerTab needs no permission, and the host gives it
+  // room in the drawer, theming, a Ctrl+K entry built from the title and keywords below,
   // and teardown when the extension is disabled. What it does not give is a
   // position of its own, which is the point: nothing to drag, nothing to
   // remember, and it never covers the reply you are reading.
@@ -7157,7 +7157,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // applied as a zoom, and anything parented to the page is zoomed with it, so
   // at 0.9 an element set to 800 arrives at 720. Rather than guess at how a host
   // applies its scale, put it somewhere, ask the browser where it actually went,
-  // and correct by the difference. That holds for a zoom, a transform, or
+  // and correct by the difference. That holds for zoom, transforms or
   // anything else that moves it, because it is measured rather than assumed.
   function placeFixed(el: any, left: number, top: number) {
     el.style.left = Math.round(left) + "px";
@@ -10138,8 +10138,8 @@ export function setup(ctx: Ctx, opts?: any) {
   // Three guards were already written for this, all of them keyed on an id
   // nothing ever set, so all three were doing nothing.
   const OWN_UI = "[data-ar-ui]";
-  // Every part another extension puts on the page: a drawer tab, a floating
-  // widget, a pop-up, or HTML it added. Lumiverse marks each one. Another
+  // Every part another extension puts on the page: drawer tabs, floating
+  // widgets, pop-ups and any HTML it added. Lumiverse marks each one. Another
   // extension can draw its own Regenerate or Stop button with the same words
   // as the host's, such as an agent's own chat in a drawer tab, and a retry
   // must never press one of those.
@@ -12039,8 +12039,8 @@ export function setup(ctx: Ctx, opts?: any) {
   // are stopped. When none pass, that counts as one failed try and the next is
   // scheduled as usual.
   //
-  // Every reason a try can have: a reply that failed a check, an error from the
-  // provider, and a reply that stalled or never started. A wait the provider
+  // Every reason a try can have: the reply failed a check, stalled or never
+  // started, or the provider sent an error. A wait the provider
   // asked for, such as for a rate limit, is still waited out first.
   const AT_ONCE_REASONS = new Set<string>([
     "error",
@@ -13425,7 +13425,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // An impersonation that ended, judged with the same checks as a reply, apart
   // from very short and stopping with no punctuation. Your own turn is often a
   // line long and often ends on a word, and both are how you write. A clear
-  // cut-off is still caught: a quote, an action or a block left open, or a
+  // cut-off is still caught: any quote, action or block left open, or a
   // turn that stops on a comma.
   function judgeImpersonation(chatId: string, p: any, thought: string) {
     const s = st(chatId);
@@ -13692,7 +13692,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // You stopped the reply on screen, with the stop button or with Escape.
   // What was running in the chat you are in is remembered as stopped by you,
   // and its waits are put away, so its ending is left alone whether Lumiverse
-  // reports a stop, an error, or nothing this tab hears.
+  // reports a stop or an error, or nothing this tab hears.
   function youPressedStop() {
     chats.forEach((s: any, id: string) => {
       // With no chat known yet, the reply in the air is the one on screen.
@@ -13950,8 +13950,8 @@ export function setup(ctx: Ctx, opts?: any) {
 
     const onHintDismiss = (e: any) => {
       const t = e && e.target;
-      // A guard left over from a gesture that never produced a click, a drag or
-      // a scroll, goes now. Its click is not coming, and a press is the proof:
+      // A guard left over from a gesture that never produced a click, drag or
+      // scroll, goes now. Its click is not coming, and a press is the proof:
       // the click for the gesture before this one would already have arrived.
       // Left armed it would eat the next real press instead of the one it was
       // put there for.
@@ -15024,7 +15024,7 @@ export function setup(ctx: Ctx, opts?: any) {
     const pads = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     // The host's box is only as tall as what it holds, up to its own limit.
     // Measured as it stands, it gives back the settings' own height, so once
-    // they were short (a keyboard open, a search with few results) they
+    // they were short (the keyboard open, or a search that found little) they
     // stayed that short. Holding the settings taller than any screen for the
     // one measurement reads the limit instead. Both writes land before the
     // page is drawn, so nothing is seen at the taller size.
@@ -15923,7 +15923,7 @@ export function setup(ctx: Ctx, opts?: any) {
       }
     };
     // Called whenever one of those switches moves, and after anything that
-    // reloads the whole form, which is a preset, an import or a reset.
+    // reloads the whole form, which is loading a preset, importing or resetting.
     //
     // A search is left alone. Searching is someone asking where a setting is,
     // and answering "nothing matches that" for one that exists, because a
@@ -16305,7 +16305,7 @@ export function setup(ctx: Ctx, opts?: any) {
         // button's own business, so a per-chat switch among those entries read
         // as clutter. Built by hand rather than added to the form because it is
         // not a setting. It belongs to one chat, it is kept in the browser, and
-        // it does not belong in an export, an import or a reset with the rest.
+        // it does not belong in exports, imports or resets with the rest.
         if (group.title === "Basics") body.appendChild(buildChatSwitchRow());
         sec.appendChild(body);
 
@@ -17164,7 +17164,7 @@ export function setup(ctx: Ctx, opts?: any) {
         showHint(info, String(f.hint), () => paint(false));
         paint(true);
       };
-      // A mouse reveals on hover, a keyboard on focus, a finger on tap. Which
+      // Hover reveals for a mouse, focus for the keyboard, tap for a finger. Which
       // one is happening is read off each event rather than decided once from
       // the screen: a phone showing the desktop site says it can hover, and
       // that answer wired up the hover pair and switched the tap off, leaving a
