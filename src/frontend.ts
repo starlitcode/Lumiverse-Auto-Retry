@@ -291,11 +291,10 @@ const CONFIG = {
   showFloatingToggle: false,
   floatingToggleSize: 44,
   showExtrasToggle: false,
-  // Where Retry with a note can be opened from, besides the floating button's
-  // menu, the settings and the on-screen panel, which always have it. Both on
-  // by default, so it can be found without opening the settings first.
+  // Whether Retry with a note is in the Extras menu, besides the floating
+  // button's menu, the settings and the on-screen panel, which always have
+  // it. On by default, so it can be found without opening the settings first.
   noteRetryInExtras: true,
-  noteRetryOnReply: true,
   // How a note typed with Retry with a note is sent: its role, and its place
   // in the prompt. The place is its own setting, apart from the refusal
   // notes' place, which is hidden while those notes are off.
@@ -950,13 +949,6 @@ const SCHEMA: Group[] = [
         label: "Show Retry with a note in the Extras menu",
         type: "bool",
         hint: "On by default. An entry in the Extras menu by the chat box. The floating button's menu has it either way.",
-      },
-      {
-        key: "noteRetryOnReply",
-        run: "noteRetry",
-        label: "Show a Retry with a note button on the newest reply",
-        type: "bool",
-        hint: "On by default. A button in the row of buttons on the newest reply, next to Lumiverse's own.",
       },
       {
         key: "handNoteRole",
@@ -5512,9 +5504,6 @@ export function setup(ctx: Ctx, opts?: any) {
   function syncInputBarActions() {
     if (tornDown) return;
     syncToggleAction();
-    // The button on the newest reply follows its setting from the same places
-    // the Extras entries do: load, save, and the settings closing unsaved.
-    syncReplySlot();
     try {
       const canReg = !!(ctx && (ctx as any).ui && typeof (ctx as any).ui.registerInputBarAction === "function");
       // Each of these is in one place at a time. When the floating button is on
@@ -8509,7 +8498,6 @@ export function setup(ctx: Ctx, opts?: any) {
         "floatingToggleSize",
         "showExtrasToggle",
         "noteRetryInExtras",
-        "noteRetryOnReply",
         "maxRetries",
         "tryAtOnce",
         "tryAtOnceMax",
@@ -12043,163 +12031,6 @@ export function setup(ctx: Ctx, opts?: any) {
     armStartWatchdog(chatId, via, true);
     paintNow();
     return "";
-  }
-
-  // ---- Retry with a note, on the newest reply ----
-  // A button in the row of buttons Lumiverse draws on a message, on the
-  // newest message while it is a finished reply. The row is the host's own:
-  // the bubble mode marks it and leaves a mount in it for extensions, and the
-  // other mode is found from its Edit button. Where neither is there, no
-  // button is drawn. A retry presses the swipe or regenerate button of the
-  // newest message on screen, so the button goes on the same message.
-  //
-  // The button takes the class and the icon size of the first button in the
-  // row, so a theme reaches it the same way it reaches the host's own.
-  const REPLY_SLOT = "data-ar-note-slot";
-  const MESSAGE_EL = "[data-message-id][data-part]";
-  let replyEye: MutationObserver | null = null;
-  let replySoon: any = null;
-  function messageRow(msg: Element): Element | null {
-    try {
-      const pill = msg.querySelector('[data-component="BubbleActions"]');
-      if (pill) return pill.querySelector('[data-spindle-mount="message_actions"]') || pill;
-      const edit = msg.querySelector('button[title="Edit"]');
-      if (edit && edit.parentElement) return edit.parentElement;
-    } catch (_) {}
-    return null;
-  }
-  // The newest message on screen that is not in another extension's part of
-  // the page, or null.
-  function newestMessage(): Element | null {
-    try {
-      const all = document.querySelectorAll(MESSAGE_EL);
-      for (let i = all.length - 1; i >= 0; i--) {
-        const one = all[i];
-        if (one.closest && one.closest(OTHER_UI)) continue;
-        // The row the list draws around a message carries its id too, so the
-        // message itself is the innermost of the two.
-        if (one.querySelector && one.querySelector(MESSAGE_EL)) continue;
-        return one;
-      }
-    } catch (_) {}
-    return null;
-  }
-  function dropReplyButtons(keep?: Element | null) {
-    try {
-      const all = document.querySelectorAll("[" + REPLY_SLOT + "]");
-      for (let i = 0; i < all.length; i++) if (all[i] !== keep) all[i].remove();
-    } catch (_) {}
-  }
-  // Whether Lumiverse has opened this message for editing. Its own marks
-  // first. A text box another extension draws in the message, such as on a
-  // card under the reply, is not the host's editor, and neither is one of
-  // this extension's own, so neither takes the button off.
-  function hostEditing(msg: Element): boolean {
-    try {
-      if (msg.querySelector('[data-spindle-mount="message_edit_actions"],textarea[name="message-edit-content"]')) return true;
-      const boxes = msg.querySelectorAll('textarea,[contenteditable="true"]');
-      for (let i = 0; i < boxes.length; i++) {
-        const box = boxes[i];
-        if (box.closest(OTHER_UI) || box.closest('[class^="ar-"],[class*=" ar-"]')) continue;
-        return true;
-      }
-    } catch (_) {}
-    return false;
-  }
-  function fillReplySlot() {
-    if (typeof document === "undefined") return;
-    if (tornDown || cfg.noteRetryOnReply === false) {
-      dropReplyButtons();
-      return;
-    }
-    const msg = newestMessage();
-    // A reply still being written has no row yet, and a message of yours is
-    // not what a retry redoes. A message open for editing has its row taken
-    // away by the host.
-    const ready = !!msg && msg.getAttribute("data-part") === "character" && !hostEditing(msg);
-    const row = ready && msg ? messageRow(msg) : null;
-    if (!row) {
-      dropReplyButtons();
-      return;
-    }
-    const have = row.querySelector("[" + REPLY_SLOT + "]");
-    dropReplyButtons(have);
-    if (have) return;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute(REPLY_SLOT, "1");
-    b.setAttribute("data-ar-note-open", "reply");
-    markOwnUI(b);
-    b.title = NOTE_RETRY_LABEL;
-    b.setAttribute("aria-label", NOTE_RETRY_LABEL);
-    b.innerHTML = NOTE_RETRY_ICON;
-    // The host's own look, read off the first of its buttons in the row.
-    let like: any = null;
-    try {
-      const hostBtns = (row.closest('[data-component="BubbleActions"]') || row).querySelectorAll("button");
-      for (let i = 0; i < hostBtns.length; i++)
-        if (!hostBtns[i].hasAttribute(REPLY_SLOT) && !hostBtns[i].hasAttribute("data-arf-slot")) {
-          like = hostBtns[i];
-          break;
-        }
-    } catch (_) {}
-    if (like) {
-      try {
-        if (like.className) b.className = String(like.className);
-        const ours = b.querySelector("svg");
-        const theirs = like.querySelector("svg");
-        if (ours && theirs)
-          for (const k of ["width", "height", "stroke-width"]) {
-            const v = theirs.getAttribute(k);
-            if (v) ours.setAttribute(k, v);
-          }
-      } catch (_) {}
-    }
-    b.addEventListener("click", (e: any) => {
-      try {
-        e.preventDefault();
-        e.stopPropagation();
-      } catch (_) {}
-      openNoteRetry();
-    });
-    row.appendChild(b);
-  }
-  function fillReplySlotSoon() {
-    if (replySoon) return;
-    replySoon = setTimeout(() => {
-      replySoon = null;
-      fillReplySlot();
-    }, 150);
-  }
-  // Watches the page only while the button is wanted. A message that finishes
-  // changes its data-part, so that is watched as well as messages coming and
-  // going.
-  function syncReplySlot() {
-    if (typeof document === "undefined") return;
-    const want = !tornDown && cfg.noteRetryOnReply !== false;
-    if (want && !replyEye && typeof MutationObserver !== "undefined" && document.body) {
-      try {
-        replyEye = new MutationObserver(() => fillReplySlotSoon());
-        replyEye.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-part"] });
-      } catch (_) {
-        replyEye = null;
-      }
-    } else if (!want && replyEye) {
-      try {
-        replyEye.disconnect();
-      } catch (_) {}
-      replyEye = null;
-    }
-    fillReplySlot();
-  }
-  function stopReplySlot() {
-    if (replySoon) clearTimeout(replySoon);
-    replySoon = null;
-    try {
-      replyEye && replyEye.disconnect();
-    } catch (_) {}
-    replyEye = null;
-    if (typeof document !== "undefined") dropReplyButtons();
   }
 
   // ---- several tries at once ----
@@ -19442,7 +19273,6 @@ export function setup(ctx: Ctx, opts?: any) {
       } catch (_) {}
       closeNoteRetry = null;
     }
-    stopReplySlot();
     if (closeResetPicker) {
       try {
         closeResetPicker();

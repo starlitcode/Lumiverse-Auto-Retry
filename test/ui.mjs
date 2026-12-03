@@ -3344,12 +3344,9 @@ console.log("\nretry with a note, saved with the old blank place");
 
 // ---- retry with a note, where it opens ----
 // Besides the Extras menu and the floating button's menu, the dialog opens
-// from a button in the settings window, from a button on the line above the
-// panel's tabs, and from a button in the row of buttons on the newest reply.
-// The reply button goes only on the newest message while it is a finished
-// reply, never in another extension's part of the page, takes the look of the
-// host's first button in that row, and goes away with its switch. Checked on a
-// phone and on a laptop.
+// from a button in the settings window and from a button on the line above
+// the panel's tabs. No reply carries a button for it. Checked on a phone and
+// on a laptop.
 console.log("\nretry with a note, where it opens");
 {
   const msg = (id, part, inner) =>
@@ -3418,82 +3415,10 @@ console.log("\nretry with a note, where it opens");
             await closeDlg();
           }
 
-          // The newest reply.
+          // No button of Auto Retry's on any reply, finished or not.
           await wait(300);
-          const slots = () => [...document.querySelectorAll("[data-ar-note-slot]")];
-          const where = () => slots().map((b) => b.closest("[data-message-id]").getAttribute("data-message-id"));
-          res.replyAt = where();
-          const b = slots()[0];
-          if (b) {
-            const svg = b.querySelector("svg");
-            res.inMount = !!b.parentElement && b.parentElement.getAttribute("data-spindle-mount") === "message_actions";
-            res.dressed = b.className === "host-pill-btn" && svg && svg.getAttribute("width") === "13" && svg.getAttribute("stroke-width") === "2.5";
-            res.named = b.title === "Retry with a note" && b.getAttribute("aria-label") === "Retry with a note";
-            b.click();
-            await wait(300);
-            res.replyOpens = !!dlg();
-            await closeDlg();
-          }
-          // Another extension's own chat, drawn after it, is left alone.
-          const other = document.createElement("div");
-          other.setAttribute("data-spindle-ext", "someone-else");
-          other.innerHTML = '<div data-message-id="x1" data-part="character"><div data-component="BubbleActions"><button title="Copy">C</button></div></div>';
-          document.body.appendChild(other);
-          await wait(300);
-          res.afterOther = where();
-          // A reply being written: no button anywhere until it finishes.
-          const chat = document.getElementById("chat");
-          const m3 = document.createElement("div");
-          m3.setAttribute("data-message-id", "m3");
-          m3.setAttribute("data-part", "streaming");
-          m3.innerHTML = "<p>The bakery lights</p>";
-          chat.appendChild(m3);
-          await wait(300);
-          res.whileStreaming = where();
-          m3.setAttribute("data-part", "character");
-          m3.insertAdjacentHTML("beforeend", pillM3);
-          await wait(300);
-          res.afterFinish = where();
-          // A message of yours as the newest: no button.
-          const m4 = document.createElement("div");
-          m4.setAttribute("data-message-id", "m4");
-          m4.setAttribute("data-part", "user");
-          m4.innerHTML = "<p>Where is the tram?</p>" + pillM3.replace(/m3/g, "m4");
-          chat.appendChild(m4);
-          await wait(300);
-          res.afterUser = where();
-          m4.remove();
-          // The other display mode: no pill, a row found from its Edit button.
-          const m5 = document.createElement("div");
-          m5.setAttribute("data-message-id", "m5");
-          m5.setAttribute("data-part", "character");
-          m5.innerHTML = '<p>Odile counted the coins twice.</p><div class="row-of-buttons"><button title="Edit" class="minimal-btn"><svg width="15" height="15"></svg></button><button title="Delete" class="minimal-btn">D</button></div>';
-          chat.appendChild(m5);
-          await wait(300);
-          res.minimal = where();
-          const mb = slots()[0];
-          res.minimalInRow = !!mb && mb.parentElement.className === "row-of-buttons" && mb.className === "minimal-btn";
-          // A card another extension draws in the reply, with a text box in
-          // it, is not the reply open for editing: the button stays.
-          const card = document.createElement("div");
-          card.setAttribute("data-spindle-extension-root", "other-ext");
-          card.innerHTML = "<textarea>Coins: 14</textarea>";
-          m5.insertBefore(card, m5.querySelector(".row-of-buttons"));
-          await wait(300);
-          res.besideCard = where();
-          card.remove();
-          await wait(300);
+          res.onReplies = document.querySelectorAll("[data-message-id] button:not([title=Copy]):not([title=Edit])").length;
           res.noSideways = wide();
-          // Turned off in the settings and saved: the button goes.
-          const box = document.querySelector('[data-ar-row="noteRetryOnReply"] input[type="checkbox"]');
-          res.hasSwitch = !!box;
-          if (box) {
-            box.click();
-            const save = [...document.querySelectorAll("#modal button")].find((x) => x.textContent.trim() === "Save");
-            if (save) save.click();
-            await wait(300);
-          }
-          res.afterOff = where();
           return res;
         }, [touch, pill("m3")]),
     );
@@ -3510,22 +3435,8 @@ console.log("\nretry with a note, where it opens");
       check(name + ": it fits its line, with no sideways scroll", out.panelFits, out);
       check(name + ": it opens the dialog", out.panelOpens, out);
     }
-    check(name + ": the newest reply, and only it, has the button", JSON.stringify(out.replyAt) === '["m2"]', out.replyAt);
-    if (out.replyAt && out.replyAt.length) {
-      check(name + ": in the host's mount in its row of buttons", out.inMount, out);
-      check(name + ": dressed like the host's first button in that row", out.dressed, out);
-      check(name + ": named for what it does", out.named, out);
-      check(name + ": it opens the dialog", out.replyOpens, out);
-    }
-    check(name + ": another extension's chat drawn after it is left alone", JSON.stringify(out.afterOther) === '["m2"]', out.afterOther);
-    check(name + ": no button while a reply is being written", JSON.stringify(out.whileStreaming) === "[]", out.whileStreaming);
-    check(name + ": it moves to the reply once it is finished", JSON.stringify(out.afterFinish) === '["m3"]', out.afterFinish);
-    check(name + ": none while the newest message is yours", JSON.stringify(out.afterUser) === "[]", out.afterUser);
-    check(name + ": in the other display mode it joins the row the Edit button is in",
-      JSON.stringify(out.minimal) === '["m5"]' && out.minimalInRow, out);
-    check(name + ": a text box another extension draws in the reply leaves the button there", JSON.stringify(out.besideCard) === '["m5"]', out.besideCard);
+    check(name + ": no reply has a Retry with a note button", out.onReplies === 0, out.onReplies);
     check(name + ": no sideways scroll", out.noSideways, out);
-    check(name + ": its switch turns it off", out.hasSwitch && JSON.stringify(out.afterOff) === "[]", out);
     check(name + ": no console errors", errors.length === 0, errors);
   }
 }
@@ -16703,15 +16614,9 @@ console.log("\nteardown");
     if (expand) expand.click();
     await new Promise((r) => setTimeout(r, 30));
     const editorWasOpen = doneButton();
-    const replyButtonWasUp = !!document.querySelector("[data-ar-note-slot]");
     teardown();
-    // A change to the page after teardown would bring the button back if the
-    // watcher behind it were still running.
-    document.body.appendChild(document.createElement("div"));
     await new Promise((r) => setTimeout(r, 300));
     return {
-      replyButtonWasUp,
-      replyButtonGone: !document.querySelector("[data-ar-note-slot]"),
       registered,
       duplicate,
       left: [...live.keys()],
@@ -16733,8 +16638,6 @@ console.log("\nteardown");
     out.hintWasOpen && out.toastWasUp && out.editorWasOpen, out);
   check("teardown removes the toast and any hint", out.toastGone && out.hintGone);
   check("and the full-size editor with them", out.editorGone, out);
-  check("the Retry with a note button on the newest reply was up, and teardown takes it away",
-    out.replyButtonWasUp && out.replyButtonGone, out);
   check("no console errors", errors.length === 0, errors);
 }
 

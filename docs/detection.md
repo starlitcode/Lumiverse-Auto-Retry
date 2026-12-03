@@ -708,11 +708,10 @@ You can start a retry of the newest reply yourself, with a note you type for tha
 
 - The **Extras** menu by the chat box. Turn this off with **Show Retry with a note in the Extras menu**.
 - The floating button's menu, while the floating button is on.
-- A button in the row of buttons Lumiverse draws on the newest reply, once that reply has finished. Turn this off with **Show a Retry with a note button on the newest reply**.
 - A **Retry with a note** button in the settings, in **Basics**, under the **Retry with a note** heading.
 - A **Retry with a note** button at the end of the line under the tabs of the on-screen panel.
 
-The two switches are on by default. The floating button's menu, the settings and the panel always have it.
+The switch is on by default. The floating button's menu, the settings and the panel always have it.
 
 **What happens, step by step**
 
@@ -762,7 +761,6 @@ The next time you open the box, **Send your note as** is still on **User**.
 
 - It needs the `interceptor` permission, the same as a refusal note. Without it, the box says so and nothing is retried.
 - It retries the newest reply on screen. In a group chat, that is the newest character's reply.
-- The button on a reply is only on the newest message, and only while it is a finished reply. It is not there while a reply is being written, or when your own message is the newest. If a display mode draws no row of buttons on a message, there is no button there, and the other places still work.
 - It works while Auto Retry is switched off, since you start it yourself. A reply that comes back wrong is then not retried.
 - If the press starts no reply, the note is taken back, the same as for a refusal note.
 - A note you type is not counted with the refusal notes on the **Stats** tab.
