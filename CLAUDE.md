@@ -25,7 +25,7 @@ motion of bulk buttons.
   to `stable`. Until the owner says it is announced, its date is the day it
   went to `stable`, and it moves to the announced day once the owner says so.
   Use US Eastern time (America/New_York), not UTC.
-- The owner is in US Eastern time. Every date and time uses it, not UTC.
+- Every date and time uses US Eastern time (America/New_York), not UTC.
   Make every commit with `TZ=America/New_York`, so its time is Eastern.
 - Versions follow semver. A patch only fixes things. Adding anything is a minor
   version. Bump `spindle.json`, `package.json` and the `VERSION` constants together.
@@ -286,10 +286,10 @@ Every change to the panel or the page has to work on a phone and on a laptop.
 
 ## Motion
 
-The owner is sensitive to flashing and to busy movement. The rules below are
-the defaults. An effect the owner asks for overrides them.
+Motion stays calm: nothing flashes, and nothing moves busily. The rules below
+are the defaults. An effect the owner asks for overrides them.
 
-- The owner prefers fades and slides. Anything that appears or goes, such as
+- Fades and slides come first. Anything that appears or goes, such as
   a pop-up, a card, an editor, a notice or a description, fades in and out
   and slides a little. It never grows or zooms.
 - Toggles, such as a switch or a tick box, may zoom, bounce or use whatever
@@ -310,7 +310,7 @@ the defaults. An effect the owner asks for overrides them.
 
 ## Notifications
 
-The owner does not want notifications to be noisy. Each extension sends one
+Notifications stay few. Each extension sends one
 only where it is needed, and leaves it out where it is not.
 
 - Send a notification when nothing else on screen shows what happened. For
@@ -327,7 +327,7 @@ only where it is needed, and leaves it out where it is not.
 
 ## Talking to the owner
 
-The owner has a learning disability. Contradictions are confusing.
+Replies to the owner are plain, and never contradict themselves.
 
 - Say what was changed, plainly, in one statement. Do not say something is
   meant to work one way and then change it to work another way in the same
