@@ -727,7 +727,7 @@ const LOG_KINDS = {
 // together, and the heading is where that gets said.
 const RUNS = {
     logShow: {
-        title: "Show in the log",
+        title: "Show in the Log",
         note: "Which kinds of line the Log tab shows. A hidden line is still kept, and Debug info still includes it.",
     },
     wholeList: {
@@ -748,7 +748,7 @@ const RUNS = {
     },
     yourWords: {
         title: "Wording you supply",
-        note: "Your own lines, one per line. The first two add to what counts and the third overrules everything, so a phrase listed there is never a refusal however it matched.",
+        note: "Your own lines, one per line. Your own refusal phrases and Reword the built-in phrases change what counts. A phrase in Never treat these as a refusal is never a refusal.",
     },
     howFar: {
         title: "How far it looks",
@@ -768,7 +768,7 @@ const RUNS = {
     },
     broken: {
         title: "Broken replies",
-        note: "A reply from a model that broke down: one character over and over, a jumble, the prompt's own format written into the reply, or a loop. A reply like this is never worth keeping, so all of these are on by default.",
+        note: "A reply from a model that broke down: one character over and over, a jumble, the prompt's own format written into the reply, or a loop. A reply like this is never worth keeping, so the checks on the reply are on by default. The checks on the thinking are off by default.",
     },
     cutOff: {
         title: "Replies cut off",
@@ -859,7 +859,7 @@ const SCHEMA = [
                 label: "Send your note as",
                 type: "pick",
                 options: NOTE_ROLE_OPTIONS,
-                hint: "System by default. An Assistant note placed last in the prompt is a prefill, which some models refuse.",
+                hint: "System by default. An Assistant note placed last is read as the start of the reply, and some models return an error for it.",
             },
             {
                 key: "handNotePlacement",
@@ -874,7 +874,7 @@ const SCHEMA = [
                 run: "panelLook",
                 label: "Show the on-screen panel",
                 type: "bool",
-                hint: "A panel with four tabs: Log, Prompt, Stats and Replaced. It shows what Auto Retry is doing, which helps on a phone with no console.",
+                hint: "A panel with four tabs: Log, Prompt, Stats and Replaced. It shows what Auto Retry is doing.",
             },
             {
                 key: "panelHome",
@@ -1048,20 +1048,20 @@ const SCHEMA = [
                 run: "waits",
                 label: "Add a little randomness to waits",
                 type: "bool",
-                hint: "Nudges each wait by a random amount so retries do not all hit the server at the same instant. Best left on.",
+                hint: "On by default. Changes each wait by a small random amount, so retries do not all reach the server at the same moment.",
             },
             {
                 key: "keepReplaced",
                 label: "Keep the reply a retry replaced",
                 type: "bool",
-                hint: "Keeps the last reply a retry replaced in this chat, to read on the panel's Replaced tab. A reload keeps it. An update or a restart clears it.",
+                hint: "On by default. Keeps the last reply a retry replaced in this chat, to read on the panel's Replaced tab. A reload keeps it. An update or a restart clears it.",
             },
             {
                 key: "keepReplacedSaved",
                 needs: ["keepReplaced"],
                 label: "Keep it through an update",
                 type: "bool",
-                hint: "Off by default. Saves it on your server, so an update or a restart does not clear it.",
+                hint: "Off by default. Saves the replaced reply on your server, so an update or a restart of Lumiverse does not clear it.",
             },
             {
                 key: "retryByNewReroll",
@@ -1242,7 +1242,7 @@ const SCHEMA = [
                 run: "frozen",
                 label: "Fit the wait to the model",
                 type: "bool",
-                hint: "On by default. A model on your own computer or network gets five times as long, and high thinking two or three times. Off: the two waits above are used as they are.",
+                hint: "On by default. A model on your own computer or network gets five times as long. Thinking set to medium or higher gets 1.5 to 3 times as long. Off: the two waits above are used as they are.",
             },
         ],
     },
@@ -1369,7 +1369,7 @@ const SCHEMA = [
                 run: "wholeList",
                 label: "Only send them on a regenerate or a swipe",
                 type: "bool",
-                hint: "Off by default. Best left off: Lumiverse marks most replies as normal, even a regenerate, so this can stop notes going out at all.",
+                hint: "Off by default. Most Lumiverse versions report every reply as normal, even a regenerate, so with this on, notes may never be sent.",
             },
         ],
     },
@@ -5739,7 +5739,7 @@ export function setup(ctx, opts) {
         const hidden = eventLog.length - shown.length;
         const out = [];
         if (hidden)
-            out.push({ key: "hidden", text: "(" + hidden + (hidden === 1 ? " line is" : " lines are") + " of a kind you hid. Show in the log, in the settings, chooses what shows.)" });
+            out.push({ key: "hidden", text: "(" + hidden + (hidden === 1 ? " line is" : " lines are") + " of a kind you hid. Show in the Log, in the settings, chooses what shows.)" });
         if (!shown.length && !hidden)
             out.push({ key: "none", text: "(nothing yet)" });
         for (const e of shown)
@@ -5750,7 +5750,7 @@ export function setup(ctx, opts) {
         const shown = shownLog();
         const hidden = eventLog.length - shown.length;
         const said = hidden
-            ? "(" + hidden + (hidden === 1 ? " line is" : " lines are") + " of a kind you hid. Show in the log, in the settings, chooses what shows.)"
+            ? "(" + hidden + (hidden === 1 ? " line is" : " lines are") + " of a kind you hid. Show in the Log, in the settings, chooses what shows.)"
             : "";
         if (!shown.length)
             return said || "(nothing yet)";
@@ -7543,7 +7543,7 @@ export function setup(ctx, opts) {
             // Float widgets need the ui_panels permission. Without it the extension
             // still works; there is just no floating button.
             floatWidget = null;
-            log("problem", "could not create the floating button. Check that the ui_panels permission is granted.");
+            log("problem", "could not create the floating button. Check that the UI panels permission (ui_panels) is granted.");
             return;
         }
         floatWidgetSize = d;
@@ -7753,7 +7753,7 @@ export function setup(ctx, opts) {
             // An older Lumiverse without the API. Say where the settings are rather
             // than opening nothing and looking broken.
             log("problem", "this version of Lumiverse cannot open the floating button's menu");
-            showToast("Auto Retry settings are in the chat bar's Extras popover.", { force: true });
+            showToast("Auto Retry settings are in the Extras menu of the chat bar.", { force: true });
             return;
         }
         if (typeof document === "undefined" || !floatEl || !floatEl.getBoundingClientRect)
@@ -12534,7 +12534,7 @@ export function setup(ctx, opts) {
         }, atOnceWaitMs(st(chatId)));
     }
     // The next try after a run where none passed. Every reply an error is an
-    // error retry, and only with Retry on errors on, the same as one error on a
+    // error retry, and only with It came back as an error on, the same as one error on a
     // reply that streamed. Otherwise the next try is for what the replies were
     // checked for. A wait an error asked for, such as for a rate limit, is
     // waited out either way, so the next tries do not go straight back into it.
@@ -12542,10 +12542,10 @@ export function setup(ctx, opts) {
         const s = st(chatId);
         if (!run.judged && run.lastError) {
             if (!cfg.retryOnError) {
-                endedAs(run, "every reply was an error, and Retry on errors is off, so it stopped");
+                endedAs(run, "every reply was an error, and It came back as an error is off, so it stopped");
                 s.attempts = 0;
                 tellPage(RETRY_OFF_EVENT, chatId);
-                log("atonce", "every reply was an error, and Retry on errors is off, so not retrying");
+                log("atonce", "every reply was an error, and It came back as an error is off, so not retrying");
                 return;
             }
             endedAs(run, "none passed, so the next try was set up");

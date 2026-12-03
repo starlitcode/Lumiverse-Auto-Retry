@@ -45,7 +45,7 @@ To stop it happening again, look at the reason. Each has its own switch under **
 - **leaked the prompt's format**: turn off **It leaked the prompt's format**. It only fires on markers no story uses, such as `[/INST]`, outside code.
 - **stuck repeating or rambling**: turn off **It got stuck repeating or rambling**. It only fires when the repeats or the run-on reach the end of the reply, or when a few sentences are said again and again.
 - **short**: turn off **It was very short**, or lower **What counts as "very short"**.
-- **refusal**, **breaking off** or **crisis**: see [When it retries](detection.md). Adding the wording it caught to **Never treat these as a refusal** is usually the quickest fix.
+- **looks like an accidental refusal**, **broke off rather than declining**, **left the scene to offer support** or **blocked before it was written**: see [When it retries](detection.md). Adding the wording it caught to **Never treat these as a refusal** is usually the quickest fix.
 - **empty**, **cut off mid-reasoning** or **thinking only, no reply**: turn off **It came back blank**, which covers all three. First check your model is not being cut short by a token limit.
 
 The **Stats** tab counts the reasons over the whole session, so you can see which check keeps firing.

@@ -24,9 +24,9 @@ Four start closed. Nothing in them is needed to use the extension. A section you
 
 The longer sections have headings inside them, each with a line saying what its rows are for:
 
-- **Basics**: **Retry with a note**, then **The on-screen panel**, then **Show in the log**.
+- **Basics**: **Retry with a note**, then **The on-screen panel**, then **Show in the Log**.
 - **How it retries**: **When it gives up**, then **How long it waits between tries**.
-- **When to count a reply as bad**: **Errors**, then **Broken replies**, then the other checks, then **Replies that freeze**.
+- **When to count a reply as bad**: **Errors**, then **Broken replies**, then **Replies cut off**, then the other checks, then **Replies that freeze**.
 - **Refusal tuning**: **What counts as one**, **Wording you supply**, **How far it looks**, then the note rows.
 
 Every section header is a button, so a closed section also opens with Enter or Space on a keyboard.
@@ -53,7 +53,7 @@ A setting that does nothing until another one is switched on stays hidden until 
 
 The search box still finds a hidden setting by name. A row found that way says which switch, or which choice, it is waiting on.
 
-`refusalThinkTags` is the one to know about. It hides with the rest of **Refusal tuning**, but the blank-reply and short-reply checks still read it to find where the reply starts. Search for it by name to reach it while the section is hidden.
+**Extra thinking tag names** is the one to know about. It hides with the rest of **Refusal tuning**, but the blank-reply and short-reply checks still read it to find where the reply starts. Type its name in the search box to reach it while the section is hidden.
 
 ## Saving
 
@@ -137,7 +137,7 @@ How it knows which chat you are in:
 
 - It checks the address in your browser. While you are in a chat, the address contains the chat's id.
 - Lumiverse can also be asked, but it answers with your most recent chat. On the home screen, that is the chat you just left. So the address wins.
-- If your Lumiverse's addresses do not contain the chat id, it waits to be told instead.
+- If your Lumiverse's addresses do not contain the chat id, it uses the last chat Lumiverse told it about. See ["No chat is open"](troubleshooting.md#no-chat-is-open).
 
 **If the button is grayed out inside a chat**, it has not been told which chat this is yet. With the `chats` permission it asks and this clears by itself. Without it, sending a message, getting a reply, or switching chats and back will fix it. You will usually only see this right after updating the extension without leaving the chat.
 
@@ -199,7 +199,7 @@ A retry in a chat you have since left is still shown, marked as being in another
 
 What the extension is doing as it happens: replies starting, retries and why, replies that came back fine, and notes being sent. It keeps the last forty lines.
 
-**Show in the log**, under **Show the on-screen panel**, has a switch for each kind of line. All are on by default. Turn one off to hide that kind:
+**Show in the Log**, under **Show the on-screen panel**, has a switch for each kind of line. All are on by default. Turn one off to hide that kind:
 
 - **How each reply ended**: a reply starting and ending, and how it was judged.
 - **Retries**: each retry, the button it pressed, and when it gave up or paused.
@@ -389,7 +389,7 @@ Lumiverse stops a reply on its own when no text or thinking has come for ten min
 - It is retried as stuck, or as stalled when some text had come. A stalled reply is only retried while **It cut off mid-sentence** is on.
 - With the wait for that case switched off, `stuckTimeoutMs` or `idleTimeoutMs` at 0, it is left alone.
 - A stop you press in this tab, with the Stop button or with Escape, is never retried.
-- Lumiverse sends the text of a reply only to a tab that shows its chat and has focus. A stop that carries more text than this tab saw is read as yours, since the reply was still being written.
+- Lumiverse sends the text of a reply only to a tab that shows its chat. A stop that carries more text than this tab saw is read as yours, since the reply was still being written.
 - While a council waits for you to choose after a tool failed, a stop is read as yours.
 - A stop from another device after ten minutes with no text at all looks the same as Lumiverse's, so it is retried too.
 

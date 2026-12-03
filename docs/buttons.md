@@ -129,7 +129,7 @@ If a retry happens (the pop-up shows) but nothing regenerates, fix the selector:
 
 "No match" does not always mean the selector is wrong. A button only exists while it is showing. The **stop** button, for example, only appears while a reply is being written, so test it then.
 
-To put the built-in selectors back, open **Reset…** at the bottom of the panel, tick only **Button selectors**, and press **Save**. Every other setting is left alone. See [Resetting](settings.md#resetting).
+To put the built-in selectors back, open **Reset…** at the bottom of the panel, tick only **Button selectors**, press **Reset ticked**, then **Yes, reset**, then **Save**. Every other setting is left alone. See [Resetting](settings.md#resetting).
 
 ---
 

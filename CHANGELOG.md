@@ -23,6 +23,8 @@ _2026-12-03_
 - **A cut-off reply is continued by default.** **When a reply is cut off** now starts on **Continue it**. The usual cause is the connection's longest-answer limit, which a retry runs into again, and each retry is a whole reply paid for. If you were on **Retry it**, a notice says so and lets you keep it. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
 - **Extra thinking tag names takes commas and a colon.** Several names can go on one line with commas, and a name such as `ns:plan` works. Auto Refine and Auto Foley read the box the same way.
 
+- **Plainer names and hints.** **Show in the log** is now **Show in the Log**, the same as in Auto Refine and Auto Foley. Several hints say what their setting does by default, the note on **Broken replies** says its thinking checks are off by default, and the Log names **It came back as an error** where it said "Retry on errors". The docs on errors, the thinking, buttons and the chat you are in are clearer too.
+
 ### Fixed
 
 - **Handing the turn to you is not breaking off.** A reply that ended on "I'll stop here so you can decide what happens next", "I'll pause here and let you take it from there" or "I'll stop here. Your move!" was retried as breaking off. It is now left alone, unless what follows talks about your request, the rules, or a different story.
@@ -44,7 +46,7 @@ _2026-12-03_
 - **Retry with a note opens from the settings and the on-screen panel only.** It is no longer on the newest reply, in the **Extras** menu or in the floating button's menu. **Show a Retry with a note button on the newest reply** and **Show Retry with a note in the Extras menu** are gone with them.
 - **Plainer wording in three hints and on GitHub.** Lists that repeated "a" before every item, such as "a missing model, an invalid API key, or an authentication failure", now read plainly.
 - **The line about changed notes comes and goes at once.** Under the note sets, "You have changed these since loading..." now shows and goes with no slide, the same as the line beside it and the same line in Auto Refine.
-- **Firmer with every try says less about refusing.** Two of its notes told the model to write "with no refusal", and that the scene "does not need a refusal". A note cannot know that, and models read such lines as pressure and grow more careful. The notes now say the story stopped, that it is fiction, and to write the next part.
+- **Firmer with every try says less about refusing.** Two of its notes told the model to write "with no refusal", and that the scene "does not need a refusal". A note cannot know that. The notes now say the story stopped, that it is fiction, and to write the next part.
 - **The docs say when a note goes out.** **Finish the turn** and **Write it at full strength** were described as being for a reply that is weak or rushed. Notes only go out on a retry after a refusal, so the docs now say they are for a model that refuses by skipping ahead or softening the scene.
 
 ---
