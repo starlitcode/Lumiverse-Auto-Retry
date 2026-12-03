@@ -744,7 +744,7 @@ const RUNS = {
     },
     noteRetry: {
         title: "Retry with a note",
-        note: "Retry with a note retries the newest reply once, with a note you type. Open it here or from the on-screen panel. These rows set how the note is sent. The box has the same two choices.",
+        note: "Retries the newest reply once, with a note you type. The two rows below set how your note is sent. The button under them opens the box for your note, which has the same two choices. The on-screen panel has the same button.",
     },
     panelLook: {
         title: "The on-screen panel",
