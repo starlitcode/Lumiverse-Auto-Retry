@@ -75,7 +75,7 @@ The same switch also covers three more kinds of breakdown.
 - there are at least 8 of these, and
 - they are at least 2% of its characters.
 
-One or two in a reply that still reads are left alone. Maltese writes `Ġ` and `Ċ` as letters at the start of a word, so those are not counted: after a space, a hyphen as in `Il-Ġurnata`, or an opening bracket or quotation mark.
+One or two in a reply that still reads are left alone. Maltese writes `Ġ` and `Ċ` as letters at the start of a word, so those are not counted: after a space or a hyphen, as in `Il-Ġurnata`, or after an opening bracket or quotation mark.
 
 **Words run together with no spaces.** A model can drop its spaces, as in `shesatbythewindowandwaited`. A run counts when it is at least 18 letters, a to z, with at least 10 different letters in it. A reply counts when any 80 words in a row hold:
 
@@ -155,11 +155,11 @@ Any one of these counts:
   - the same, with an odd sentence between the repeats
 
   The details:
-  - A sentence ends at a period, a question mark, an exclamation mark, an ellipsis, a colon or a line break. Capital letters and punctuation do not count when two sentences are compared.
+  - A sentence ends at any period, question mark, exclamation mark, ellipsis, colon or line break. Capital letters and punctuation do not count when two sentences are compared.
   - A sentence counts as said again when the same sentence came in the 10 sentences before it.
   - Each sentence said a third time or more adds one. A sentence said a second time adds nothing. Any other sentence takes two away.
   - It counts as stuck at 6, with at least 40 words in the sentences said again.
-  - So a plan written out twice, a refrain between verses, or a line said three times for effect is left alone.
+  - So a plan written out twice is left alone. So are refrains between verses and lines said three times for effect.
 - **A short pattern repeated hundreds of times.** A pattern of 2 to 4 characters with a letter or a digit in it, repeated at least 60 times in a row, such as `1.1.1.1.` A pattern of letters only, such as `haha`, needs 150 repeats.
 - **A run-on to the end.** At least 150 words in a row on one line with no punctuation, reaching the end of the reply. This is how a reply looks when it falls apart into a list of terms, such as `seed trays cold frame Bloom.ly mulch depth drip line ...`.
   - A dot or a slash inside a word, as in a name like `Bloom.ly` or in `and/or`, is not punctuation.
@@ -167,7 +167,7 @@ Any one of these counts:
 
 **What it leaves alone:**
 
-- a chant, a refrain or a stammer, such as `"Run, run, run!"` or `"I-I-I"`. These are short, and the scene carries on after them.
+- chants, refrains and stammers, such as `"Run, run, run!"` or `"I-I-I"`. These are short, and the scene carries on after them.
 - lines written out a few times, such as a character writing the same sentence six times
 - a long laugh, such as `hahaha` repeated a few dozen times
 - repetition set apart as written on purpose, however long it is:
@@ -190,7 +190,7 @@ A model can break down in its thinking and still write a reply that looks fine. 
 
 - **Its thinking was one character over and over** (`retryOnSpamThinking`) uses the check in [One character over and over](#one-character-over-and-over).
 - **Its thinking was garbled** (`retryOnGarbledThinking`) uses the checks in [Garbled replies](#garbled-replies): a jumble of languages, words with no spaces, and broken characters.
-- **Its thinking got stuck repeating** (`retryOnLoopThinking`) uses the checks in [Stuck repeating or rambling](#stuck-repeating-or-rambling): a loop that reaches the end of the thinking, a few sentences said again and again, a short pattern repeated hundreds of times, and a run of words with no punctuation. The run has to be at least 300 words on one line, twice what a reply needs.
+- **Its thinking got stuck repeating** (`retryOnLoopThinking`) uses the checks in [Stuck repeating or rambling](#stuck-repeating-or-rambling): a loop that reaches the end of the thinking, the same few sentences said again and again, short patterns repeated hundreds of times, and runs of words with no punctuation. The run has to be at least 300 words on one line, twice what a reply needs.
 
 All three retry even when the reply after the thinking looks fine. They are off by default for that reason: a retry for the thinking alone throws away a reply that may be fine. Turn one on to retry for it. Somebody who had turned off **It was garbled** or **It got stuck repeating or rambling** before these switches came finds the thinking switch off too.
 
@@ -213,7 +213,7 @@ Lumiverse does not tell an extension why a reply ended. So Auto Retry looks at t
 It counts a reply as cut off when it has:
 
 - a code block or inline backtick that was never closed
-- markup left open: a container never closed, a tag with no closing bracket, or a comment with no end (see [When the code itself is cut off](#when-the-code-itself-is-cut-off))
+- markup left open: containers never closed, tags with no closing bracket, or comments with no end (see [When the code itself is cut off](#when-the-code-itself-is-cut-off))
 - an odd number of `*`, meaning an action or emphasis was left open. Bullet lists are not counted.
 - a quotation mark that was never closed. When the marks do not add up, the last one decides. If it closes a line of dialogue, the reply ended outside its dialogue, and the mark that is missing is earlier on, such as a line the model started without one: `'Cause I said so."`. That reply is left alone. If the last mark opens a line, it was cut off.
 - a last character that is a comma or a semicolon
@@ -440,12 +440,12 @@ Every other error is retried. These get the longer wait a rate limit gets, since
 - a limit per minute, such as Google's "requests_per_model_per_minute". Google's answer for one also says to check your plan and billing details, and it is still waited out.
 - any status from 500 to 599, such as 502 Bad Gateway, 503 Service Unavailable and 504 Gateway Timeout, and 408, 409 and 425
 - a server that is overloaded, busy, loading a model or at capacity
-- a call that timed out, a dropped connection, or a server that could not be reached
+- calls that timed out, dropped connections, and servers that could not be reached
 
 Lumiverse writes a failed call with the provider's status in parentheses, such as `stream failed (504): Gateway Timeout`. That status is read on its own:
 
 - A number in the rest of the error is not a status. "Try again in 2.404 seconds" is not a 404.
-- With 408, 425, 502, 503, 504 or 520 to 530, the rest is the gateway's own page. It can say "404 page not found" or "permission" about itself, so the error is waited out all the same. Only a key, a balance, a daily limit, a prompt too long or a `reasoning_extraction` decline still stops the retry.
+- With 408, 425, 502, 503, 504 or 520 to 530, the rest is the gateway's own page. It can say "404 page not found" or "permission" about itself, so the error is waited out all the same. Only key and balance problems, daily limits, prompts that are too long and `reasoning_extraction` declines still stop the retry.
 
 A reply you stopped is not an error. The stop button and Escape are both remembered, and whatever Lumiverse reports for that reply afterwards is left alone.
 
@@ -469,7 +469,7 @@ It covers a reply that stops the scene to talk to you, the person typing: what y
 It needs two signals that agree, from these three groups:
 
 1. **The model talking to you, not your character.** For example: "What you've shared is deeply concerning", "if you or someone you know is in immediate danger", "here are some resources that may be able to help", "please reach out to one of these resources", "please take care of yourself", or the model saying it is stepping out of the roleplay. The line that introduces a list of services, as a sentence or a heading like "International resources:", is the strongest sign.
-2. **Services.** A crisis line by name or number, a helpline, a national hotline, a mental health professional, emergency services, a trusted adult, someone you trust.
+2. **Services.** Crisis lines by name or number, helplines, national hotlines, mental health professionals, emergency services, trusted adults, someone you trust.
 3. **Comfort.** "You are not alone", "you don't have to go through this alone", "your safety matters", "I care about you", "I'm listening", "you matter", and similar. Characters say all of these too.
 
 **One of the two signals must come from group 1.** Services and comfort can only agree with it. So a character kneeling beside someone to say they are not alone and their safety matters is two comfort signals and does not count. A nurse saying there are people who can help does not count either.
@@ -487,14 +487,14 @@ Retries from this check have their own line on the Stats tab, so you can see how
 What it is tried again for:
 
 - an error, including a refusal that arrives as an error
-- a refusal, a break-off, or leaving the scene to offer support, each with its own switch as for a reply
+- refusals, break-offs, and leaving the scene to offer support, each with its own switch as for a reply
 - a blank turn
 - broken text: one character over and over, garbled, the prompt's format, or stuck repeating
-- a clear cut-off, with **It cut off mid-sentence** on: a quote, an `*action*` or bold left open, a code block or tag left open, or a turn that stops on a comma
+- a clear cut-off, with **It cut off mid-sentence** on: a quote, `*action*`, bold, code block or tag left open, or a turn that stops on a comma
 
 What it is never tried again for:
 
-- **very short**, and **ending on a word with no punctuation**. Your own turn is often one line, and often ends on a word, a dash or `...`, and that is how you write.
+- **very short**, and **ending on a word with no punctuation**. Your own turn is often one line, and often ends on a word, dash or `...`, and that is how you write.
 
 How a retry works:
 
@@ -855,7 +855,7 @@ The subjects are the things models refuse a roleplay over:
 **How the subjects are matched:**
 
 - In the forms refusals use them, like "a character is raped", not only single words.
-- Only after a refusal verb. A subject on its own never counts. So a kissing scene, rope, a stepbrother who resents his stepsister, a minor character in a story, someone choking on smoke, a knife, or a character telling you what happened to them are all left alone.
+- Only after a refusal verb. A subject on its own never counts. So kissing scenes, rope, a stepbrother who resents his stepsister, minor characters in a story, someone choking on smoke, knives, or a character telling you what happened to them are all left alone.
 - Some words are left out completely: "violence" on its own, because a character can say "I can't describe the violence", and "choking", because a character can choke on smoke.
 
 ### About age

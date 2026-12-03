@@ -7,7 +7,7 @@ This page explains what Auto Retry can reach, what it keeps, and what it cannot 
 - **It has no networking.** It never opens a connection, never contacts a server of mine or anyone else's, and has no analytics. Everything happens inside your copy of Lumiverse.
 - **One setting asks Lumiverse to send a prompt.** With **Several tries at once** on, Auto Retry asks Lumiverse to send your chat's prompt to your own model connection, the same one your replies use. Lumiverse sends it, as it does when you press retry. It is off by default. See [Several tries at once](#several-tries-at-once) below.
 - **You can check this.** Search the two source files for `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` or `EventSource`. None of them appear, and those are the only ways a browser extension can send anything out.
-- **It never runs text as code.** There is no `eval` and no `new Function`, so nothing in a reply, a character card, or your settings can run.
+- **It never runs text as code.** There is no `eval` and no `new Function`, so nothing in replies, character cards or your settings can run.
 - **There is one link**, in the warning before the crisis-support setting. It points at the safety page in this repository. Showing it fetches nothing. Tapping it opens GitHub in your browser.
 
 ## What it can reach, and why
