@@ -752,6 +752,8 @@ interface Field {
   label: string;
   type: FieldType;
   hint?: string;
+  // Shown inside an empty text box, as an example of what goes there.
+  placeholder?: string;
   selector?: boolean;
   min?: number;
   max?: number;
@@ -1439,6 +1441,7 @@ const SCHEMA: Group[] = [
         label: "Extra thinking tag names",
         type: "text",
         hint: "Optional. One name per line, or several with commas. The common thinking tags are already known.",
+        placeholder: "plan, aside",
       },
       {
         key: "refusalNote",
@@ -17490,6 +17493,7 @@ export function setup(ctx: Ctx, opts?: any) {
         list.replaceChildren();
         notes.forEach((note, i) => {
           const wrap = document.createElement("div");
+          wrap.setAttribute("data-ar-note-row", String(i));
           wrap.style.cssText = "display:flex;flex-direction:column;gap:5px";
           const bar = document.createElement("div");
           bar.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
@@ -17674,15 +17678,38 @@ export function setup(ctx: Ctx, opts?: any) {
         });
         push();
         draw();
+        // The list is drawn again in full, and only the new note opens in.
+        // The notes above it are drawn as they were, so nothing else moves.
+        const rows = list.querySelectorAll("[data-ar-note-row]");
+        const added: any = rows[rows.length - 1];
+        if (added) unfold(added, true);
         const boxes = list.querySelectorAll("textarea");
         const last: any = boxes[boxes.length - 1];
         if (!last) return;
-        // Either way the new note is brought into view. Without focus to do it,
-        // a note added at the bottom of a long list would be off screen.
-        if (finger) {
-          if (last.scrollIntoView) try { last.scrollIntoView({ block: "nearest" }); } catch (_) {}
-          return;
-        }
+        // Either way the new note is brought into view, or a note added at the
+        // bottom of a long list would be off screen. It is scrolled to once
+        // its space has opened: while it opens it has no room yet, and a
+        // scroll then stops short of it.
+        let brought = false;
+        const bring = () => {
+          if (brought) return;
+          brought = true;
+          try {
+            added.removeEventListener("transitionend", opened);
+          } catch (_) {}
+          if (!last.isConnected || !last.scrollIntoView) return;
+          try {
+            last.scrollIntoView({ block: "nearest", behavior: noMotion() ? "auto" : "smooth" });
+          } catch (_) {}
+        };
+        const opened = (e: any) => {
+          if (e && e.target === added && e.propertyName === "height") bring();
+        };
+        if (added && added.hasAttribute("data-ar-folding")) {
+          added.addEventListener("transitionend", opened);
+          setTimeout(bring, 520);
+        } else bring();
+        if (finger) return;
         if (last.focus) try { last.focus({ preventScroll: true }); } catch (_) {}
       });
 
@@ -17822,6 +17849,7 @@ export function setup(ctx: Ctx, opts?: any) {
         input.type = "text";
       }
       input.value = String(cfg[f.key]);
+      if (f.placeholder) input.placeholder = f.placeholder;
       input.setAttribute("aria-label", f.label);
       styleField(input);
       input.addEventListener("change", () => {

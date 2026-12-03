@@ -114,6 +114,7 @@ The box has the same two choices. A choice changed in the box is saved straight 
 - On, nothing in Auto Retry moves or fades. The pop-up, the panel, the floating button and the tick boxes all change at once.
 - With it off, the floating panel, the boxes that open over the settings and a setting's description fade in and slide a little, and fade out when they close. Nothing grows.
 - With it off, rows and sections that hang off a switch, sections opened by their heading, notices that come and go, and lines in the Log open and close smoothly. The settings below move with them. Pressing again while one moves turns it round.
+- With it off, a refusal note added with the **+** button opens the same way, and a note removed closes the same way. The notes already there stay still.
 - A device set to reduce motion gets the same, with the switch off.
 - With the switch off, the floating button shrinks a little when pressed, and the mark in a tick box springs in. With it on, the button keeps its size and the mark appears at once.
 

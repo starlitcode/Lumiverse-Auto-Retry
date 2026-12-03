@@ -9425,6 +9425,23 @@ console.log("\nanything taken off the panel leaves smoothly");
       sel: "#__lvRetryLogBody",
       press: "#__lvRetryLog [data-ar-log-clear]",
     },
+    {
+      // A second note added, and its remove pressed once, which asks. The
+      // press recorded is the second, which removes it.
+      name: "a note removed",
+      opts: { settings: { refusalNote: true } },
+      set: async (page) => {
+        await openNotes(page);
+        await page.evaluate(async () => {
+          document.querySelector('#modal button[aria-label="Add another note"]').click();
+          await new Promise((r) => setTimeout(r, 700));
+          document.querySelector('#modal [data-ar-note-drop="1"]').click();
+          await new Promise((r) => setTimeout(r, 100));
+        });
+      },
+      sel: '#modal [data-ar-note-row="1"]',
+      press: '#modal [data-ar-note-drop="1"]',
+    },
   ];
   const SIZES = [
     ["phone", { width: 390, height: 860 }, true, 1],
@@ -9452,6 +9469,172 @@ console.log("\nanything taken off the panel leaves smoothly");
       judge(k.name + ", " + size, out, still, !!k.box);
       check(k.name + ", " + size + ": no console errors", errors.length === 0, errors);
     }
+  }
+}
+
+// ---- what a person adds opens in ----
+// A note added with the plus button takes no space on the first frame. Its
+// space opens over several frames, so the plus button and what is under it
+// move down with it, and it fades in and slides 4px. The notes already there
+// stay as they are. With Reduce motion it is there at full size at once.
+console.log("\nanything added to the panel arrives smoothly");
+{
+  const openNotes = (page) =>
+    page.evaluate(async () => {
+      for (const b of [...document.querySelectorAll("#modal [aria-expanded]")])
+        if (/Refusal tuning/.test(b.textContent || "") && b.getAttribute("aria-expanded") === "false") b.click();
+      await new Promise((r) => setTimeout(r, 400));
+    });
+  // Presses the add and reads the new element, what is under it, and one
+  // element that was there before, on every frame after the press.
+  const record = (page, k, touch) =>
+    page.evaluate(async ([k, touch]) => {
+      const press = document.querySelector(k.press);
+      if (!press) return { missing: k.press };
+      press.scrollIntoView({ block: "center" });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const before = document.querySelectorAll(k.rows).length;
+      const old = document.querySelector(k.rows);
+      const below = document.querySelector(k.below);
+      if (touch) press.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+      press.click();
+      const added = document.querySelectorAll(k.rows)[before];
+      if (!added) return { missing: "the new element" };
+      // The element there before is drawn again by the same press. Found by
+      // its place, since the redraw makes a new node for it.
+      const oldNow = () => document.querySelectorAll(k.rows)[0];
+      const frames = [];
+      const read = () => {
+        const r = added.getBoundingClientRect();
+        const o = oldNow();
+        frames.push({
+          h: Math.round(r.height * 10) / 10,
+          o: Number(getComputedStyle(added).opacity),
+          y: below ? Math.round((below.getBoundingClientRect().top - r.top) * 10) / 10 : null,
+          oldO: o ? Number(getComputedStyle(o).opacity) : null,
+          oldMoving: o ? o.hasAttribute("data-ar-folding") : null,
+        });
+      };
+      read();
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        read();
+      }
+      await Promise.all(added.getAnimations().map((a) => a.finished.catch(() => {})));
+      await new Promise((r) => setTimeout(r, 300));
+      return {
+        hadOld: !!old,
+        frames,
+        rest: Math.round(added.getBoundingClientRect().height * 10) / 10,
+        restO: Number(getComputedStyle(added).opacity),
+        // Nothing of the open is left on it once it has arrived.
+        leftover: added.hasAttribute("data-ar-folding") || !!added.style.height,
+      };
+    }, [k, touch]);
+  const judge = (label, out, still) => {
+    if (out.missing) return check(label + ": the add and the new element are there", false, out.missing);
+    const f = out.frames;
+    const full = out.rest;
+    check(label + ": it ends at its full size", full > 10 && out.restO > 0.99 && !out.leftover, out);
+    if (still) {
+      check(label + ": it is there at full size at once",
+        Math.abs(f[0].h - full) < 1 && f[0].o > 0.99, f.slice(0, 4));
+      return;
+    }
+    check(label + ": it starts with no height and faded out", f[0].h < 1 && f[0].o < 0.98, f.slice(0, 3));
+    const between = f.filter((x) => x.h > 1 && x.h < full - 1).length;
+    check(label + ": its space opens over several frames", between >= 3, f.map((x) => x.h));
+    const faded = f.filter((x) => x.o > 0.02 && x.o < 0.98).length;
+    check(label + ": it fades in over several frames", faded >= 3, f.map((x) => x.o));
+    // The add and what is under it move down a little at a time.
+    const ys = f.map((x) => x.y).filter((y) => y != null);
+    const moves = [];
+    for (let i = 1; i < ys.length; i++) moves.push(ys[i] - ys[i - 1]);
+    const travel = ys.length ? Math.max(...ys) - ys[0] : 0;
+    const biggest = moves.length ? Math.max(...moves) : 0;
+    check(label + ": what is under it moves down with it, a little at a time",
+      travel > 10 && moves.filter((m) => m > 0.5).length >= 3 && biggest <= travel * 0.5 + 1, { travel, biggest });
+    // Only the new one moves. The one there before is drawn as it was.
+    if (out.hadOld)
+      check(label + ": what was there before stays as it is",
+        f.every((x) => x.oldO === 1 && x.oldMoving === false), f.slice(0, 4));
+  };
+  const KINDS = [
+    {
+      name: "a note added",
+      opts: { settings: { refusalNote: true } },
+      set: openNotes,
+      press: '#modal button[aria-label="Add another note"]',
+      rows: "#modal [data-ar-note-row]",
+      below: '#modal button[aria-label="Add another note"]',
+    },
+  ];
+  const SIZES = [
+    ["phone", { width: 390, height: 860 }, true, 1],
+    ["phone, zoom 1.25", { width: 390, height: 860 }, true, 1.25],
+    ["phone, zoom 0.85", { width: 390, height: 860 }, true, 0.85],
+    ["laptop", { width: 1280, height: 900 }, false, 1],
+    ["laptop, zoom 1.25", { width: 1280, height: 900 }, false, 1.25],
+    ["laptop, zoom 0.85", { width: 1280, height: 900 }, false, 0.85],
+    ["phone, Reduce motion", { width: 390, height: 860 }, true, 1],
+    ["laptop, Reduce motion", { width: 1280, height: 900 }, false, 1],
+    ["phone, device set to reduce motion", { width: 390, height: 860 }, true, 1],
+  ];
+  for (const k of KINDS) {
+    for (const [size, viewport, touch, zoom] of SIZES) {
+      const device = size.indexOf("device") >= 0;
+      const still = device || size.indexOf("Reduce motion") >= 0;
+      const opts = Object.assign({}, k.opts, {
+        viewport, touch,
+        css: zoom === 1 ? "" : "html{zoom:" + zoom + "}",
+        settings: Object.assign({}, k.opts.settings, still && !device ? { reduceMotion: true } : {}),
+      });
+      const { out, errors } = await inPanel(browser, opts, async (page) => {
+        if (device) await page.emulateMedia({ reducedMotion: "reduce" });
+        await k.set(page);
+        return record(page, { press: k.press, rows: k.rows, below: k.below }, touch);
+      });
+      judge(k.name + ", " + size, out, still);
+      check(k.name + ", " + size + ": no console errors", errors.length === 0, errors);
+    }
+  }
+  // A note added at the bottom of the panel's scroll area ends in view. It is
+  // scrolled to once its space has opened, since a scroll while it has no
+  // room yet stops short of it.
+  for (const [size, viewport, touch, still] of [
+    ["phone", { width: 390, height: 700 }, true, false],
+    ["laptop", { width: 1280, height: 700 }, false, false],
+    ["phone, Reduce motion", { width: 390, height: 700 }, true, true],
+    ["laptop, Reduce motion", { width: 1280, height: 700 }, false, true],
+  ]) {
+    const { out, errors } = await inPanel(
+      browser,
+      { viewport, touch, settings: { refusalNote: true, reduceMotion: still } },
+      async (page) => {
+        await openNotes(page);
+        return page.evaluate(async (touch) => {
+          const add = document.querySelector('#modal button[aria-label="Add another note"]');
+          if (!add) return { missing: true };
+          add.scrollIntoView({ block: "end" });
+          await new Promise((r) => setTimeout(r, 100));
+          let box = add.parentElement;
+          while (box && !(box.scrollHeight > box.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(box).overflowY)))
+            box = box.parentElement;
+          if (touch) add.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+          add.click();
+          await new Promise((r) => setTimeout(r, 1200));
+          const boxes = document.querySelectorAll("#modal [data-ar-note-row] textarea");
+          const ta = boxes[boxes.length - 1].getBoundingClientRect();
+          const view = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+          const top = Math.max(0, view.top);
+          const bottom = Math.min(innerHeight, view.bottom);
+          return { scrolls: !!box, ta: [ta.top, ta.bottom], view: [top, bottom], inView: ta.top >= top - 1 && ta.bottom <= bottom + 1 };
+        }, touch);
+      },
+    );
+    check("a note added at the bottom, " + size + ": the panel scrolls", !out.missing && out.scrolls, out);
+    check("a note added at the bottom, " + size + ": it ends in view", !!out.inView, out);
+    check("a note added at the bottom, " + size + ": no console errors", errors.length === 0, errors);
   }
 }
 
