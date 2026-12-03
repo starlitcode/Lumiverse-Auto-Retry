@@ -2866,7 +2866,7 @@ console.log("\nretrying");
       },
       // Fast and deterministic: no backoff growth, no jitter, no watchdogs.
       { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 2,
-        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false },
+        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, cutOffAction: "retry" },
     );
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     // One message, start to finish. Each case gets its own chat so a budget
@@ -7204,7 +7204,7 @@ console.log("\nwhat streamed stands in for the reply");
         ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
               registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) } },
       { toast: false, retryDelayMs: 60, backoffFactor: 1, maxDelayMs: 60, jitter: false,
-        maxRetries: 3, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false },
+        maxRetries: 3, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, cutOffAction: "retry" },
     );
     // Stream a reply that stops mid-sentence, and end it with no content field.
     const stream = async (chatId, id, text) => {
@@ -9128,7 +9128,7 @@ console.log("\nstats view");
         },
       },
       { liveLog: true, toast: false, retryDelayMs: 5, backoffFactor: 1, maxDelayMs: 5,
-        jitter: false, maxRetries: 2, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false },
+        jitter: false, maxRetries: 2, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, cutOffAction: "retry" },
     );
     const body = () => document.getElementById("__lvRetryLogBody");
     const tab = (t) => [...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim() === t);
@@ -10563,7 +10563,7 @@ console.log("\nan impersonation is not a reply");
           ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }) } },
         { toast: false, retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false,
           maxRetries: 4, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false,
-          retryOnTruncated: true, retryByNewReroll: false },
+          retryOnTruncated: true, retryByNewReroll: false, cutOffAction: "retry" },
       );
       if (pressFirst) document.querySelector('[aria-label="Impersonate"]').click();
       h.GENERATION_STARTED(Object.assign({ chatId: "B", generationId: "i1" }, kind ? { generationType: kind } : {}));
@@ -12188,7 +12188,7 @@ console.log("\na finished reply is not re-rolled, a stalled one still is");
           ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
                 registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) } },
         // Short watchdogs so a false retry, if one is coming, arrives quickly.
-        { toast: false, idleTimeoutMs: 250, stuckTimeoutMs: 250, retryDelayMs: 10 },
+        { toast: false, idleTimeoutMs: 250, stuckTimeoutMs: 250, retryDelayMs: 10, cutOffAction: "retry" },
       );
       const CID = "chat-7", GID = "g1";
       const done = "Hello there, this is a finished reply.";
@@ -14603,7 +14603,7 @@ console.log("\ndependent rows");
 // ---- the rows for a cut-off reply ----
 // When a reply is cut off sits straight under the cut-off switch, and the
 // rows that only matter for a continue show only while Continue it is
-// picked. Checked on a phone and on a laptop.
+// picked, which it is by default. Checked on a phone and on a laptop.
 console.log("\nthe rows for a cut-off reply");
 {
   for (const [name, viewport, touch] of [["phone", { width: 380, height: 760 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
@@ -14662,10 +14662,11 @@ console.log("\nthe rows for a cut-off reply");
       }),
     );
     check(name + ": the choice sits straight under the cut-off switch, under its own heading", out.under && out.heading, out);
-    check(name + ": it offers Retry it and Continue it, and starts on Retry it",
-      out.options.join() === "Retry it,Continue it" && out.atFirst.pick === "retry" && out.atFirst.cut === true, out);
-    check(name + ": the continue rows are hidden while Retry it is picked", out.atFirst.max === false && out.atFirst.btn === false, out);
+    check(name + ": it offers Retry it and Continue it, and starts on Continue it",
+      out.options.join() === "Retry it,Continue it" && out.atFirst.pick === "continue" && out.atFirst.cut === true, out);
+    check(name + ": the continue rows show while Continue it is picked", out.atFirst.max === true && out.atFirst.btn === true, out);
     check(name + ": picking Continue it shows them", out.picked.max === true && out.picked.btn === true, out);
+    check(name + ": picking Retry it hides them", out.back.max === false && out.back.btn === false, out);
     check(name + ": nothing runs off the side", out.fit, out);
     check(name + ": the dropdown is big enough to tap", out.tall >= 32 || !touch, out.tall);
     check(name + ": picking Retry it takes them away again", out.back.max === false && out.back.btn === false, out);
