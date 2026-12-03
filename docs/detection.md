@@ -174,8 +174,6 @@ Any one of these counts:
   - inside quotation marks or asterisks that close again after it, such as a crowd's chant or a held laugh
   - in a quoted block that starts with `>`
   - after a colon, such as "She wrote on the board:" and the same line written out twenty times
-
-A model stuck in a loop runs until it is cut off, so it does not close a quotation mark or an asterisk it opened. A loop inside dialogue that never closes still counts. A pattern such as `1.1.1.1.` after a colon still counts too.
 - a scream held on one letter, which is the [one-character check](#one-character-over-and-over)'s to judge
 - a divider line such as `=-=-=-`, which has no letter or digit
 - a long sentence with commas
@@ -183,6 +181,8 @@ A model stuck in a loop runs until it is cut off, so it does not close a quotati
 - languages written without punctuation, such as Thai
 - code blocks and inline code
 - the thinking, which has a switch of its own. See [The thinking](#the-thinking).
+
+A model stuck in a loop runs until it is cut off, so it does not close a quotation mark or an asterisk it opened. A loop inside dialogue that never closes still counts. A pattern such as `1.1.1.1.` after a colon still counts too.
 
 ## The thinking
 
@@ -192,7 +192,7 @@ A model can break down in its thinking and still write a reply that looks fine. 
 - **Its thinking was garbled** (`retryOnGarbledThinking`) uses the checks in [Garbled replies](#garbled-replies): a jumble of languages, words with no spaces, and broken characters.
 - **Its thinking got stuck repeating** (`retryOnLoopThinking`) uses the checks in [Stuck repeating or rambling](#stuck-repeating-or-rambling): a loop that reaches the end of the thinking, the same few sentences said again and again, short patterns repeated hundreds of times, and runs of words with no punctuation. The run has to be at least 300 words on one line, twice what a reply needs.
 
-All three retry even when the reply after the thinking looks fine. They are off by default for that reason: a retry for the thinking alone throws away a reply that may be fine. Turn one on to retry for it. Somebody who had turned off **It was garbled** or **It got stuck repeating or rambling** before these switches came finds the thinking switch off too.
+All three retry even when the reply after the thinking looks fine. They are off by default for that reason: a retry for the thinking alone throws away a reply that may be fine. Turn one on to retry for it.
 
 They check the thinking in two places, each on its own:
 
@@ -230,7 +230,7 @@ A reply that ends on `...`, an action, or a closed quote is left alone.
 
 ### Code and trackers
 
-Two kinds of text are not prose, so the prose checks leave them out.
+Some text is not prose, so the prose checks leave it out:
 
 **Code.** Code uses `*`, quotes and semicolons in other ways. So text inside a code block or backticks is not counted. The code fences themselves are still counted, so a reply cut off inside a code block is still caught. A reply that is only a code block is finished.
 
@@ -460,6 +460,8 @@ It also catches:
 
 Short lines that fit naturally in a scene, like "let's move on" or "I'll leave it at that", are not caught. Add them under **Your own refusal phrases** if your model uses them. If your characters talk this way a lot, turn the switch off.
 
+## Errors
+
 ### Refusals that arrive as errors
 
 Some providers send a refusal as an error instead of reply text. An error about content moderation, such as "prohibited_content", is retried as a refusal:
@@ -618,7 +620,7 @@ What this means:
 - If the model thinks and then writes nothing, the blank-reply check retries it.
 - A thinking block that was opened and never closed means the reply was cut off while thinking. That counts as cut off, not as a refusal.
 
-If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal tuning**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. Up to 20 names are kept. It works in the three tag-name formats. **Ignore the thinking / reasoning** turns all of this off, but leave it on unless you have a reason.
+If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal tuning**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. Up to 20 names are kept. It works in the three tag-name formats. Switching **Ignore the thinking / reasoning** off turns all of this off, and the thinking is then checked for a refusal too. Leave it on unless you have a reason.
 
 ## Tuning it
 

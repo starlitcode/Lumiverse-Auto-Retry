@@ -946,14 +946,14 @@ console.log("\nhiding kinds of line in the Log");
           const area = modal.querySelector("[data-ar-debug]");
           report = area ? area.value : "";
         }
-        const sw = [...modal.querySelectorAll("*")].some((n) => n.childElementCount === 0 && n.textContent.trim() === "Show in the log");
+        const sw = [...modal.querySelectorAll("*")].some((n) => n.childElementCount === 0 && n.textContent.trim() === "Show in the Log");
         return { tab: !!tab, shown: /a reply started/.test(said), hiddenSaid: /of a kind you hid/.test(said), inReport: /\[replies\] a reply started/.test(report), sw };
       }),
     );
   const on = await run({ liveLog: true });
   const off = await run({ liveLog: true, logReplies: false });
   check("the Log tab was found", on.out.tab && off.out.tab, JSON.stringify({ on: on.out, off: off.out }));
-  check("the settings have a Show in the log heading", on.out.sw, JSON.stringify(on.out));
+  check("the settings have a Show in the Log heading", on.out.sw, JSON.stringify(on.out));
   check("a line about a reply shows by default", on.out.shown && !on.out.hiddenSaid, JSON.stringify(on.out));
   check("with How each reply ended off, it is hidden", !off.out.shown, JSON.stringify(off.out));
   check("and the Log says a line is hidden", off.out.hiddenSaid, JSON.stringify(off.out));
@@ -961,11 +961,11 @@ console.log("\nhiding kinds of line in the Log");
   check("no console errors", on.errors.length === 0 && off.errors.length === 0, on.errors.concat(off.errors));
 }
 
-// ---- All and None over Show in the log ----
+// ---- All and None over Show in the Log ----
 // The same bar as Auto Refine's: a count of the switches on, All and None,
 // each grayed while it would change nothing. It sits in the run, so it goes
 // with the rows when the on-screen panel is switched off.
-console.log("\nAll and None over Show in the log");
+console.log("\nAll and None over Show in the Log");
 {
   for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
     const { out, errors } = await inPanel(browser, { viewport, touch, settings: { liveLog: true, logRetries: false } }, async (page) => {

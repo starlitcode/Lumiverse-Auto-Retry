@@ -6,7 +6,7 @@ This page explains what Auto Retry can reach, what it keeps, and what it cannot 
 
 - **It has no networking.** It never opens a connection, never contacts a server of mine or anyone else's, and has no analytics. Everything happens inside your copy of Lumiverse.
 - **One setting asks Lumiverse to send a prompt.** With **Several tries at once** on, Auto Retry asks Lumiverse to send your chat's prompt to your own model connection, the same one your replies use. Lumiverse sends it, as it does when you press retry. It is off by default. See [Several tries at once](#several-tries-at-once) below.
-- **You can check this.** Search the two source files for `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` or `EventSource`. None of them appear, and those are the only ways a browser extension can send anything out.
+- **You can check this.** Search the two source files for `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` or `EventSource`. None of them appear, and those are the usual ways code in a page sends data out.
 - **It never runs text as code.** There is no `eval` and no `new Function`, so nothing in replies, character cards or your settings can run.
 - **There is one link**, in the warning before the crisis-support setting. It points at the safety page in this repository. Showing it fetches nothing. Tapping it opens GitHub in your browser.
 
@@ -147,7 +147,7 @@ The rest of the repo is for working on the extension and never reaches your brow
 - `docs/` is these pages.
 - `.github/workflows/` runs the checks on pull requests. Its actions are pinned to exact versions, and it keeps no credentials in the build.
 
-The checks rebuild `dist/` from `src/` on every pull request and fail if it differs, so the files you read always match the source.
+The checks rebuild `dist/` from `src/` on every push to `testing` or `stable`, and on every pull request, and fail if it differs, so the files you read always match the source.
 
 ---
 
