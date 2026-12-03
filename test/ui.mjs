@@ -6038,11 +6038,10 @@ console.log("\nfloat button menu");
     out.ringNearlyUp && out.ringNearlyUp.offset === 0, JSON.stringify(out.ringNearlyUp));
   check("the ring starts at the top rather than at three o'clock",
     out.ringMid && out.ringMid.spins, JSON.stringify(out.ringMid));
-  // Three, because nothing else is switched on here: settings, Retry with a
-  // note, and hide. The panel button joins them when its setting is on, which
-  // the "where the ways into the extension live" checks cover. This is the
-  // floor.
-  check("with its three entries, nothing else being on", out.entries.length === 3, out.entries);
+  // Two, because nothing else is switched on here: settings and hide. The
+  // panel button joins them when its setting is on, which the "where the ways
+  // into the extension live" checks cover. This is the floor.
+  check("with its two entries, nothing else being on", out.entries.length === 2, out.entries);
   check("and neither of them offers to move it, since dragging does that",
     !out.entries.some((t) => /corner|move/i.test(t)), out.entries);
   // The thing someone holding this button is most likely to be after, so it is
@@ -6052,7 +6051,7 @@ console.log("\nfloat button menu");
   // The keys are what the answer comes back as, so they are the contract, not
   // the labels.
   check("its entries carry the keys the answer is read from",
-    out.keys.join(",") === "settings,note,hide", out.keys);
+    out.keys.join(",") === "settings,hide", out.keys);
   // Hide is last whatever else is in the menu, because it is the only entry
   // that closes the menu for good.
   check("and hide is the last of them", out.keys[out.keys.length - 1] === "hide", out.keys);
