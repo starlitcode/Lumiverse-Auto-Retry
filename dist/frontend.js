@@ -4986,9 +4986,7 @@ function iconSvg(body) {
         "</svg>");
 }
 const OPEN_PANEL_ICON = iconSvg('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/>');
-// A speech bubble with a line of writing in it, for Retry with a note.
 const NOTE_RETRY_LABEL = "Retry with a note";
-const NOTE_RETRY_ICON = iconSvg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="10" x2="16" y2="10"/>');
 export function setup(ctx, opts) {
     // cfg is mutable so the settings modal can change it live. Order: code
     // defaults, then GitHub opts, then whatever the user saved in the UI.
@@ -5493,8 +5491,9 @@ export function setup(ctx, opts) {
             // on. Unlike the entries above, it stays while the floating button is on
             // screen: it is a thing to do in the chat rather than a way into the
             // extension's own screens, and it sits by the chat box where you type.
-            // The floating button's menu has it as well.
-            syncBarEntry("noteRetry", canReg && cfg.noteRetryInExtras !== false, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: NOTE_RETRY_ICON }, openNoteRetry);
+            // The floating button's menu has it as well. It has no icon: the words
+            // say what it does, and Lumiverse draws an entry with none as words alone.
+            syncBarEntry("noteRetry", canReg && cfg.noteRetryInExtras !== false, { id: "auto-retry-note", label: NOTE_RETRY_LABEL }, openNoteRetry);
         }
         catch (e) {
             // Said once, not on every save: the menu is synced each time settings
@@ -15822,7 +15821,9 @@ export function setup(ctx, opts) {
             const syncDrift = () => {
                 const name = select.value;
                 const moved = changedSince(name);
-                showLine(drift, moved);
+                // At once, with no fold, the same as the status line beside it and
+                // the same line in Auto Refine.
+                drift.hidden = !moved;
                 if (moved)
                     drift.textContent = isBuiltIn(name)
                         ? "You have changed these since loading " +

@@ -191,6 +191,7 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
           }),
           registerInputBarAction: (o) => {
             const a = {
+              spec: o,
               onClick: (cb) => {
                 a.cb = cb;
                 return () => {};
@@ -3075,8 +3076,8 @@ console.log("\nretry with a note");
         body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
         settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, refusalNotePlacement: "before" },
       },
-      (page) =>
-        page.evaluate(async ([NOTE, NOTE2]) => {
+      async (page) =>
+        Object.assign(await page.evaluate(async ([NOTE, NOTE2]) => {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const h = window.__handlers;
           let regen = 0;
@@ -3096,6 +3097,7 @@ console.log("\nretry with a note");
           await wait(100);
           const entry = window.__acts["auto-retry-note"];
           if (!entry) return { entry: false };
+          window.__noteNoIcon = !!entry.spec && !entry.spec.iconSvg && !entry.spec.iconUrl && !entry.spec.iconName;
           entry.cb();
           await wait(300);
           const dlg = () => document.getElementById("__lvRetryNoteDialog");
@@ -3218,9 +3220,10 @@ console.log("\nretry with a note");
             stored: stored && { role: stored.handNoteRole, place: stored.handNotePlacement, jitter: stored.jitter },
             row: { role: rowRole && rowRole.value, place: rowPlace && rowPlace.value },
             arm2, again, log: document.body.innerText };
-        }, [NOTE, NOTE2]),
+        }, [NOTE, NOTE2]), { noIcon: await page.evaluate(() => window.__noteNoIcon) }),
     );
     check(name + ": Retry with a note is in the Extras menu", out.entry, out);
+    check(name + ": its Extras entry is words alone, with no icon", out.noIcon === true, out.noIcon);
     if (!out.entry) continue;
     check(name + ": the dialog has the two choices", out.picks, out.desc);
     if (!out.picks) continue;
@@ -17284,9 +17287,21 @@ console.log("\nwhen the notes stop matching the set named in the picker");
         box.blur();
         box.dispatchEvent(new Event("blur", { bubbles: true }));
         await new Promise((r) => setTimeout(r, 400));
-        return true;
+        const n = document.querySelector("#modal [data-lvr-presetdrift]");
+        const said = n && !n.hidden ? n.textContent.trim() : null;
+        // Saving them as a set of your own makes the line go. It goes at
+        // once, with no fold, the same as the status line beside it changes:
+        // on the very next frame it is already gone.
+        const name = [...document.querySelectorAll("#modal input[type=text]")].find((i) => i.placeholder === "A name for this preset");
+        const save = [...document.querySelectorAll("#modal button")].find((b) => b.textContent.trim() === "Save as new");
+        if (!said || !name || !save) return { said, still: false };
+        name.value = "Mine, with one line more";
+        name.dispatchEvent(new Event("input", { bubbles: true }));
+        save.click();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return { said, still: n.hidden && !n.style.transition && n.getAnimations().length === 0 };
       });
-      return { opened, loaded, afterLoading, edited, afterEditing: await drift(page) };
+      return { opened, loaded, afterLoading, edited: !!edited, still: !!(edited && edited.still), afterEditing: edited ? edited.said : null };
     },
   );
   check("the section holding the note sets opened", out.opened, JSON.stringify(out.opened));
@@ -17297,6 +17312,7 @@ console.log("\nwhen the notes stop matching the set named in the picker");
   check("a freshly loaded set says nothing", out.afterLoading === null, String(out.afterLoading));
   check("there was a note to edit", out.edited, JSON.stringify(out.edited));
   check("editing one says the notes have changed", !!out.afterEditing, String(out.afterEditing));
+  check("saving them as a set of your own takes the line away at once, with no fold", out.still, JSON.stringify(out));
   check(
     "and names Save as new, since a set that comes with it cannot be written over",
     /Save as new/.test(out.afterEditing || ""),
