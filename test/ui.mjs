@@ -3060,8 +3060,9 @@ console.log("\ncontinuing a cut-off reply");
 // The dialog has two choices, Send your note as and Where your note goes.
 // Each is saved as soon as it is picked, without saving anything else the
 // settings window behind it holds unsaved, and the next note goes with them.
-// An empty place follows Where the notes go. Checked on a phone and on a
-// laptop.
+// The place is its own: the refusal notes' place is set to something else
+// here, and the note still goes after the last message. Checked on a phone
+// and on a laptop.
 console.log("\nretry with a note");
 {
   const NOTE = "Odile has not read the letter yet. Keep it folded in her coat pocket.";
@@ -3229,19 +3230,19 @@ console.log("\nretry with a note");
     check(name + ": both are big enough to tap", out.pickTap >= 32, out.pickTap);
     check(name + ": they sit " + (touch ? "one above the other" : "side by side") + ", inside the dialog",
       (touch ? out.stacked : out.sideBySide) && out.picksIn, out);
-    check(name + ": they start on System and Same as Where the notes go", out.startRole === "system" && out.startPlace === "", out);
+    check(name + ": they start on System and After the last message", out.startRole === "system" && out.startPlace === "after", out);
     check(name + ": the box is " + (touch ? "not focused on a touch screen" : "focused after a mouse"), out.focused === !touch, out.focused);
     check(name + ": the dialog fits the screen", out.fits, out);
     check(name + ": its buttons are big enough to tap", out.minTap >= 32, out.minTap);
     check(name + ": with no note it says so and presses nothing", out.empty === "Write a note first." && out.regenAfterEmpty === 0, out);
     check(name + ": while a reply is being written it says so", /A reply is being written/.test(out.busy), out.busy);
     check(name + ": a note closed and opened again is still there", out.closed && out.kept === NOTE, out);
-    check(name + ": the note is put in place for this chat, as typed, as a System message, where Where the notes go puts it",
+    check(name + ": the note is put in place for this chat, as typed, as a System message, after the last message",
       !!out.arm && out.arm.chatId === "c1" && out.arm.notes.length === 1 && out.arm.notes[0].text === NOTE &&
-        out.arm.notes[0].role === "system" && out.arm.placement === "before" && out.arm.strictType === false, out.arm);
+        out.arm.notes[0].role === "system" && out.arm.placement === "after" && out.arm.strictType === false, out.arm);
     check(name + ": then the retry button is pressed once, and the dialog closes", out.regenAfterSend === 1 && out.closedAfterSend, out);
     check(name + ": the Log shows the note, with its role and its place",
-      out.log.includes('retrying the newest reply by hand, with your note as a System message, before the last message: "' + NOTE + '"'),
+      out.log.includes('retrying the newest reply by hand, with your note as a System message, after the last message: "' + NOTE + '"'),
       out.log.slice(-1500));
     check(name + ": the Log names the reply it started, and that the note went",
       /from your retry with a note/.test(out.log) && /your note was sent with the retry/.test(out.log), out.log.slice(-1500));
@@ -3311,10 +3312,33 @@ console.log("\nretry with a note, a saved choice that is not one");
         return { row, shown, arm };
       }),
   );
-  check("the settings read it as System and Same as Where the notes go", out.row.role === "system" && out.row.place === "", out.row);
-  check("so does the dialog", out.shown.role === "system" && out.shown.place === "", out.shown);
-  check("and the note goes as System, at the place Where the notes go holds",
-    !!out.arm && out.arm.notes[0].role === "system" && out.arm.placement === "end", out.arm);
+  check("the settings read it as System and After the last message", out.row.role === "system" && out.row.place === "after", out.row);
+  check("so does the dialog", out.shown.role === "system" && out.shown.place === "after", out.shown);
+  check("and the note goes as System, after the last message",
+    !!out.arm && out.arm.notes[0].role === "system" && out.arm.placement === "after", out.arm);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- retry with a note, saved with the old blank place ----
+// Where your note goes once had a blank choice that followed the refusal
+// notes' place. Settings saved with it keep that place as their own.
+console.log("\nretry with a note, saved with the old blank place");
+{
+  const { out, errors } = await inPanel(
+    browser,
+    {
+      viewport: { width: 1280, height: 800 },
+      seed: { "lv-auto-retry:settings:v1": JSON.stringify({ handNotePlacement: "", refusalNotePlacement: "end" }) },
+      body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
+      settings: { toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+    },
+    (page) =>
+      page.evaluate(async () => {
+        return { place: document.querySelector('[data-ar-row="handNotePlacement"] select').value, empty: !!document.querySelector('[data-ar-row="handNotePlacement"] option[value=""]') };
+      }),
+  );
+  check("the place shown is the refusal notes' place, At the very end", out.place === "end", out);
+  check("and there is no blank choice left", !out.empty, out);
   check("no console errors", errors.length === 0, errors);
 }
 
