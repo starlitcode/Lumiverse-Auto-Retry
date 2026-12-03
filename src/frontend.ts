@@ -291,10 +291,6 @@ const CONFIG = {
   showFloatingToggle: false,
   floatingToggleSize: 44,
   showExtrasToggle: false,
-  // Whether Retry with a note is in the Extras menu, besides the floating
-  // button's menu, the settings and the on-screen panel, which always have
-  // it. On by default, so it can be found without opening the settings first.
-  noteRetryInExtras: true,
   // How a note typed with Retry with a note is sent: its role, and its place
   // in the prompt. The place is its own setting, apart from the refusal
   // notes' place, which is hidden while those notes are off.
@@ -846,7 +842,7 @@ const RUNS: Record<string, { title: string; note: string }> = {
   },
   noteRetry: {
     title: "Retry with a note",
-    note: "Retry with a note retries the newest reply once, with a note you type. These rows set where it can be opened and how the note is sent. The box has the same two choices.",
+    note: "Retry with a note retries the newest reply once, with a note you type. Open it here or from the on-screen panel. These rows set how the note is sent. The box has the same two choices.",
   },
   panelLook: {
     title: "The on-screen panel",
@@ -942,13 +938,6 @@ const SCHEMA: Group[] = [
         label: "Show a pop-up on each retry",
         type: "bool",
         hint: "A small message that says it is retrying, why, and which try it is. It counts down the wait and has a Cancel button.",
-      },
-      {
-        key: "noteRetryInExtras",
-        run: "noteRetry",
-        label: "Show Retry with a note in the Extras menu",
-        type: "bool",
-        hint: "On by default. An entry in the Extras menu by the chat box. The floating button's menu has it either way.",
       },
       {
         key: "handNoteRole",
@@ -5522,18 +5511,6 @@ export function setup(ctx: Ctx, opts?: any) {
         { id: "auto-retry-open-panel", label: OPEN_PANEL_LABEL, iconSvg: OPEN_PANEL_ICON },
         openDrawerPanel,
       );
-      // Retry with a note, while Show Retry with a note in the Extras menu is
-      // on. Unlike the entries above, it stays while the floating button is on
-      // screen: it is a thing to do in the chat rather than a way into the
-      // extension's own screens, and it sits by the chat box where you type.
-      // The floating button's menu has it as well. It has no icon: the words
-      // say what it does, and Lumiverse draws an entry with none as words alone.
-      syncBarEntry(
-        "noteRetry",
-        canReg && cfg.noteRetryInExtras !== false,
-        { id: "auto-retry-note", label: NOTE_RETRY_LABEL },
-        openNoteRetry,
-      );
     } catch (e: any) {
       // Said once, not on every save: the menu is synced each time settings
       // change, and the same failure would fill the Log.
@@ -7561,9 +7538,6 @@ export function setup(ctx: Ctx, opts?: any) {
           // panel floating it is already on screen, and an entry that opens
           // what you can see is noise in a menu opened for something else.
           ...(canOpenPanel() ? [{ key: "panel", label: OPEN_PANEL_LABEL }] : []),
-          // A retry of the newest reply with a note you type. It opens a
-          // dialog first, so nothing is retried by choosing it.
-          { key: "note", label: NOTE_RETRY_LABEL },
           { key: "line", label: "", type: "divider" },
           // Last, under everything else, because it is the only entry here
           // that closes this menu for good.
@@ -7596,8 +7570,6 @@ export function setup(ctx: Ctx, opts?: any) {
       openSettings();
     } else if (selectedKey === "panel") {
       openDrawerPanel();
-    } else if (selectedKey === "note") {
-      openNoteRetry();
     } else if (selectedKey === "hide") {
       cfg.showFloatingToggle = false;
       saveSaved();
@@ -8494,7 +8466,6 @@ export function setup(ctx: Ctx, opts?: any) {
         "showFloatingToggle",
         "floatingToggleSize",
         "showExtrasToggle",
-        "noteRetryInExtras",
         "maxRetries",
         "tryAtOnce",
         "tryAtOnceMax",

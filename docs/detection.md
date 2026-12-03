@@ -706,12 +706,10 @@ You can start a retry of the newest reply yourself, with a note you type for tha
 
 **Where to find it**
 
-- The **Extras** menu by the chat box. Turn this off with **Show Retry with a note in the Extras menu**.
-- The floating button's menu, while the floating button is on.
 - A **Retry with a note** button in the settings, in **Basics**, under the **Retry with a note** heading.
 - A **Retry with a note** button at the end of the line under the tabs of the on-screen panel.
 
-The switch is on by default. The floating button's menu, the settings and the panel always have it.
+It is not in the **Extras** menu or the floating button's menu.
 
 **What happens, step by step**
 

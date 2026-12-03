@@ -18,8 +18,7 @@ _2026-12-03_
 
 ### Changed
 
-- **No Retry with a note button on the reply.** The button in the row of buttons on the newest reply is gone, and so is **Show a Retry with a note button on the newest reply**. Retry with a note still opens from the **Extras** menu, the floating button's menu, the settings and the on-screen panel.
-- **Retry with a note has no icon in the Extras menu.** The entry is its name alone.
+- **Retry with a note opens from the settings and the on-screen panel only.** It is no longer on the newest reply, in the **Extras** menu or in the floating button's menu. **Show a Retry with a note button on the newest reply** and **Show Retry with a note in the Extras menu** are gone with them.
 - **Plainer wording in three hints and on GitHub.** Lists that repeated "a" before every item, such as "a missing model, an invalid API key, or an authentication failure", now read plainly.
 - **The line about changed notes comes and goes at once.** Under the note sets, "You have changed these since loading..." now shows and goes with no slide, the same as the line beside it and the same line in Auto Refine.
 - **Firmer with every try says less about refusing.** Two of its notes told the model to write "with no refusal", and that the scene "does not need a refusal". A note cannot know that, and models read such lines as pressure and grow more careful. The notes now say the story stopped, that it is fiction, and to write the next part.

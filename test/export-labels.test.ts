@@ -49,7 +49,7 @@ describe("every tick box is named after what it carries", () => {
   const rules: Array<{ word: RegExp; keys: string[]; why: string }> = [
     {
       word: /button/i,
-      keys: ["showFloatingToggle", "showExtrasToggle", "floatingToggleSize", "noteRetryInExtras"],
+      keys: ["showFloatingToggle", "showExtrasToggle", "floatingToggleSize"],
       why: "it carries whether the on/off buttons are shown",
     },
     {

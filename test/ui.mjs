@@ -3054,7 +3054,8 @@ console.log("\ncontinuing a cut-off reply");
 }
 
 // ---- retry with a note ----
-// Retry with a note opens a dialog from the Extras menu. The note typed in it
+// Retry with a note opens a dialog from the on-screen panel's button. It is in
+// neither the Extras menu nor the floating button's menu. The note typed in it
 // is put in place on the backend, then the retry button is pressed, and the
 // Log shows the note. The box is not focused by code on a touch screen.
 //
@@ -3095,9 +3096,10 @@ console.log("\nretry with a note");
           h.GENERATION_STARTED({ chatId: "c1", generationId: "g1" });
           h.GENERATION_ENDED({ chatId: "c1", generationId: "g1", content: "The kettle had boiled dry by the time Odile came back down." });
           await wait(100);
-          const entry = window.__acts["auto-retry-note"];
-          if (!entry) return { entry: false };
-          window.__noteNoIcon = !!entry.spec && !entry.spec.iconSvg && !entry.spec.iconUrl && !entry.spec.iconName;
+          const opener = document.querySelector('#__lvRetryLog [data-ar-note-open="panel"]');
+          if (!opener) return { entry: false };
+          window.__noteInMenus = Object.keys(window.__acts).filter((k) => /note/.test(k));
+          const entry = { cb: () => opener.click() };
           entry.cb();
           await wait(300);
           const dlg = () => document.getElementById("__lvRetryNoteDialog");
@@ -3220,10 +3222,10 @@ console.log("\nretry with a note");
             stored: stored && { role: stored.handNoteRole, place: stored.handNotePlacement, jitter: stored.jitter },
             row: { role: rowRole && rowRole.value, place: rowPlace && rowPlace.value },
             arm2, again, log: document.body.innerText };
-        }, [NOTE, NOTE2]), { noIcon: await page.evaluate(() => window.__noteNoIcon) }),
+        }, [NOTE, NOTE2]), { inMenus: await page.evaluate(() => window.__noteInMenus) }),
     );
-    check(name + ": Retry with a note is in the Extras menu", out.entry, out);
-    check(name + ": its Extras entry is words alone, with no icon", out.noIcon === true, out.noIcon);
+    check(name + ": the panel's Retry with a note button opens it", out.entry, out);
+    check(name + ": Retry with a note is not in the Extras menu", Array.isArray(out.inMenus) && out.inMenus.length === 0, out.inMenus);
     if (!out.entry) continue;
     check(name + ": the dialog has the two choices", out.picks, out.desc);
     if (!out.picks) continue;
@@ -3277,7 +3279,7 @@ console.log("\nretry with a note, a saved choice that is not one");
       viewport: { width: 1280, height: 800 },
       seed: { "lv-auto-retry:settings:v1": JSON.stringify({ handNoteRole: "narrator", handNotePlacement: "middle", refusalNotePlacement: "end" }) },
       body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
-      settings: { toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+      settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
     },
     (page) =>
       page.evaluate(async () => {
@@ -3297,7 +3299,7 @@ console.log("\nretry with a note, a saved choice that is not one");
           role: document.querySelector('[data-ar-row="handNoteRole"] select').value,
           place: document.querySelector('[data-ar-row="handNotePlacement"] select').value,
         };
-        window.__acts["auto-retry-note"].cb();
+        document.querySelector('#__lvRetryLog [data-ar-note-open="panel"]').click();
         await wait(300);
         const dlg = document.getElementById("__lvRetryNoteDialog");
         const shown = {
@@ -11546,15 +11548,12 @@ console.log("\nwhere the ways into the extension live");
   // left out on purpose: it is the one way in that always works, so it stays in
   // the Extras menu in every case below.
   const MOVABLE = ["auto-retry-open-panel"];
-  // Retry with a note stays in the Extras menu in every case while its switch
-  // is on, since it is a thing to do in the chat rather than a way into the
-  // extension's screens. The last case turns its switch off.
+  // Retry with a note is in neither the Extras menu nor the floating button's
+  // menu in any case. It opens from the settings and the on-screen panel.
   const CASES = [
     { name: "with the button on screen", button: true, menu: true },
     { name: "with a button but no menu API", button: true, menu: false },
     { name: "with no button", button: false, menu: true },
-    { name: "with the button on screen and the note entry switched off", button: true, menu: true, noteOff: true },
-    { name: "with no button and the note entry switched off", button: false, menu: true, noteOff: true },
   ];
   for (const mode of CASES) {
     const page = await browser.newPage({ viewport: { width: 412, height: 800 } });
@@ -11610,7 +11609,6 @@ console.log("\nwhere the ways into the extension live");
           panelHome: "drawer",
           showFloatingToggle: mode.button,
           showExtrasToggle: true,
-          noteRetryInExtras: !mode.noteOff,
           toast: false,
         },
       );
@@ -11654,13 +11652,13 @@ console.log("\nwhere the ways into the extension live");
     // state. So it hides even on a Lumiverse that cannot draw a menu at all.
     check(mode.name + ": the on/off entry is " + (mode.button ? "down for the button" : "in Extras"),
       (out.inExtras.indexOf("auto-retry-toggle") >= 0) === !mode.button, out.inExtras);
-    check(mode.name + ": Retry with a note is " + (mode.noteOff ? "not in Extras" : "in Extras"),
-      (out.inExtras.indexOf("auto-retry-note") >= 0) === !mode.noteOff, out.inExtras);
+    check(mode.name + ": Retry with a note is not in Extras",
+      out.inExtras.filter((id) => /note/.test(id)).length === 0, out.inExtras);
     if (carried) {
       check(mode.name + ": the menu offers the panel",
         out.menuKeys.indexOf("panel") >= 0, out.menuKeys);
-      check(mode.name + ": and Retry with a note, whatever the Extras switch says",
-        out.menuKeys.indexOf("note") >= 0, out.menuKeys);
+      check(mode.name + ": and not Retry with a note",
+        out.menuKeys.indexOf("note") < 0, out.menuKeys);
       // The on/off button is the one that does not move into the menu. The
       // floating button is already that switch, in one tap.
       check(mode.name + ": and no on/off entry, which the button already is",
@@ -16632,9 +16630,9 @@ console.log("\nteardown");
     };
   });
   await page.close();
-  // Settings, the on/off button, and Retry with a note, which is there while
-  // its own switch is on.
-  check("all three Extras entries register", out.registered.length === 3 && out.registered.indexOf("auto-retry-note") >= 0, out.registered);
+  // Settings and the on/off button. Retry with a note is not an Extras entry.
+  check("both Extras entries register, and no Retry with a note",
+    out.registered.length === 2 && out.registered.filter((id) => /note/.test(id)).length === 0, out.registered);
   check("none register twice", !out.duplicate);
   check("teardown removes every one", out.left.length === 0, out.left);
   check("a hint, a toast and the full-size editor were actually up first",
