@@ -8,6 +8,21 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.30.3
+
+_2026-12-03_
+
+### Fixed
+
+- **Firmer with every try sends all its notes.** Its second and third notes started on try 4 and try 6, and **Most tries per message** is 3 by default, so they never went out. They now start on try 3 and try 4. The last one goes out when **Most tries per message** is 4 or more. If you loaded this set before, a line above the picker says the sets have changed.
+
+### Changed
+
+- **Firmer with every try says less about refusing.** Two of its notes told the model to write "with no refusal", and that the scene "does not need a refusal". A note cannot know that, and models read such lines as pressure and grow more careful. The notes now say the story stopped, that it is fiction, and to write the next part.
+- **The docs say when a note goes out.** **Finish the turn** and **Write it at full strength** were described as being for a reply that is weak or rushed. Notes only go out on a retry after a refusal, so the docs now say they are for a model that refuses by skipping ahead or softening the scene.
+
+---
+
 ## 5.30.2
 
 _2026-12-03_

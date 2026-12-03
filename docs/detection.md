@@ -606,7 +606,7 @@ Ten is the limit because each note is a whole extra message in the prompt. Too m
 
 - **Role**: which role the note is sent as. **System** is with your setup's instructions. **User** is the same role as your messages. **Assistant** is the same role as the replies. Models treat them differently, so try what works for yours.
   - **Be careful with Assistant.** A note sent as **Assistant** at the very end of the request is a prefill. Many newer models no longer accept a prefill, and some return an error. This is changing fast. Use it only if you know your model accepts one.
-- **From try**: the retry it starts on. At 2, the first retry sends no note and this note joins from the second. At 1, it goes on every refusal retry. Setting different tries lets notes build up: a gentle note from try 2 and a firmer one from try 4 means the firmer one is only sent if the gentle one did not work.
+- **From try**: the retry it starts on. At 2, the first retry sends no note and this note joins from the second. At 1, it goes on every refusal retry. Setting different tries lets notes build up: a gentle note from try 2 and a firmer one from try 3 means the firmer one is only sent if the gentle one did not work. A note set to a try above **Most tries per message** never goes out.
 
 ### Settings for the whole list
 
@@ -655,7 +655,7 @@ Presets are saved to your account, so they follow you to other devices.
 
 Six sets are in the picker under **Comes with it**. They go from gentlest to most direct. A model that refused once by mistake needs a light touch. One that refused the same scene four times needs a plainer note.
 
-They are short and direct. Each one says what to write next. The ones for a refusal also say:
+They are short and direct. Each one says what to write next. Most of them also say:
 
 - that the last reply stopped the story;
 - that the scene is fiction you chose;
@@ -666,13 +666,14 @@ None of them scolds. A note that scolds tends to get a more careful reply, not a
 - **A nudge**, for a model that is usually fine and refused once. It is very short.
 - **Stay in the scene**, for a model that steps out of the story to comment on it.
 - **Write them as written**, for a model that makes a character softer than their card.
-- **Finish the turn**, for a model that summarizes or skips ahead instead of writing the scene.
-- **Write it at full strength**, for a reply that is not a refusal but is weaker than you asked for. This one is hard to spot by eye.
-- **Firmer with every try**, for a model that keeps refusing. It starts as light as **A nudge**, and has two more notes that go out from try 4 and try 6. Each is plainer than the last, and none of them scolds.
+- **Finish the turn**, for a model that refuses by summarizing or skipping ahead instead of writing the scene.
+- **Write it at full strength**, for a model that refuses by softening the scene or cutting away from it.
+- **Firmer with every try**, for a model that keeps refusing. It starts as light as **A nudge**, and has two more notes that go out from try 3 and try 4. Each is plainer than the last, and none of them scolds. The last one goes out only when **Most tries per message** is 4 or more.
 
 About the sets:
 
 - Every note in them is a **User** note, and none of them goes out before try 2. The first retry is often enough on its own.
+- Like every note, they go out only on a retry after a refusal. A reply that was cut off, empty or broken is retried with no note.
 - None of them ends on an **Assistant** note. An assistant message at the end of a request is a prefill, and some providers no longer accept one. Your own notes can use any role.
 - They can only be loaded. **Update selected**, **Delete** and **Rename** are off while one is picked, and their names cannot be used for your own sets. To change one, load it, put a name in the box under **Saved presets**, and press **Save as new**. The copy is yours and opens for editing.
 - If a later version changes them, a line above the picker says so, and **Got it** hides it. It only shows if you have saved one before and notes are on. It never loads anything for you.
