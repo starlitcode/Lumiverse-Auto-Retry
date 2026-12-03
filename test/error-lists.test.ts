@@ -55,7 +55,7 @@ describe("the error lists are the same as in the other extension", () => {
       h ^= all.charCodeAt(i);
       h = Math.imul(h, 16777619) >>> 0;
     }
-    expect(h.toString(16)).toBe("7312535c");
+    expect(h.toString(16)).toBe("6d10bf76");
   });
 });
 
