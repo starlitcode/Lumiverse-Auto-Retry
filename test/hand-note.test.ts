@@ -100,15 +100,19 @@ describe("the two settings in the panel", () => {
       expect(handNoteSpec({ handNotePlacement: o.value, refusalNotePlacement: "after" }).placement).toBe(o.value);
   });
 
-  test("the rows sit together under the Retry with a note heading, with its switch", () => {
-    for (const key of ["noteRetryInExtras", "handNoteRole", "handNotePlacement"])
+  test("the rows sit together under the Retry with a note heading", () => {
+    for (const key of ["handNoteRole", "handNotePlacement"])
       expect(field(key) && field(key).run).toBe("noteRetry");
   });
 
-  test("its switch is on by default, and there is no button on a reply", () => {
-    expect(CONFIG.noteRetryInExtras).toBe(true);
+  test("it opens only from the settings and the on-screen panel", () => {
+    expect("noteRetryInExtras" in CONFIG).toBe(false);
     expect("noteRetryOnReply" in CONFIG).toBe(false);
     expect(SRC).not.toContain("data-ar-note-slot");
+    expect(SRC).not.toContain("auto-retry-note");
+    expect(SRC).not.toMatch(/key: "note", label: NOTE_RETRY_LABEL/);
+    const opens = [...SRC.matchAll(/data-ar-note-open", "([a-z]+)"/g)].map((m) => m[1]).sort();
+    expect(opens).toEqual(["panel", "settings"]);
   });
 });
 
@@ -126,11 +130,6 @@ describe("where the settings are kept", () => {
     expect(cats.refusal).toContain("handNoteRole");
     expect(cats.refusal).toContain("handNotePlacement");
     expect(cats.refusal).toContain("refusalNotePlacement");
-  });
-
-  test("its switch goes with the other ways to reach it", () => {
-    expect(cats.retry).toContain("noteRetryInExtras");
-    expect(cats.retry).toContain("showExtrasToggle");
   });
 
   test("a note preset does not carry them", () => {

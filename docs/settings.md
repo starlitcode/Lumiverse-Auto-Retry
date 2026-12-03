@@ -82,7 +82,7 @@ A small button over the chat. One tap switches Auto Retry on or off.
 - A tap makes the button dip a little, so you can tell your tap was felt.
 - If your device is set to reduce motion, no ring is drawn. Holding still opens the menu.
 
-Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel lives in the sidebar), **Retry with a note**, and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
+Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel lives in the sidebar), and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
 
 Auto Refine's floating button works the same way.
 
@@ -101,7 +101,6 @@ A button in the chat input's Extras menu, next to the settings button. It takes 
 
 Its rows are in **Basics**, under the **Retry with a note** heading:
 
-- **Show Retry with a note in the Extras menu** (on by default). The entry stays in the Extras menu while the floating button is on, too. The floating button's menu has it either way.
 - **Send your note as**: **System** (the default), **User** or **Assistant**.
 - **Where your note goes**: **After the last message** (the default), **Before the last message**, **At the very start** or **At the very end**. It is set apart from where the refusal notes go.
 - A **Retry with a note** button, which opens the box from the settings. The settings stay open behind it.
@@ -283,7 +282,6 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | showFloatingToggle | false | Put a small draggable on/off button over the chat. |
 | floatingToggleSize | 44 | How wide that floating button is, in pixels (28-96). The button on the chat resizes as you type, so the size can be seen before it is saved, and closing the settings without saving puts it back. Shown only while `showFloatingToggle` is on. |
 | showExtrasToggle | false | Add an on/off button to the chat input's Extras menu. Its label says whether Auto Retry is on or off. Hidden while the floating button is on. |
-| noteRetryInExtras | true | Show **Retry with a note** in the chat input's Extras menu, whether or not the floating button is on. The floating button's menu has it either way. |
 | maxRetries | 3 | The most tries for one message. Nothing retries past this. The lowest is 1. To stop it retrying, switch it off instead. |
 | tryAtOnce | false | From the second try, send the same prompt several times at once and add the first reply that passes as a new reroll. Each one costs a whole reply. Needs the `chat_mutation` permission. See [Several tries at once](tries-at-once.md). |
 | tryAtOnceMax | 3 | The most replies sent at once (2-5). The second try sends 2, the third 3, and so on up to this. Shown only while `tryAtOnce` is on. |
