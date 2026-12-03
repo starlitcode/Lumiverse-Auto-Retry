@@ -104,7 +104,7 @@ Its rows are in **Basics**, under the **Retry with a note** heading:
 - **Show Retry with a note in the Extras menu** (on by default). The entry stays in the Extras menu while the floating button is on, too. The floating button's menu has it either way.
 - **Show a Retry with a note button on the newest reply** (on by default). A button in the row of buttons Lumiverse draws on the newest reply.
 - **Send your note as**: **System** (the default), **User** or **Assistant**.
-- **Where your note goes**: **Same as Where the notes go** (the default), or one of the four places. **Same as Where the notes go** uses the place set for the refusal notes in **Refusal tuning**.
+- **Where your note goes**: **After the last message** (the default), **Before the last message**, **At the very start** or **At the very end**. It is set apart from where the refusal notes go.
 - A **Retry with a note** button, which opens the box from the settings. The settings stay open behind it.
 
 The box has the same two choices. A choice changed in the box is saved straight away, and the rows here show it. Other changes in the settings that you have not saved are not saved with it.
@@ -337,7 +337,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | refusalNotePlacement | after | For the whole list, not one note. Where the notes that are due go: after the last message, before it, at the very end (after anything Lumiverse adds behind the chat), or at the very start. Shown only while `refusalNote` is on. |
 | refusalNoteStrictType | false | For the whole list, not one note: it decides whether any of them are sent at all. Only attach them when Lumiverse reports the generation as a regenerate or a swipe. Lumiverse reports most replies as "normal", even a regenerate, so this can stop notes going out at all. That is why it is off. Shown only while `refusalNote` is on. |
 | handNoteRole | system | The role of a note typed with **Retry with a note**: `system`, `user` or `assistant`. |
-| handNotePlacement | (blank) | Where a note typed with **Retry with a note** goes. Blank uses `refusalNotePlacement`. Otherwise `after`, `before`, `start` or `end`, the same places as `refusalNotePlacement`. |
+| handNotePlacement | `after` | Where a note typed with **Retry with a note** goes: `after`, `before`, `start` or `end`, the same places as `refusalNotePlacement`. A saved blank, from before 5.30.2, takes the value of `refusalNotePlacement`. |
 | regenerateSelector | (see file) | Your regenerate button. See [Buttons it clicks](buttons.md). |
 | swipeNextSelector | (see file) | Your next / swipe button, which a retry presses first while `retryByNewReroll` is on. |
 | continueSelector | (see file) | Your Continue button, pressed to continue a cut-off reply. Shown only while `cutOffAction` is `continue`. |

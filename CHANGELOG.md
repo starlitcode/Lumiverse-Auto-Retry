@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.30.2
+
+_2026-12-02_
+
+### Changed
+
+- **Where your note goes is After the last message by default.** Its default was **Same as Where the notes go**, the place set for the refusal notes. That setting is hidden while the refusal notes are off, so the default pointed at something you could not see. **Same as Where the notes go** is gone, and the four places are the choices. If you had it, your note keeps going where it went before: the place set under **Where the notes go**. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
+
+---
+
 ## 5.30.1
 
 _2026-12-02_

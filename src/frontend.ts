@@ -213,18 +213,30 @@ function placeWords(place: string): string {
   return "after the last message";
 }
 // The role and the place a note typed with Retry with a note goes with, from
-// the settings. A role that is not one of the three is sent as System. An
-// empty place, or one that is not a place, follows Where the notes go, and a
-// broken Where the notes go is read as After the last message, which is what
-// the backend does with it too.
+// the settings. A role that is not one of the three is sent as System, and a
+// place that is not one of the four is sent as After the last message, which
+// is what the backend does with it too.
 function handNoteSpec(c: any): { role: string; placement: string } {
   const role = String(c && c.handNoteRole != null ? c.handNoteRole : "");
-  const own = String(c && c.handNotePlacement != null ? c.handNotePlacement : "");
-  const shared = String(c && c.refusalNotePlacement != null ? c.refusalNotePlacement : "");
+  const place = String(c && c.handNotePlacement != null ? c.handNotePlacement : "");
   return {
     role: NOTE_ROLES.indexOf(role) >= 0 ? role : "system",
-    placement: NOTE_PLACES.indexOf(own) >= 0 ? own : NOTE_PLACES.indexOf(shared) >= 0 ? shared : "after",
+    placement: NOTE_PLACES.indexOf(place) >= 0 ? place : "after",
   };
+}
+// Where your note goes once had a blank choice, Same as Where the notes go,
+// which followed the refusal notes' place. Settings and presets saved with it
+// take that place as their own, so nobody's note moves. So do settings saved
+// before the setting existed (whole is true for those). A preset without it
+// is left alone, or applying one would reset the reader's own choice. Where
+// the notes go is hidden while the refusal notes are off, so the blank choice
+// pointed at a setting that could not be seen.
+function carryHandNotePlace(saved: any, whole = false): any {
+  if (!saved || typeof saved !== "object") return saved;
+  const shared = String(saved.refusalNotePlacement == null ? "" : saved.refusalNotePlacement);
+  const followed = "handNotePlacement" in saved ? saved.handNotePlacement === "" : whole && NOTE_PLACES.indexOf(shared) >= 0;
+  if (!followed) return saved;
+  return Object.assign({}, saved, { handNotePlacement: NOTE_PLACES.indexOf(shared) >= 0 ? shared : "after" });
 }
 // Which retry a note starts on, when it does not say. Two, so the first retry
 // re-sends unchanged and a note is only added once a plain re-roll has failed.
@@ -237,7 +249,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.30.1";
+const VERSION = "5.30.2";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -285,11 +297,10 @@ const CONFIG = {
   noteRetryInExtras: true,
   noteRetryOnReply: true,
   // How a note typed with Retry with a note is sent: its role, and its place
-  // in the prompt. An empty place follows Where the notes go, so somebody who
-  // set that for the refusal notes gets the same place here without setting
-  // it twice.
+  // in the prompt. The place is its own setting, apart from the refusal
+  // notes' place, which is hidden while those notes are off.
   handNoteRole: "system",
-  handNotePlacement: "",
+  handNotePlacement: "after",
 
   // retry budget
   maxRetries: 3,
@@ -960,8 +971,8 @@ const SCHEMA: Group[] = [
         run: "noteRetry",
         label: "Where your note goes",
         type: "pick",
-        options: [{ value: "", label: "Same as Where the notes go" }].concat(NOTE_PLACE_OPTIONS),
-        hint: "By default, the place set under Where the notes go in Refusal tuning, which is After the last message unless you changed it.",
+        options: NOTE_PLACE_OPTIONS,
+        hint: "After the last message by default, just before the reply. At the very end puts it after everything else.",
       },
       {
         key: "liveLog",
@@ -8370,6 +8381,7 @@ export function setup(ctx: Ctx, opts?: any) {
     )
       parsed = Object.assign({}, parsed, { confirmButtonsCustom: true });
     parsed = carryThinkingSwitches(parsed);
+    parsed = carryHandNotePlace(parsed, true);
     for (const g of SCHEMA)
       for (const f of g.fields) {
         if (!(f.key in parsed)) continue;
@@ -9121,7 +9133,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // Copy a preset's stored values into the live config, coercing each key.
   function applyPresetValues(kind: string, values: any): number {
     let n = 0;
-    values = carryThinkingSwitches(values);
+    values = carryHandNotePlace(carryThinkingSwitches(values));
     for (const k of keysForKind(kind)) {
       if (!values || !(k in values)) continue;
       const v = coerceKey(k, values[k]);
@@ -19563,5 +19575,6 @@ export const __testing = {
   SCHEMA,
   MOVED_DEFAULTS,
   handNoteSpec,
+  carryHandNotePlace,
   NOTE_PLACE_OPTIONS,
 };

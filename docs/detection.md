@@ -729,7 +729,7 @@ If you close the box without sending, what you typed is kept until the page is r
 **The two choices**
 
 - **Send your note as**: **System** (the default), **User** or **Assistant**. These are the same roles as a refusal note's **Role**. See [Each note's own settings](#each-notes-own-settings), including the warning about **Assistant**.
-- **Where your note goes**: **Same as Where the notes go** (the default) uses the place set for the refusal notes under **Where the notes go** in **Refusal tuning**, which is **After the last message** unless you changed it. The other choices are the same four places. See [Where the note goes](#where-the-note-goes).
+- **Where your note goes**: **After the last message** (the default), **Before the last message**, **At the very start** or **At the very end**. These are the same four places as the refusal notes have, but the two are set apart. See [Where the note goes](#where-the-note-goes).
 
 The same two choices are rows in the settings. See [Retry with a note](settings.md#retry-with-a-note).
 
@@ -745,7 +745,7 @@ Bram's last reply opens the cellar door with a key. In your scene, the key is st
 The cellar key is still on the hook by the stove. Bram has to go back up for it before the door opens.
 ```
 
-You pick **User** for **Send your note as**, and leave **Where your note goes** on **Same as Where the notes go**, which you never changed. You press **Retry with this note**. The Log shows:
+You pick **User** for **Send your note as**, and leave **Where your note goes** on **After the last message**. You press **Retry with this note**. The Log shows:
 
 ```
 note is in place for the next retry

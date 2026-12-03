@@ -1,10 +1,10 @@
 // How a note typed with Retry with a note is sent.
 //
 // Two settings decide it: Send your note as, a role, and Where your note goes,
-// a place in the prompt. An empty place follows Where the notes go, which the
-// refusal notes use. A saved copy can hold anything, such as a hand-edited
-// backup, so a role or a place that is not one falls back rather than going
-// to the backend as it is.
+// a place in the prompt. The place is its own setting, apart from Where the
+// notes go, which is hidden while the refusal notes are off. A saved copy can
+// hold anything, such as a hand-edited backup, so a role or a place that is
+// not one falls back rather than going to the backend as it is.
 //
 // Run with: bun test
 
@@ -12,7 +12,7 @@ import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { __testing } from "../src/frontend";
 
-const { CONFIG, SCHEMA, handNoteSpec, NOTE_PLACE_OPTIONS } = __testing as any;
+const { CONFIG, SCHEMA, handNoteSpec, carryHandNotePlace, NOTE_PLACE_OPTIONS } = __testing as any;
 const SRC = readFileSync(new URL("../src/frontend.ts", import.meta.url), "utf8");
 
 const field = (key: string) => {
@@ -21,10 +21,10 @@ const field = (key: string) => {
 };
 
 describe("the role and the place of a note typed with Retry with a note", () => {
-  test("by default it is a System note, where Where the notes go puts the refusal notes", () => {
+  test("by default it is a System note, after the last message", () => {
     expect(CONFIG.handNoteRole).toBe("system");
-    expect(CONFIG.handNotePlacement).toBe("");
-    expect(handNoteSpec(CONFIG)).toEqual({ role: "system", placement: CONFIG.refusalNotePlacement });
+    expect(CONFIG.handNotePlacement).toBe("after");
+    expect(handNoteSpec(CONFIG)).toEqual({ role: "system", placement: "after" });
   });
 
   test("each of the three roles is sent as it is", () => {
@@ -37,24 +37,37 @@ describe("the role and the place of a note typed with Retry with a note", () => 
       expect(handNoteSpec({ ...CONFIG, handNoteRole: role }).role).toBe("system");
   });
 
-  test("a place of its own wins over Where the notes go", () => {
+  test("each of the four places is sent as it is, whatever Where the notes go says", () => {
     for (const place of ["after", "before", "start", "end"])
       expect(handNoteSpec({ ...CONFIG, refusalNotePlacement: "before", handNotePlacement: place }).placement).toBe(place);
   });
 
-  test("an empty place follows Where the notes go", () => {
-    for (const shared of ["after", "before", "start", "end"])
-      expect(handNoteSpec({ ...CONFIG, refusalNotePlacement: shared, handNotePlacement: "" }).placement).toBe(shared);
-  });
-
-  test("a place that is not a place follows Where the notes go too", () => {
-    for (const place of ["middle", "After", null, undefined, 0])
-      expect(handNoteSpec({ ...CONFIG, refusalNotePlacement: "start", handNotePlacement: place }).placement).toBe("start");
-  });
-
-  test("with neither a place, it goes after the last message, the same as the backend", () => {
-    expect(handNoteSpec({ handNotePlacement: "", refusalNotePlacement: "nowhere" }).placement).toBe("after");
+  test("a place that is not one goes after the last message, the same as the backend", () => {
+    for (const place of ["middle", "After", "", null, undefined, 0])
+      expect(handNoteSpec({ ...CONFIG, refusalNotePlacement: "start", handNotePlacement: place }).placement).toBe("after");
     expect(handNoteSpec(null)).toEqual({ role: "system", placement: "after" });
+  });
+});
+
+describe("settings saved with the old blank choice keep their place", () => {
+  test("a blank place takes the refusal notes' place, or after the last message", () => {
+    for (const shared of ["after", "before", "start", "end"])
+      expect(carryHandNotePlace({ handNotePlacement: "", refusalNotePlacement: shared }).handNotePlacement).toBe(shared);
+    expect(carryHandNotePlace({ handNotePlacement: "" }).handNotePlacement).toBe("after");
+    expect(carryHandNotePlace({ handNotePlacement: "", refusalNotePlacement: "nowhere" }).handNotePlacement).toBe("after");
+  });
+
+  test("a place of its own is kept", () => {
+    expect(carryHandNotePlace({ handNotePlacement: "start", refusalNotePlacement: "end" }).handNotePlacement).toBe("start");
+  });
+
+  test("settings saved before the setting existed take the refusal notes' place", () => {
+    expect(carryHandNotePlace({ refusalNotePlacement: "end" }, true).handNotePlacement).toBe("end");
+    expect("handNotePlacement" in carryHandNotePlace({ maxRetries: 3 }, true)).toBe(false);
+  });
+
+  test("a preset without the setting leaves the reader's own choice alone", () => {
+    expect("handNotePlacement" in carryHandNotePlace({ refusalNotePlacement: "end" })).toBe(false);
   });
 });
 
@@ -76,15 +89,14 @@ describe("the two settings in the panel", () => {
     expect(role.options[0].value).toBe(CONFIG.handNoteRole);
   });
 
-  test("the place offers Same as Where the notes go first, then the same places as Where the notes go", () => {
-    expect(place.options[0]).toEqual({ value: "", label: "Same as Where the notes go" });
+  test("the place offers the same four places as Where the notes go, After the last message first", () => {
+    expect(place.options).toEqual(NOTE_PLACE_OPTIONS);
     expect(place.options[0].value).toBe(CONFIG.handNotePlacement);
-    expect(place.options.slice(1)).toEqual(NOTE_PLACE_OPTIONS);
     expect(shared.options).toEqual(NOTE_PLACE_OPTIONS);
   });
 
   test("every place offered is one handNoteSpec sends as it is", () => {
-    for (const o of place.options.slice(1))
+    for (const o of place.options)
       expect(handNoteSpec({ handNotePlacement: o.value, refusalNotePlacement: "after" }).placement).toBe(o.value);
   });
 
