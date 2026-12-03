@@ -13210,6 +13210,12 @@ console.log("\nthe Prompt tab has a rendered and a raw view");
     // The switch sits under the count, on its own line, and cannot move when
     // pressed: the label is the state, so its width changes with it.
     const countLine = [...body().children].find((el) => /messages,/.test(el.textContent || ""));
+    // Measured once the panel has stopped moving. On a slow machine it can
+    // still be sliding in from opening, and the switch then moves with it.
+    const settle = () => Promise.all(document.getAnimations()
+      .filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => {})));
+    await settle();
     const before = viewBtn().getBoundingClientRect();
     res.underTheCount = !!countLine &&
       countLine.compareDocumentPosition(viewBtn()) & Node.DOCUMENT_POSITION_FOLLOWING &&
@@ -13217,6 +13223,7 @@ console.log("\nthe Prompt tab has a rendered and a raw view");
 
     viewBtn().click();
     await wait(30);
+    await settle();
     const after = viewBtn().getBoundingClientRect();
     res.didNotMove =
       Math.abs(after.left - before.left) < 1 &&
