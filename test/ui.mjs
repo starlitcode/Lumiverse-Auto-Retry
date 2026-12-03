@@ -3473,6 +3473,16 @@ console.log("\nretry with a note, where it opens");
           res.minimal = where();
           const mb = slots()[0];
           res.minimalInRow = !!mb && mb.parentElement.className === "row-of-buttons" && mb.className === "minimal-btn";
+          // A card another extension draws in the reply, with a text box in
+          // it, is not the reply open for editing: the button stays.
+          const card = document.createElement("div");
+          card.setAttribute("data-spindle-extension-root", "other-ext");
+          card.innerHTML = "<textarea>Coins: 14</textarea>";
+          m5.insertBefore(card, m5.querySelector(".row-of-buttons"));
+          await wait(300);
+          res.besideCard = where();
+          card.remove();
+          await wait(300);
           res.noSideways = wide();
           // Turned off in the settings and saved: the button goes.
           const box = document.querySelector('[data-ar-row="noteRetryOnReply"] input[type="checkbox"]');
@@ -3513,6 +3523,7 @@ console.log("\nretry with a note, where it opens");
     check(name + ": none while the newest message is yours", JSON.stringify(out.afterUser) === "[]", out.afterUser);
     check(name + ": in the other display mode it joins the row the Edit button is in",
       JSON.stringify(out.minimal) === '["m5"]' && out.minimalInRow, out);
+    check(name + ": a text box another extension draws in the reply leaves the button there", JSON.stringify(out.besideCard) === '["m5"]', out.besideCard);
     check(name + ": no sideways scroll", out.noSideways, out);
     check(name + ": its switch turns it off", out.hasSwitch && JSON.stringify(out.afterOff) === "[]", out);
     check(name + ": no console errors", errors.length === 0, errors);

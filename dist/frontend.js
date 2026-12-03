@@ -12329,6 +12329,25 @@ export function setup(ctx, opts) {
         }
         catch (_) { }
     }
+    // Whether Lumiverse has opened this message for editing. Its own marks
+    // first. A text box another extension draws in the message, such as on a
+    // card under the reply, is not the host's editor, and neither is one of
+    // this extension's own, so neither takes the button off.
+    function hostEditing(msg) {
+        try {
+            if (msg.querySelector('[data-spindle-mount="message_edit_actions"],textarea[name="message-edit-content"]'))
+                return true;
+            const boxes = msg.querySelectorAll('textarea,[contenteditable="true"]');
+            for (let i = 0; i < boxes.length; i++) {
+                const box = boxes[i];
+                if (box.closest(OTHER_UI) || box.closest('[class^="ar-"],[class*=" ar-"]'))
+                    continue;
+                return true;
+            }
+        }
+        catch (_) { }
+        return false;
+    }
     function fillReplySlot() {
         if (typeof document === "undefined")
             return;
@@ -12340,9 +12359,7 @@ export function setup(ctx, opts) {
         // A reply still being written has no row yet, and a message of yours is
         // not what a retry redoes. A message open for editing has its row taken
         // away by the host.
-        const ready = !!msg &&
-            msg.getAttribute("data-part") === "character" &&
-            !msg.querySelector('textarea,[contenteditable="true"],[data-spindle-mount="message_edit_actions"]');
+        const ready = !!msg && msg.getAttribute("data-part") === "character" && !hostEditing(msg);
         const row = ready && msg ? messageRow(msg) : null;
         if (!row) {
             dropReplyButtons();
