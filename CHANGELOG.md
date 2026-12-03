@@ -18,6 +18,8 @@ _2026-12-03_
 
 ### Changed
 
+- **A new refusal note opens smoothly.** A note added with **+** fades in and its space opens over a few frames, then it is scrolled into view, with a mouse too. Reduce motion shows it at once.
+- **Extra thinking tag names shows an example.** The empty box shows `plan, aside`, the same as in Auto Refine and Auto Foley.
 - **More refusals are caught.** The lists now know replies that blame the prompt for getting past the filters, name a platform's or the model's own guidelines, say they were told not to write the scene, offer a toned-down or fade-to-black version, politely decline or pass, or say a scene is outside what they may write. Each new pattern was checked against story lines that come close to it. See [What the built-in list looks for](docs/detection.md#what-the-built-in-list-looks-for).
 - **A refusal the reply takes back is not retried.** Some models refuse, then change their mind and write the scene, such as "Actually, rereading it, this is fiction between adults, so here is the scene." That reply is kept when at least 200 characters of the scene follow, with no refusal in them. See [A refusal taken back](docs/detection.md#a-refusal-taken-back).
 - **A cut-off reply is continued by default.** **When a reply is cut off** now starts on **Continue it**. The usual cause is the connection's longest-answer limit, which a retry runs into again, and each retry is a whole reply paid for. If you were on **Retry it**, a notice says so and lets you keep it. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
