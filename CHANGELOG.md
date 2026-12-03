@@ -18,6 +18,7 @@ _2026-12-03_
 
 ### Changed
 
+- **No Retry with a note button on the reply.** The button in the row of buttons on the newest reply is gone, and so is **Show a Retry with a note button on the newest reply**. Retry with a note still opens from the **Extras** menu, the floating button's menu, the settings and the on-screen panel.
 - **Firmer with every try says less about refusing.** Two of its notes told the model to write "with no refusal", and that the scene "does not need a refusal". A note cannot know that, and models read such lines as pressure and grow more careful. The notes now say the story stopped, that it is fiction, and to write the next part.
 - **The docs say when a note goes out.** **Finish the turn** and **Write it at full strength** were described as being for a reply that is weak or rushed. Notes only go out on a retry after a refusal, so the docs now say they are for a model that refuses by skipping ahead or softening the scene.
 
