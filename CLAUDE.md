@@ -239,9 +239,10 @@ Write the Discord post each time a version is pushed to `stable`, and give it
 to the owner in the reply. A push that changes nothing users see, such as a
 change to CLAUDE.md, has no post.
 
-The Discord post never mentions GitHub. It says only what users see in
-Lumiverse. A change that is only in the docs, the README or anything else on
-GitHub has no line in the post. It stays in the changelog.
+The Discord post never mentions GitHub unless the owner asks for it. It says
+only what users see in Lumiverse. A change that is only in the docs, the
+README or anything else on GitHub has no line in the post. It stays in the
+changelog.
 
 ## Phones and laptops
 
