@@ -16,6 +16,10 @@ _2026-12-02_
 
 - **Where your note goes is After the last message by default.** Its default was **Same as Where the notes go**, the place set for the refusal notes. That setting is hidden while the refusal notes are off, so the default pointed at something you could not see. **Same as Where the notes go** is gone, and the four places are the choices. If you had it, your note keeps going where it went before: the place set under **Where the notes go**. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
 
+### Fixed
+
+- **The Retry with a note button stays when another extension draws in the reply.** The button on the newest reply was taken off when the reply held a text box, to keep it off a reply open for editing. A text box another extension put in the reply, such as on a card under it, counted too. Now only Lumiverse's own editor counts.
+
 ---
 
 ## 5.30.1
