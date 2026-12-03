@@ -1757,12 +1757,38 @@ function endsOnABlock(shown, visible) {
     const divider = (l) => /^(?:[-*_=~\u2014\u2013\u2500\u2550]\s*){3,}$/.test(l);
     if (lines.length >= 3 && divider(lines[lines.length - 2]) && oneLabel(lastLine) && !danglingWord.test(lastLine))
         return true;
+    // A tracker line, such as "Mood: Tense", "**Location:** the mill" or
+    // "Wren's Mood: wary". The label is one nobody in a scene is named, so this
+    // is not a line of dialogue that may be cut. A value that ends on a word that
+    // needs another after it is still cut.
+    if (TRACKER_LINE.test(lastLine) && !danglingWord.test(lastLine))
+        return true;
+    // One "|" between short fields, such as "Day 3 | Evening": the first field
+    // 30 characters at most, and no sentence punctuation or quote marks.
+    if (/^[^|\n.!?"\u201c\u201d]{1,30}\|[^\n.!?"\u201c\u201d]{1,160}$/.test(lastLine) && !danglingWord.test(lastLine))
+        return true;
+    // A line that starts with an emoji, such as "📍 The pier" or a thought
+    // marked with one. Prose does not start a line with an emoji.
+    if (/^\p{Extended_Pictographic}/u.test(lastLine) && !danglingWord.test(lastLine))
+        return true;
     // A line of hashtags, such as "#midnight-run #rivals". Every word on the
     // line is a tag. A heading has a space after its "#", so it is not one.
     if (/^#[\p{L}\p{N}_][\p{L}\p{N}_-]*(?:[ \t,]+#[\p{L}\p{N}_][\p{L}\p{N}_-]*)*$/u.test(lastLine))
         return true;
     return false;
 }
+// The words a tracker labels a line with when the value is words, such as
+// "Mood:" or "Location:". A line that opens with one of these and a colon is a
+// tracker line, not a line of dialogue: nobody in a scene is named Mood. A
+// label whose value has a number, such as "HP: 20", is matched by the status
+// line pattern instead. The same list in Auto Retry, Auto Refine and Auto
+// Foley.
+const TRACKER_LABELS = "location|place|time|date|day|weather|season|mood|emotions?|feelings?|outfit|clothing|wearing|inventory|status|trust|relationship|arousal|position|thoughts?|goals?|objective|quest|condition|injur(?:y|ies)|scene|notes?|present|appearance|tracker";
+// A line that opens with one of those labels, with up to two words in front
+// of it, such as "Wren's Mood: wary" or "**Location:** the mill".
+const TRACKER_LINE = new RegExp("^[*_`]{0,2}(?:[-*\u2022]\\s*)?[*_`]{0,2}\\p{Extended_Pictographic}?\\s*[*_]{0,2}(?:[\\p{L}'\u2019]{1,20} )?(?:[\\p{L}'\u2019]{1,20} )?(?:" +
+    TRACKER_LABELS +
+    ")[*_]{0,2}\\s*:", "iu");
 // One "Label: value" line, for endsOnABlock. The label may start with an
 // emoji or a symbol and may be in bold. Its words each start with a capital
 // letter or a digit. The value is at most five words and 40 characters.

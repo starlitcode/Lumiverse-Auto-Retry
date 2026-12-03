@@ -193,3 +193,12 @@ describe("the refusal lists are the same in all three extensions", () => {
     expect(h.toString(16)).toBe("f7cc76ed");
   });
 });
+
+// The tracker label words, the same in Auto Retry, Auto Refine and Auto
+// Foley, so a line one of them reads as a tracker is one all three do.
+describe("the tracker labels are the same in all three extensions", () => {
+  test("their list matches", () => {
+    const m = /\nconst TRACKER_LABELS =\s*["']([^"']+)["'];/.exec(SRC);
+    expect(m && m[1]).toBe("location|place|time|date|day|weather|season|mood|emotions?|feelings?|outfit|clothing|wearing|inventory|status|trust|relationship|arousal|position|thoughts?|goals?|objective|quest|condition|injur(?:y|ies)|scene|notes?|present|appearance|tracker");
+  });
+});

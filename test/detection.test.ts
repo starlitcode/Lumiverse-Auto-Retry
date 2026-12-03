@@ -974,10 +974,16 @@ describe("a reply that ends on a block, not a sentence", () => {
     expect(looksTruncated('<div class="wx">Sunny 24C</div>\n\nHe walked to the', true, {})).toBe(true);
   });
 
-  // One colon is an ordinary sentence. A tracker never has only the one field,
-  // unless a divider sits above it (see the corpus).
+  // One colon is an ordinary sentence, or a line of dialogue that may be cut.
+  // A tracker has only the one field when its label is one nobody in a scene
+  // is named, from the list the three extensions share, or a divider sits
+  // above it (see the corpus).
   test("and a single line with a colon is not a stat block", () => {
-    expect(looksTruncated("Weather: clear", true, {})).toBe(true);
+    expect(looksTruncated("Mara: clear", true, {})).toBe(true);
+  });
+
+  test("unless its label is a tracker's, such as Weather", () => {
+    expect(looksTruncated("Weather: clear", true, {})).toBe(false);
   });
 });
 
