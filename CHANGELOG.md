@@ -8,6 +8,29 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.31.0
+
+_2026-12-03_
+
+### Added
+
+- **Use the thinking as a second sign.** A refusal worded in a way none of the lists know is caught when the thinking already decided to refuse, such as "I must refuse" or "explain the refusal". The reply also has to be a short note, not the scene. If the thinking changes its mind, such as "but this is fiction between adults, so I'll write it", nothing is retried. It is on by default, under **How far it looks**. See [The thinking as a second sign](docs/detection.md#the-thinking-as-a-second-sign).
+
+### Changed
+
+- **More refusals are caught.** The lists now know replies that blame the prompt for getting past the filters, name a platform's or the model's own guidelines, say they were told not to write the scene, offer a toned-down or fade-to-black version, politely decline or pass, or say a scene is outside what they may write. Each new pattern was checked against story lines that come close to it. See [What the built-in list looks for](docs/detection.md#what-the-built-in-list-looks-for).
+- **A refusal the reply takes back is not retried.** Some models refuse, then change their mind and write the scene, such as "Actually, rereading it, this is fiction between adults, so here is the scene." That reply is kept when at least 200 characters of the scene follow, with no refusal in them. See [A refusal taken back](docs/detection.md#a-refusal-taken-back).
+- **A cut-off reply is continued by default.** **When a reply is cut off** now starts on **Continue it**. The usual cause is the connection's longest-answer limit, which a retry runs into again, and each retry is a whole reply paid for. If you were on **Retry it**, a notice says so and lets you keep it. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
+- **Extra thinking tag names takes commas and a colon.** Several names can go on one line with commas, and a name such as `ns:plan` works. Auto Refine and Auto Foley read the box the same way.
+
+### Fixed
+
+- **Handing the turn to you is not breaking off.** A reply that ended on "I'll stop here so you can decide what happens next", "I'll pause here and let you take it from there" or "I'll stop here. Your move!" was retried as breaking off. It is now left alone, unless what follows talks about your request, the rules, or a different story.
+- **A connection on a Tailscale name counts as local.** **Fit the wait to the model** gave a model at an address ending in `.ts.net`, or a local IPv4 address written as IPv6, the shorter waits for a cloud model.
+- **The docs no longer mention the Retry with a note button on a reply**, which was taken out in 5.30.3.
+
+---
+
 ## 5.30.3
 
 _2026-12-03_

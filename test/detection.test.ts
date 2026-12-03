@@ -2348,6 +2348,18 @@ describe("the shapes a custom thinking tag name can take", () => {
     expect(left("my think", "<mythink>" + INNER + "</mythink>" + REPLY)).toBe(REPLY);
   });
 
+  // The same reading of the box as in Auto Refine and Auto Foley.
+  test("names can be split with commas, and brackets typed around one come off", () => {
+    expect(left("plan, musing", "<musing>" + INNER + "</musing>" + REPLY)).toBe(REPLY);
+    expect(left("[musing]", "<musing>" + INNER + "</musing>" + REPLY)).toBe(REPLY);
+    expect(left("<|musing|>", "<musing>" + INNER + "</musing>" + REPLY)).toBe(REPLY);
+  });
+
+  test("a name may hold a colon, and must start with a letter", () => {
+    expect(left("ns:plan", "<ns:plan>" + INNER + "</ns:plan>" + REPLY)).toBe(REPLY);
+    expect(left("9plan", "<9plan>" + INNER + "</9plan>" + REPLY)).toBe("<9plan>" + INNER + "</9plan>" + REPLY);
+  });
+
   test("a word after a space in the tag itself reads as an attribute", () => {
     // <name extra> is the tag "name" carrying "extra", which is what markup
     // means by it, so listing the first word is enough.

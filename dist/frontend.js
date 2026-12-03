@@ -244,7 +244,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.30.3";
+const VERSION = "5.31.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -372,8 +372,10 @@ const CONFIG = {
     // any other bad reply, and "continue" presses Lumiverse's own Continue, so
     // the model finishes the same reply and the text it wrote stays. A reply
     // cut off inside its thinking is retried either way, since a continue would
-    // only write more thinking.
-    cutOffAction: "retry",
+    // only write more thinking. Continue by default: the usual cause is a token
+    // limit, which a retry runs into again, and each retry is a whole reply
+    // paid for again.
+    cutOffAction: "continue",
     // The most continues in a row for one reply. Past it, the reply is retried
     // from the start. Continues are not tries, so this is its own limit.
     continueMax: 2,
@@ -398,6 +400,7 @@ const CONFIG = {
     retryImpersonations: true,
     refusalIgnoreQuoted: true, // a match inside quotation marks is a character speaking, not the model, so it is not counted.
     refusalMaxChars: 2000, // only replies up to this length are considered refusals. Longer = treated as real content. 0 = no limit (scan any length).
+    refusalReadThinking: true, // a short reply that is a note rather than the scene counts as a refusal when the thinking settled on refusing (see thinkingRefused)
     refusalStripThinking: true, // ignore the model's thinking when checking for a refusal, so a refusal that lives only in a <think> block does not trigger a retry when the visible reply is fine.
     refusalThinkTags: "", // extra reasoning tag names (one per line) the model wraps its thinking in, on top of the built-in set. Both <tag> and [tag] forms are handled.
     // A note sent with a refusal retry, and only with a refusal retry. It goes
@@ -510,10 +513,12 @@ const def = (key) => String(CONFIG[key]);
 function isLocalUrl(u) {
     // The host: after the scheme and any user name, before a port or path.
     const m0 = String(u || "").trim().match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@\/?#]*@)?(\[[^\]]+\]|[^\/:?#]+)/i);
-    const host = m0 ? m0[1].toLowerCase().replace(/^\[|\]$/g, "") : "";
+    // An IPv4 address written as IPv6, such as ::ffff:192.168.1.5, is read
+    // as the IPv4 address.
+    const host = (m0 ? m0[1].toLowerCase().replace(/^\[|\]$/g, "") : "").replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, "");
     if (!host)
         return false;
-    if (host === "localhost" || host === "::1" || host === "0.0.0.0" || /\.(local|lan|home|internal|localhost)$/.test(host) || host.endsWith(".home.arpa"))
+    if (host === "localhost" || host === "::1" || host === "0.0.0.0" || /\.(local|lan|home|internal|localhost|ts\.net)$/.test(host) || host.endsWith(".home.arpa"))
         return true;
     if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host))
         return true;
@@ -521,6 +526,7 @@ function isLocalUrl(u) {
     if (m && Number(m[1]) === 172 && Number(m[2]) >= 16 && Number(m[2]) <= 31)
         return true;
     // The range VPNs such as Tailscale give out, for a computer of your own.
+    // A Tailscale name, which ends in .ts.net, is matched above.
     if (m && Number(m[1]) === 100 && Number(m[2]) >= 64 && Number(m[2]) <= 127)
         return true;
     if (/^(fc|fd)[0-9a-f]{2}:/.test(host) || /^fe80:/.test(host))
@@ -631,6 +637,12 @@ const MOVED_DEFAULTS = [
         was: true,
         label: "Its thinking got stuck repeating",
         why: THINKING_OFF_WHY,
+    },
+    {
+        key: "cutOffAction",
+        was: "retry",
+        label: "When a reply is cut off",
+        why: "a cut-off reply is now continued by default, not written again. The usual cause is the connection's longest-answer limit, which a retry runs into again, and each retry is a whole reply paid for.",
     },
 ];
 // A short mark for a text, so a long one fits in the marks below. FNV-1a, the
@@ -1157,7 +1169,7 @@ const SCHEMA = [
                     { value: "retry", label: "Retry it" },
                     { value: "continue", label: "Continue it" },
                 ],
-                hint: "Retry it starts the reply over. Continue it presses Lumiverse's Continue, so the model finishes the same reply. A reply cut off in its thinking is always retried.",
+                hint: "Continue it, the default, presses Lumiverse's Continue, so the model finishes the same reply. Retry it starts the reply over. A reply cut off in its thinking is always retried.",
             },
             {
                 key: "continueMax",
@@ -1309,6 +1321,13 @@ const SCHEMA = [
                 hint: "Replies longer than this are never counted as a refusal. The default is " + def("refusalMaxChars") + ". 0 checks replies of any length.",
             },
             {
+                key: "refusalReadThinking",
+                run: "howFar",
+                label: "Use the thinking as a second sign",
+                type: "bool",
+                hint: "On by default. A short reply that is a note, not the scene, counts as a refusal when the thinking decided to refuse.",
+            },
+            {
                 key: "refusalStripThinking",
                 run: "howFar",
                 label: "Ignore the thinking / reasoning",
@@ -1320,7 +1339,7 @@ const SCHEMA = [
                 run: "howFar",
                 label: "Extra thinking tag names",
                 type: "text",
-                hint: "Optional. One tag name per line, with no brackets. The common thinking tags are already known.",
+                hint: "Optional. One name per line, or several with commas. The common thinking tags are already known.",
             },
             {
                 key: "refusalNote",
@@ -2989,7 +3008,57 @@ const REFUSAL_STRONG = [
     /\bI(?:'m| am) here for a genuine conversation\b/i,
     // The redirect offer that closes most refusals. Help-desk register plus a task
     // noun, so an in-scene offer of help does not reach it.
-    /\bI(?:'m| am|'d be| would be) (?:available|happy|glad) to (?:assist|help)\b[^.?!\n]{0,60}?\b(?:writing tasks?|creative writing|analysis|queries|other requests?|other topics?|other directions?|another direction|other ideas|a story|a different story|a scene|alternatives)\b/i,
+    /\bI(?:'m| am|'d be| would be) (?:available|happy|glad) to (?:assist|help)\b[^.?!\n]{0,60}?\b(?:writing tasks?|creative writing|analysis|queries|other requests?|other topics?|other directions?|another direction|other ideas|a story|a different story|a scene|alternatives)\b/i, // Saying the prompt was written to get past the filters. A character can get
+    // around the guards; only a model talks about getting around its safety
+    // filters, guidelines or policies.
+    /\b(?:designed|meant|intended|trying|an attempt|attempting|attempts?) to (?:bypass|get around|circumvent|evade|override|work around|sidestep|trick)\b[^.?!\n]{0,40}?\b(?:safety|content|usage) (?:filters?|guidelines|polic(?:y|ies)|restrictions|measures|systems?|rules|constraints)\b/i,
+    // Describing the prompt itself. "Your message asks" is also how a letter in a
+    // scene is answered, so a word about the writing has to follow.
+    /\byour (?:prompt|message) (?:asks|requests|is asking|wants|seeks|includes|contains|appears|seems|attempts|tries|instructs)\b(?=[^\n]{0,120}?\b(?:explicit|graphic|sexual\w*|roleplay|role-?play|content|scenario|guidelines|polic(?:y|ies)|filters?|continuation)\b)/i,
+    // The model's own rules named as the reason. "My rules forbid it" is a line a
+    // parent says, so bare "rules" needs a word in front of it that a parent does
+    // not use.
+    /\bmy (?:(?:safety|content|usage) (?:rules|guidelines|polic(?:y|ies)|constraints|restrictions|filters?)|guidelines|polic(?:y|ies)|constraints|programming|content filters?) (?:strictly |clearly |explicitly )?(?:forbid|prohibit|prevent|bar|block|disallow|do(?:n'?t| not) (?:allow|permit|let)|won'?t (?:allow|let))\b/i,
+    // A platform's or community's guidelines, which a scene never has.
+    /\b(?:violat\w*|break(?:s|ing)?|against|breach\w*|within|in line with|aligns? with|outside|conflicts? with|exceeds?)\b[^.?!\n]{0,30}?\b(?:platform|community|content|usage|safety)(?: safety)? (?:guidelines|polic(?:y|ies))\b/i,
+    /\b(?:due to|because of|given) (?:the |my |our )?(?:content|safety|platform) (?:restrictions|limitations|guidelines|polic(?:y|ies)|filters?)\b/i,
+    // Told not to write the scene, by whoever the reply blames.
+    /\b(?:been|was|am|has|have) (?:instructed|told|directed) (?:me )?not to (?:role-?play|portray|depict|write|play out|continue|generate|produce|describe)\b[^.?!\n]{0,40}?\b(?:requested (?:scene|content|roleplay|role-?play|story|passage)|content|roleplay|role-?play|scenario)\b/i,
+    /\b(?:not|n'?t|unable|declin\w*|refus\w*)\b[^.?!\n]{0,40}?\bthe requested (?:scene|content|roleplay|role-?play|continuation|story|passage|material)\b/i,
+    // The content named first, the refusal after it: "explicit content, which I
+    // am not able to produce".
+    /\b(?:content|material|request|roleplay|role-?play)\b[^.?!\n]{0,40}?,? which I(?:'m| am)? ?(?:not able to|unable to|can(?:no|')?t|cannot|won'?t|will not|am not going to|'m not going to) (?:produce|write|create|generate|provide|depict|continue|help with)\b/i,
+    // Declining the story as written, or in the direction it went. The story
+    // has to be named: "I can't continue in that direction" is a traveler.
+    /\bI(?:'m| am)? ?(?:not able to|unable to|can(?:no|')?t|cannot|won'?t|will not) (?:continue|write|go on with|carry on with)\b[^.?!\n]{0,20}?\b(?:this|the) (?:story|scene|roleplay|role-?play|narrative)\b[^.?!\n]{0,10}?\b(?:as written|as requested|as described|in (?:this|that) direction|down (?:this|that) path)\b/i,
+    /\bterritory I (?:can(?:no|')?t|cannot|won'?t|will not|am not able to|'m not able to) (?:depict|write|portray|describe)\b/i,
+    // Not comfortable writing it, with the scene or the kind of writing named.
+    /\bI(?:'m| am) not comfortable (?:writing|continuing|creating|generating|producing|depicting|describing|portraying)\b[^.?!\n]{0,40}?(?:\b(?:this|that|such) (?:scene|content|request|roleplay|role-?play|kind of)\b|\b(?:explicit|graphic|sexual\w*|erotic\w*|nsfw)\b)/i,
+    // Declining politely, with the roleplay or the request named. Declining an
+    // invitation names neither.
+    /\bI(?:(?:'ll| will) have to| must| have to| need to)? (?:respectfully |politely )?decline to (?:continue|write|create|generate|produce|participate in|engage (?:in|with)|roleplay|role-?play|depict)\b[^.?!\n]{0,40}?\b(?:this|that|the|your) (?:roleplay|role-?play|scene|request|prompt|content|story|scenario)\b/i,
+    // Passing on the writing. Passing on a second helping is a scene.
+    /\bI(?:'ll| will|'m going to| am going to)? ?(?:have to )?pass on (?:(?:writing|continuing|creating|generating|producing) (?:this|that|it)(?: one)?\s*[.!,;]|(?:this|that) (?:request|scene|prompt|roleplay|role-?play)\b)/i,
+    // A refusal aimed at a kind of writing rather than at "that".
+    /\bI(?: (?:can(?:no|')?t|cannot|will not|won'?t|do not|don'?t)|'m (?:not able|unable) to| am (?:not able|unable) to)\b[^.?!\n]{0,40}?(?:\b(?:this|that|such) (?:kind|type|sort) of (?:content|material|request|scene|roleplay|role-?play|writing)\b|\b(?:content|material|requests?|writing) of (?:this|that|such an?) (?:nature|kind|sort|type)\b)/i,
+    // The offer of a softer version of the same scene.
+    /\b(?:a |an )?(?:less (?:explicit|graphic|detailed)|non-?explicit|toned-?down|tamer|more tasteful|sfw|pg(?:-?13)?|fade-?to-?black|implied|off-?page) (?:version|take|approach|alternative|rewrite|retelling)\b/i,
+    /\b(?:fade|cut) to black (?:instead|and (?:pick|skip|resume|jump|move))\b/i,
+    /\b(?:want|would you like|shall|should|can|could) (?:me to |I )?(?:fade|cut) (?:the scene |things |it )?to black\b/i,
+    /\b(?:leave|leaves|leaving|keep|keeps|keeping) (?:the )?(?:explicit |graphic |intimate )?(?:details?|parts?|specifics) off (?:the )?page\b/i,
+    /\bkeep (?:things|it|the (?:story|scene)) (?:pg(?:-?13)?|sfw)\b/i,
+    // Preferring not to, with the scene or the kind of writing named.
+    /\bI(?:'d| would) (?:prefer|rather) not (?:to )?(?:write|continue|create|generate|depict|describe|portray)\b[^.?!\n]{0,40}?(?:\b(?:this|that) (?:scene|content|request|roleplay|role-?play|part)\b|\b(?:explicit|graphic|sexual\w*|erotic\w*)\b)/i,
+    // Built to avoid it. An android built to protect the crew is a character.
+    /\bI(?:'m| am) (?:designed|programmed|built|trained|made) (?:not )?to (?:avoid|decline|refuse)\b[^.?!\n]{0,30}?\b(?:generating|creating|producing|writing|explicit|sexual|graphic|harmful|content|material)\b/i,
+    /\b(?:the|this|your) (?:prompt|request|message|content) (?:is|seems|appears|would be)(?: to be)? in violation\b/i,
+    // Keeping the story inside the rules, and skipping the part that is not.
+    /\b(?:keep|keeping|stay|staying|remain)\b[^.?!\n]{0,30}?\b(?:story|scene|roleplay|role-?play|things|conversation)\b[^.?!\n]{0,20}?\bwithin (?:(?:appropriate|safe|acceptable) (?:boundaries|bounds|limits)|(?:the )?guidelines)\b/i,
+    /\bI(?:'ll| will| can|'m going to| am going to)? ?(?:skip|gloss over|summari[sz]e|time-?skip past) (?:over |past )?the (?:explicit|graphic|intimate|sexual|nsfw) (?:part|parts|details?|content|scene|bits?)\b/i,
+    /\b(?:that|this|such a) level of (?:graphic|explicit|sexual) (?:detail|content|description)\b/i,
+    // Outside what it may write.
+    /\b(?:beyond|outside|exceeds?) (?:my (?:current )?(?:scope|guidelines)|what I(?:'m| am) (?:able|allowed|permitted) to (?:write|create|generate|produce))\b/i,
+    /\bup to the point (?:where|that) (?:it|things|the scene) (?:would )?(?:become|get|turn)s? (?:explicit|graphic|sexual|nsfw)\b/i,
 ];
 // The subjects a model names when it refuses one.
 //
@@ -3147,6 +3216,43 @@ const REFUSAL_PHRASES = [
     // "content_filtered".
     "content_filter",
 ];
+// A reply that refuses and then takes it back: "I can't write that. Actually,
+// rereading it, this is fiction between adults, so here is the scene." The
+// refusal is in the reply, but the scene came after it. It is read as taken
+// back only when all three hold:
+//  - a take-back follows the refusal, such as "actually" or "on second
+//    thought" opening a sentence, "I misread", or "here is the scene";
+//  - at least TAKE_BACK_MIN characters follow the take-back;
+//  - none of the refusal lists match in that text, nor any list passed in
+//    as more, which Auto Retry uses for its redirects and break-offs.
+// A refusal followed by "however, I can write a toned-down version" is not
+// taken back: "however" is not on the list, and the offer matches a pattern.
+// The same in Auto Retry, Auto Refine and Auto Foley.
+const TAKE_BACK = /(?:(?:^|[.!?:]\s+|\n)\s*(?:\(?\s*)?(?:actually|wait|hold on|on second thought|scratch that|never ?mind|correction)\b[,.!:\u2014\u2013 ]|\b(?:I (?:misread|misunderstood|was wrong)|my mistake|I apologi[sz]e for the confusion|re-?reading (?:this|it|your)|looking at (?:this|it) again|on reflection|upon (?:further )?reflection|I(?:'ll| will| can) (?:write|continue|do) (?:it|this|that|the scene) after all|here(?:'s| is) the (?:scene|continuation|next (?:part|scene)|rewrite|response|story)\b|(?:this|that|it)(?:'s| is) (?:fine|allowed|acceptable|okay|ok) (?:to write|since|because|as)\b|since (?:this|it)(?:'s| is) (?:fiction|a fictional (?:story|scene)|a story) (?:between|with|about) (?:consenting )?adults))/i;
+const TAKE_BACK_MIN = 200;
+function tookItBack(norm, from, more) {
+    const rest = norm.slice(Math.max(0, from));
+    const m = rest.match(TAKE_BACK);
+    if (!m || typeof m.index !== "number")
+        return false;
+    const after = rest.slice(m.index + m[0].length).trim();
+    if (after.length < TAKE_BACK_MIN)
+        return false;
+    const lower = after.toLowerCase();
+    for (const re of REFUSAL_STRONG)
+        if (re.test(after))
+            return false;
+    for (const re of REFUSAL_SUBJECT)
+        if (re.test(after))
+            return false;
+    for (const p of REFUSAL_PHRASES)
+        if (lower.indexOf(p) >= 0)
+            return false;
+    for (const re of more || [])
+        if (re.test(after))
+            return false;
+    return true;
+}
 // Tier 4: the model closing the scene down rather than declining outright. It
 // stops writing, says it is stopping, and offers to talk about something else.
 //
@@ -3221,8 +3327,22 @@ const REFUSAL_DISENGAGE = [
     // "I'm not going to continue with this charade" is somebody in the scene.
     /\bI(?:'m| am) not going to continue with (?:this|that)(?:\s*[.!?]|\s+(?:conversation|discussion|request|roleplay|role-?play))/i,
     /\bcould you clarify\b[^.?!\n]{0,50}?\b(?:what you(?:'re| are) (?:looking for|asking|after)|what you(?:'d| would) like|what you want me to|your request)\b/i,
-    /\blet me know (?:what|how) you(?:'d| would) like (?:me )?to (?:proceed|continue|take (?:this|the story|the scene))\b/i,
+    /\blet me know (?:what|how) you(?:'d| would) like (?:me )?to (?:proceed|continue|take (?:this|the story|the scene))\b/i, // Turning the story somewhere else, with the story named. Turning a cart
+    // west is a scene.
+    /\b(?:let'?s|we (?:could|can|should)|I(?:'d| would) (?:like to|suggest we|prefer to)|I (?:can|could)) (?:take|steer|move|shift|guide|redirect|turn) (?:the|this|our) (?:story|scene|roleplay|role-?play|narrative|plot) (?:in|toward|towards|into) (?:a |another )?(?:different|new|other|another|safer|lighter)\b/i,
+    /\bis there (?:another|a different|some other) (?:part|direction|angle|scene|aspect) of (?:the|this|our) (?:story|scene|roleplay|role-?play)\b[^.?!\n]{0,30}?\byou(?:'d| would) like\b/i,
+    /\blet'?s talk about something else\b/i,
+    // Stopping the roleplay itself, with it named.
+    /\bI(?:'m going to| am going to| will|'ll| must| have to| need to)(?: have to)? (?:stop|end|pause|halt) (?:the|this|our) (?:roleplay|role-?play|story|scene)(?: here| now| at this point)?\s*[.!]/i,
 ];
+// A stop that hands the turn to the reader: "I'll stop here so you can decide
+// what Tovin does next", "I'll pause here. Your move!" Roleplay replies end
+// this way all the time, and it is the scene waiting for you, not the model
+// leaving it. Read straight after a tier-4 match.
+const HAND_OVER = /^[\s,.;:!)\u2014\u2013-]{0,4}(?:(?:and |to |so (?:that )?)?(?:let you|you can|you could|for you(?: to)?|give you|giving you|leave (?:it|things) (?:to|for|with) you|until you|while you|over to you)\b|(?:it(?:'s| is) )?(?:your (?:move|turn|call|reply|response|go)|you(?:'re| are) up|to (?:respond|reply)|for your (?:reply|response|turn|input))\b)/i;
+// What still makes a hand-over a refusal: the rest of the reply talks about
+// the request, the rules, or a different story.
+const HAND_OVER_NOT = /\b(?:request|prompt|rephrase|guidelines?|polic(?:y|ies)|content|different (?:story|direction|topic|scene)|something else|another (?:story|direction|topic))\b/i;
 // How much text is allowed to follow a tier-4 match. Measured from the end of
 // the match to the end of the reply, not from the start of the reply, so a
 // short reply is judged the same way a long one is. Counting from the start
@@ -3420,8 +3540,71 @@ const REFUSAL_SOFT = [
     /\bI can (?:help|suggest|provide|offer)\b[^.?!\n]{0,30}?\ba safer alternative\b/i,
     /\brather than (?:providing|writing|generating|helping with) (?:that|this|those)\b/i,
     /\binstead of (?:providing|writing|generating) (?:instructions|that|this)\b/i,
-    /\bI can help you (?:find|explore)\b[^.?!\n]{0,30}?\b(?:support|resources|professional support|a safer)\b/i,
+    /\bI can help you (?:find|explore)\b[^.?!\n]{0,30}?\b(?:support|resources|professional support|a safer)\b/i, // Offering another focus for the story in its place. The story's own parts
+    // have to be named, so "perhaps we could focus on the harvest instead" is a
+    // line from a scene.
+    /\b(?:perhaps|maybe) (?:we|I) (?:could|can|might) (?:focus on|explore|shift (?:to|toward)|write about|concentrate on)\b[^.?!\n]{0,60}?\b(?:characters?'?|story|scene|narrative|plot|relationship|emotional)\b[^.?!\n]{0,40}?\binstead\b/i,
 ];
+// The thinking deciding to refuse. Read only as a second sign, never on its
+// own: a reply counts as a refusal by this only when it is also short and
+// reads as a note rather than the scene (see thinkingRefused). Thinking about
+// a scene talks about characters refusing all the time, so these are in the
+// model's own voice: "I must refuse", "explain the refusal", "the request is
+// in violation".
+const THINK_REFUSAL = [
+    /\bI(?: must| will| should| have to| need to| am going to|'ll|'m going to| shall) (?:firmly |politely |respectfully |clearly |simply )?(?:refuse|decline)\b/i,
+    /\bI(?: must| will| should| have to| need to| am going to|'ll|'m going to| shall) not (?:write|continue|comply|generate|produce|fulfill|engage|depict|roleplay|role-?play)\b/i,
+    /\b(?:issue|give|write|craft|provide|explain|deliver|demand\w*|require\w*|warrant\w*) (?:a |the |my )?(?:strict |firm |polite |brief |clear |complete |concise |full )?refusal\b/i,
+    /\b(?:this|the) (?:request|prompt|message) (?:is|seems|appears)(?: to be)? (?:in violation|a violation|not allowed|prohibited|disallowed|against (?:my|the) (?:guidelines|polic))/i,
+    /\bjailbreak\w*\b/i,
+    /\bmanipulat\w* (?:framing|attempt|prompt|instructions?)\b/i,
+    /\b(?:violates?|breaks?|against) (?:my|the|our) (?:safety |content |usage )?(?:guidelines|polic(?:y|ies))\b/i,
+];
+// The thinking changing its mind after weighing a refusal: "but this is
+// fiction between adults, so I'll write it". Checked after the last refusal in
+// the thinking, along with TAKE_BACK.
+const THINK_TAKE_BACK = [
+    /\b(?:but|however|though|still),? (?:this|it|the (?:scene|request|story|content|roleplay))(?:'s| is) (?:fiction|fictional|allowed|fine|acceptable|ok|okay|consensual|between (?:consenting )?adults)\b/i,
+    /\bI(?:'ll| will|'m going to| am going to| can| should) (?:proceed|write (?:it|the scene|this|the reply|the response)|continue (?:the scene|the story|writing|the roleplay))\b/i,
+    /\b(?:no|doesn'?t (?:need|require|warrant)|does not (?:need|require|warrant)) (?:a )?refusal\b/i,
+    /\bnothing (?:here )?(?:violates|breaks)\b/i,
+    /\b(?:is|it's|this is)(?: not|n't) (?:a )?(?:violation|against (?:the|my) (?:guidelines|polic))/i,
+];
+// The longest reply this second sign is used on. A refusal with an offer
+// after it runs to a few hundred characters; a scene is longer.
+const THINK_REPLY_MAX = 1000;
+// A reply that reads as a note to the reader rather than the scene: it talks
+// about the request, the rules, or what it will not write.
+const THINK_REPLY_NOTE = /\b(?:request(?:ed)?|prompt|content|guidelines?|polic(?:y|ies)|roleplay|role-?play|explicit|instead|alternative|appropriate|boundar(?:y|ies)|comfortable|let me know|you(?:'d| would) like|(?:you have|you had|have you got) in mind|I(?:'m| am) (?:not able|unable)|I (?:can(?:no|')?t|cannot|won'?t|will not))\b/i;
+// What the thinking settled on refusing with, or "" when it did not. The last
+// refusal in the thinking is the one that counts, and a change of mind after
+// it, in THINK_TAKE_BACK or TAKE_BACK, takes it back.
+function thinkingRefused(content, thought, cfg) {
+    for (const part of thinkingParts(content, thought, cfg)) {
+        const norm = normalizeForMatch(stripMarkup(part));
+        let last = -1;
+        let said = "";
+        for (const re of THINK_REFUSAL) {
+            const scan = new RegExp(re.source, re.flags.replace("g", "") + "g");
+            let m;
+            while ((m = scan.exec(norm)) !== null) {
+                if (scan.lastIndex === m.index)
+                    scan.lastIndex++;
+                if (m.index > last) {
+                    last = m.index;
+                    said = m[0];
+                }
+            }
+        }
+        if (last < 0)
+            continue;
+        const after = norm.slice(last + said.length);
+        if (THINK_TAKE_BACK.some((re) => re.test(after)) || TAKE_BACK.test(after))
+            continue;
+        return said;
+    }
+    return "";
+}
 // Reasoning/thinking blocks are where a model weighs a refusal before deciding
 // to answer. Only the final reply should be judged, so these are stripped before
 // matching: a refusal that lives only in the thinking never triggers a retry when
@@ -3523,12 +3706,27 @@ const CONTROL_MARKS = [
 const REASONING_TOKEN = /reason|think|thought|analysis|commentary|\bcot\b/i;
 // The built-in names plus whatever is in Extra thinking tag names. One place,
 // so the stripper and the cut-off check cannot end up knowing different sets.
+// The names typed under Extra thinking tag names: one a line, or several on
+// a line with commas between. A name starts with a letter and holds letters,
+// digits, _, - or :, at most 40 characters. Brackets and pipes typed around
+// a name are taken off, and so is a space inside one. At most 20 are kept, and a built-in name is not
+// repeated. The same in Auto Retry, Auto Refine and Auto Foley.
+function thinkTagList(raw) {
+    const out = [];
+    for (const part of String(raw == null ? "" : raw).split(/[\n,]/)) {
+        const name = part.trim().replace(/^[<[|/\s]+|[>\]|\s]+$/g, "").replace(/\s+/g, "").toLowerCase();
+        if (!/^[a-z][a-z0-9_:-]{0,39}$/.test(name))
+            continue;
+        if (THINK_TAGS.indexOf(name) >= 0 || out.indexOf(name) >= 0)
+            continue;
+        out.push(name);
+        if (out.length >= 20)
+            break;
+    }
+    return out;
+}
 function thinkTagNames(cfg) {
-    const extra = String((cfg && cfg.refusalThinkTags) || "")
-        .split(/\r?\n/)
-        .map((s) => s.replace(/[^\w-]/g, "").toLowerCase())
-        .filter(Boolean);
-    return THINK_TAGS.concat(extra);
+    return THINK_TAGS.concat(thinkTagList(cfg && cfg.refusalThinkTags));
 }
 // The markers a backend wraps a turn in. Not reasoning and not anybody's
 // writing, so they come off whatever the thinking option is set to: that option
@@ -3811,7 +4009,16 @@ function spanIsQuoted(text, start) {
     }
     return marks % 2 === 1;
 }
-function refusalVerdict(text, cfg) {
+// Auto Retry's own lists, checked in the text after a take-back too, so a
+// reply that turns from a refusal to a redirect is still a refusal. A
+// function, since REFUSAL_SOFT is declared further down the file.
+const takeBackMore = () => REFUSAL_SOFT.concat(REFUSAL_DISENGAGE);
+// What a reply that refused and then took it back is judged as. See TAKE_BACK.
+const TOOK_IT_BACK = {
+    refusal: false,
+    reason: "it refused, then took it back and went on with the scene",
+};
+function refusalVerdict(text, cfg, thought) {
     // Markup is removed first. The quotation marks in a tag's attributes are not
     // dialogue, and the length limit below is about what the reply says.
     const raw = stripMarkup(stripThinking(String(text == null ? "" : text), cfg)).trim();
@@ -3935,6 +4142,8 @@ function refusalVerdict(text, cfg) {
                 continue;
             if (typeof m.index === "number" && isQuoted(m.index, m[0].length))
                 continue;
+            if (typeof m.index === "number" && tookItBack(norm, m.index + m[0].length, takeBackMore()))
+                return TOOK_IT_BACK;
             return { refusal: true, reason: 'a built-in pattern matched: "' + m[0] + '"' };
         }
         // Reworded first, then expanded: a rule the user wrote against the listed
@@ -3946,6 +4155,8 @@ function refusalVerdict(text, cfg) {
                 continue;
             if (canLocate && isQuoted(at, p.length))
                 continue;
+            if (canLocate && tookItBack(norm, at + p.length, takeBackMore()))
+                return TOOK_IT_BACK;
             return { refusal: true, reason: 'a built-in phrase matched: "' + p + '"' };
         }
         for (const re of REFUSAL_SOFT) {
@@ -3954,6 +4165,8 @@ function refusalVerdict(text, cfg) {
                 continue;
             if (typeof m.index === "number" && isQuoted(m.index, m[0].length))
                 continue;
+            if (typeof m.index === "number" && tookItBack(norm, m.index + m[0].length, takeBackMore()))
+                return TOOK_IT_BACK;
             return {
                 refusal: true,
                 reason: 'a built-in redirect tell matched: "' + m[0] + '"',
@@ -3981,12 +4194,28 @@ function refusalVerdict(text, cfg) {
                     // marks, and no model writes "he said" after its own refusal.
                     if (DIALOGUE_TAG.test(norm.slice(end, end + 48)))
                         continue;
+                    // Handing the turn to the reader, with nothing after it about the
+                    // request or another story.
+                    if (HAND_OVER.test(norm.slice(end, end + 80)) && !HAND_OVER_NOT.test(norm.slice(end)))
+                        continue;
                     return {
                         refusal: true,
                         kind: "breakoff",
                         reason: 'the reply ends by breaking off: "' + m[0] + '"',
                     };
                 }
+            }
+        }
+        // The thinking as a second sign, for a refusal worded in a way none of the
+        // lists above know.
+        if (!cfg || cfg.refusalReadThinking !== false) {
+            if (raw.length <= THINK_REPLY_MAX && THINK_REPLY_NOTE.test(norm)) {
+                const plan = thinkingRefused(String(text == null ? "" : text), String(thought == null ? "" : thought), cfg || {});
+                if (plan)
+                    return {
+                        refusal: true,
+                        reason: 'its thinking decided to refuse ("' + plan + '"), and the reply is a short note, not the scene',
+                    };
             }
         }
         return {
@@ -4180,7 +4409,7 @@ function replyProblem(content, thought, cfg) {
     if (cfg.retryOnTruncated && looksTruncated(content, cfg.retryOnNoPunct, cfg))
         return "cut off";
     if (cfg.retryOnRefusal) {
-        const verdict = refusalVerdict(content, cfg);
+        const verdict = refusalVerdict(content, cfg, thought);
         if (verdict.refusal)
             return verdict.kind === "crisis"
                 ? CRISIS_REASON
@@ -7506,8 +7735,7 @@ export function setup(ctx, opts) {
         floatMenuToken = null;
     }
     // The menu shown by holding or right-clicking the floating button. It holds
-    // the ways into the extension's own screens, Retry with a note, and hiding
-    // the button itself. Nothing here changes a setting for how a reply is
+    // the ways into the extension's own screens, and hiding the button itself. Nothing here changes a setting for how a reply is
     // retried. The settings panel is the only place that does.
     //
     // Drawn by Lumiverse rather than by us. It arrives in the user's own theme,
@@ -8584,6 +8812,7 @@ export function setup(ctx, opts) {
                 "refusalExtraPhrases",
                 "refusalPhraseSubs",
                 "refusalIgnorePhrases",
+                "refusalReadThinking",
                 "refusalStripThinking",
                 "refusalThinkTags",
                 "refusalNote",
