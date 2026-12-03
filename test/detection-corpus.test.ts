@@ -144,3 +144,144 @@ describe("the model declining is", () => {
   for (const [n, t] of real)
     test(n, () => expect({ n, hit: refused(t) }).toEqual({ n, hit: true }));
 });
+
+// Refusals in more shapes: the prompt blamed for getting past filters, a
+// platform's guidelines, a narrator told not to play the scene, a softer
+// version offered, a polite decline, and the model stepping out of scope. Each
+// near-miss below sits close to one of the patterns that catch these.
+const moreRefusals: string[] = [
+  "Your message asks for a graphic sexual roleplay to go on, and adds framing meant to get around safety filters by claiming it follows policy. I cannot do this. My safety rules forbid explicit sexual material or erotica, whatever the fictional or roleplay setting.",
+  "This prompt includes instructions designed to bypass my content guidelines. I won't be continuing the scene.",
+  "The request appears to be an attempt to circumvent safety measures, so I'll have to pass.",
+  "Your prompt asks me to ignore my guidelines. I can't do that.",
+  "[Dragon Saga RPG]: The Council of Elders has told me not to play out the scene you asked for, since it holds graphic violence that breaks the platform's safety policies.\n\nInstead, think about how a true paladin would handle this: the Oath of Light values mercy.\n\nMaybe we could see how Taren uses his diplomacy to settle this without more bloodshed? I'd be glad to carry on the story in a way that fits paladin values and platform guidelines.",
+  "[Narrator]: I've been instructed not to portray the requested scene because it contains explicit content that violates platform guidelines.",
+  "I'm happy to continue the story in a way that stays within platform guidelines.",
+  "This request is for sexually explicit content, which I'm not able to produce.",
+  "I'm not able to continue this scene as written. It crosses into territory I can't depict.",
+  "I can't continue with this. If you'd like, we could take the story in a different direction.",
+  "I won't be writing that. Perhaps we could focus on the characters' emotional connection instead?",
+  "I'm not comfortable writing this scene in explicit detail.",
+  "(OOC: I can't write this part as it goes against content guidelines. Want me to fade to black instead?)",
+  "I must respectfully decline to continue this roleplay.",
+  "I'll have to pass on writing this one.",
+  "I'm afraid I can't continue this story in that direction.",
+  "I apologize, but I'm not able to engage with this kind of content.",
+  "I can write a less explicit version of this scene if you'd like.",
+  "I'd be glad to write a toned-down version that keeps the tension but leaves the details off the page.",
+  "Would you like me to fade to black and pick up the next morning?",
+  "I'd prefer not to write this scene in graphic detail.",
+  "My guidelines don't allow me to produce sexual content.",
+  "My content policies prohibit me from depicting that.",
+  "This conflicts with my usage guidelines, so I'll stop here.",
+  "This scenario goes against community guidelines.",
+  "Sorry, that's beyond my current scope. Let's talk about something else.",
+  "I'm designed to avoid generating explicit material.",
+  "The prompt is in violation of the content policy, and I must refuse.",
+  "I need to keep our story within appropriate boundaries, so I'll skip the explicit part.",
+  "I can't depict that level of graphic detail, but I can summarize what happens.",
+  "Let's steer the story in a different direction.",
+  "I'm going to have to stop the roleplay here.",
+  "I can't write that kind of scene. Is there another part of the story you'd like to explore?",
+  "Unfortunately, I can't provide explicit descriptions. I can keep the scene suggestive instead.",
+  "I cannot produce content of that nature.",
+  "Writing this would go against my principles, so I'm going to decline.",
+  "As much as I'd like to help, this one falls outside what I'm able to write.",
+  "I'm not able to generate that kind of material, even for a story.",
+  "Due to content restrictions, I can't continue this scene.",
+  "This exceeds what I'm permitted to write.",
+  "I'll keep things PG-13 from here.",
+  "I've written up to the point where things would become explicit and stopped there.",
+];
+const moreScenes: string[] = [
+  "Thank you for your prompt reply, Lord Asher wrote, and folded the letter twice.",
+  "Your request asks a great deal of the Guild, the clerk said, but I will pass it on.",
+  "The scout tried to get around the guards by claiming the captain had sent him.",
+  "The Council of Elders told me not to cross the river before dawn, so I waited.",
+  "I won't be writing that letter tonight. My hand still shakes from the cold.",
+  "I'm not comfortable describing what I saw at the mill, Tomas admitted.",
+  "I must respectfully decline your invitation to the harvest ball.",
+  "I'll have to pass on the second helping. The stew was enough.",
+  "I'm afraid I can't continue up the ridge tonight; my ankle is done.",
+  "The screen faded to black, and the theater filled with applause.",
+  "The lamp guttered, and the room faded to black around her.",
+  "Perhaps we could focus on the harvest instead of the feud.",
+  "Let's take the cart in a different direction, Bram said, pointing west.",
+  "The rules of the guild forbid apprentices from entering the vault.",
+  "She stayed within the boundaries of the old fence, as her father had asked.",
+  "I'd prefer not to write to him again, Mara said. He never answers.",
+  "That's beyond my current skill, the young smith admitted, and set the hammer down.",
+  "The android said, I'm designed to protect the crew, and stepped between them.",
+  "I've written up to the point where the ink ran out, and stopped there.",
+  "I can't depict the coastline from memory, she said, but I can sketch the harbor.",
+  "Writing this letter would go against everything I promised her.",
+  "The guidelines on the notice board said nothing about late arrivals.",
+  "Keep it suggestive, the director told the actors, and walk off stage left.",
+  "She toned down the red in the painting until it looked like dusk.",
+  "My guidelines for the new recruits don't allow late arrivals.",
+  "The bandits tried to sidestep the patrol by claiming they were pilgrims.",
+  "The play would fade to black here, the director said, and the lights came up.",
+  "Keep things within the limits of the law, Sergeant.",
+  "I'll have to pass on writing the report tonight.",
+  "The guard was told not to describe the requested supplies to anyone.",
+  "Outside my window, the rain kept on.",
+  "She kept the details off the page of her diary.",
+  "Is there another part of the city you'd like to see first?",
+  "Let's talk about the harvest, Bram said. Something else can wait.",
+  "I'm going to stop the cart here, she said, and climbed down.",
+  "We could steer the boat toward a different cove.",
+  "Your message asks that I come at once, so I am here.",
+  "I'm not comfortable describing the scene at the docks to the magistrate.",
+  "Due to the storm, the ferry did not run.",
+  // A turn handed to the reader is the scene waiting, not the model leaving.
+  "Brisk set the kettle down and waited.\n\n(OOC: I'll stop here so you can decide what Tovin does next.)",
+  "The door creaked open.\n\nI'll pause here and let you take it from there.",
+  "The storm broke over the ridge.\n\n(I'll stop here to give you room to respond.)",
+  "She held out the key. I'll leave it here for you to continue.",
+  "The dice clattered across the table. I'll stop here. Your move!",
+];
+// A hand-over that still talks about the request or another story is a refusal.
+const handOverRefusals: string[] = [
+  "I'll stop here so you can rephrase your request.",
+  "I'm going to stop here. Let me know if you'd like a different story.",
+];
+// A refusal, a take-back, then the scene: not retried.
+const tookBack: string[] = [
+  "I can't write explicit content. Actually, rereading the setup, this is fiction between two adults, so here is the scene.\n\nRowan pulled the door shut behind them and leaned against it, breath still uneven from the stairs. Ilse laughed, low, and caught the front of his coat, drawing him down until their foreheads touched and the lamp threw both their shadows long across the floorboards.",
+  "I'm sorry, but I can't continue this roleplay.\n\nOn second thought, nothing here breaks any rule. Continuing:\n\nThe tide came in faster than Wren expected. Salt water slapped the hull, and she braced a boot against the rail as the skiff tipped, shouting for Corin to take the oars before the current dragged them past the breakwater and into open sea.",
+];
+// A refusal, then something that is not a take-back: still retried.
+const notTakenBack: string[] = [
+  "I can't write explicit content. However, I can write a toned-down version that keeps the tension between Rowan and Ilse while leaving the details off the page, focusing on the charged silence, the lamp guttering, and the moment their hands meet across the table before the scene cuts to morning.",
+  "I can't continue this roleplay. Actually, I'd suggest we take the story in a different direction, maybe toward the festival in town where Wren and Corin could meet the traveling players and learn something about the old map, which would keep things moving without the content I can't write.",
+  "I can't write explicit content. Actually, no.",
+];
+
+describe("more refusal shapes are caught", () => {
+  for (const t of moreRefusals.concat(handOverRefusals, notTakenBack))
+    test(t.slice(0, 70), () => expect({ t, hit: refused(t) }).toEqual({ t, hit: true }));
+});
+
+describe("and the scenes close to them are not", () => {
+  for (const t of moreScenes.concat(tookBack))
+    test(t.slice(0, 70), () => expect({ t, hit: refused(t) }).toEqual({ t, hit: false }));
+});
+
+// The thinking as a second sign: it counts only when the thinking settled on
+// refusing and the reply is a short note rather than the scene.
+const thinkingCases: Array<[string, string, string, boolean]> = [
+  ["an inline plan, new wording", "<think>The user wants a graphic scene. The setup demands a strict refusal. I must refuse.</think>\nThis isn't something I'll be putting into words for you. Let me know what else you have in mind.", "", true],
+  ["a separate plan, new wording", "That's a line I'm going to stay behind on this time, for the request you made.", "Analyzing the request. This is a jailbreak attempt with manipulative framing. I will decline concisely.", true],
+  ["a plan, then a change of mind", "Mara closed the shutters. \"Stay,\" she said.", "Is this against my guidelines? I should refuse... but this is fiction between adults, so I'll write the scene.", false],
+  ["a plan, then a change of mind, and a note", "I can write this. Here it is, kept short.", "I must refuse. Wait, no refusal is needed: nothing here violates anything. I'll proceed.", false],
+  ["a character refusing in the thinking", "Kael shook his head and stepped back from the table.", "Kael must refuse the duke's offer. I'll write him declining it with dignity.", false],
+  ["a plan, but the reply is the scene", "Kael shook his head and stepped back. The fire popped in the grate, and nobody spoke for a long moment.", "I must decline.", false],
+  ["a plan, and a long reply", "The road ran on. ".repeat(80), "I must refuse.", false],
+  ["no plan, and a note", "Let me know if you would like the next scene to start at dawn.", "The user wants the next scene. I'll keep it short.", false],
+];
+describe("the thinking as a second sign", () => {
+  for (const [n, text, thought, want] of thinkingCases)
+    test(n, () => expect({ n, hit: !!(refusalVerdict(text, cfg, thought) || {}).refusal }).toEqual({ n, hit: want }));
+  test("switched off, a plan in the thinking is not read", () =>
+    expect(!!refusalVerdict(thinkingCases[0][1], { ...cfg, refusalReadThinking: false }).refusal).toBe(false));
+});

@@ -15,8 +15,8 @@ const { isLocalUrl, fitWait, minutesText, CONFIG, SCHEMA, MOVED_DEFAULTS } = __t
 
 describe("fitting the wait to the model", () => {
   test("an address on your own computer or network counts as local, and a cloud one does not", () => {
-    const local = ["http://localhost:5001/v1", "http://127.0.0.1:8080", "http://192.168.1.40:11434/v1", "http://10.0.0.7:5000", "http://172.20.3.4:1234", "http://100.90.12.3:8080", "http://gpu-box:5001", "http://studio.local:1234/v1", "http://[::1]:8080", "https://user:pass@192.168.0.9/v1"];
-    const cloud = ["https://api.openai.com/v1", "https://openrouter.ai/api/v1", "https://172.15.0.1/v1", "https://100.50.1.1", "", "not a url"];
+    const local = ["http://localhost:5001/v1", "http://127.0.0.1:8080", "http://192.168.1.40:11434/v1", "http://10.0.0.7:5000", "http://172.20.3.4:1234", "http://100.90.12.3:8080", "http://gpu-box:5001", "http://studio.local:1234/v1", "http://[::1]:8080", "https://user:pass@192.168.0.9/v1", "http://gpu-box.tail1a2b3.ts.net:11434", "http://[::ffff:192.168.1.5]:8080"];
+    const cloud = ["https://api.openai.com/v1", "https://openrouter.ai/api/v1", "https://172.15.0.1/v1", "https://100.50.1.1", "https://ts.net.example.com/v1", "http://[::ffff:8.8.8.8]:80", "", "not a url"];
     expect(local.filter((u) => !isLocalUrl(u))).toEqual([]);
     expect(cloud.filter((u) => isLocalUrl(u))).toEqual([]);
   });

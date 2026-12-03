@@ -9,9 +9,9 @@
 name: Checks
 
 on:
-  # Pull requests are where this earns its keep. The two branch names are here
-  # for anything pushed to them directly, and testing is listed whether or not
-  # it currently exists, so the branch is covered the moment it comes back.
+  # Pull requests are what this is mostly for. The two branch names are here
+  # for anything pushed to them directly: testing, where work happens, and
+  # stable, which people install.
   push:
     branches: [stable, testing]
   pull_request:

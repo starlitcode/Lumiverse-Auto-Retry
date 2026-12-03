@@ -3348,9 +3348,8 @@ console.log("\nretry with a note, saved with the old blank place");
 }
 
 // ---- retry with a note, where it opens ----
-// Besides the Extras menu and the floating button's menu, the dialog opens
-// from a button in the settings window and from a button on the line above
-// the panel's tabs. No reply carries a button for it. Checked on a phone and
+// The dialog opens from a button in the settings window and from a button on
+// the line above the panel's tabs, and from nowhere else. No reply carries a button for it. Checked on a phone and
 // on a laptop.
 console.log("\nretry with a note, where it opens");
 {

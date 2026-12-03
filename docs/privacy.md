@@ -91,7 +91,6 @@ What it reads, and for how long:
 - **Each reply**, to run its checks. It does not keep a copy.
 - **The text of a reply while it streams**, because some versions of Lumiverse do not include the finished reply when it ends. This copy is dropped when the reply ends or is stopped.
 - **The reply on screen when a reply starts.** It keeps only a fingerprint: a length and a number worked out from the characters. That is enough to tell if it changed, and useless for anything else. It is dropped when the reply ends.
-- **Which message on the page is the newest, and whether it is a finished reply**, to put the **Retry with a note** button on it. It reads the marks Lumiverse puts on each message, not the text. Nothing is kept.
 - **The address in your browser**, to check one thing: does it still contain the id of the chat you are in. The answer is yes or no. The address is not stored or sent anywhere.
 
 ## What it keeps

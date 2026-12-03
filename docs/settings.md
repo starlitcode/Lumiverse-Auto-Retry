@@ -311,7 +311,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | retryOnLoop | true | Retry a reply that repeats a word or phrase over and over to the end, says a few sentences again and again, or runs on for hundreds of words with no punctuation. See [Stuck repeating or rambling](detection.md#stuck-repeating-or-rambling). |
 | retryOnLoopThinking | false | Retry when the thinking repeats a word or phrase over and over to its end, says a few sentences again and again, or runs on for 300 words with no punctuation, even when the reply after it looks fine. See [The thinking](detection.md#the-thinking). |
 | retryOnTruncated | true | Retry a reply that ends mid-sentence. |
-| cutOffAction | retry | What a cut-off reply gets. `retry` starts it over, like any other bad reply. `continue` presses Lumiverse's own **Continue**, so the model finishes the same reply. A reply cut off in its thinking is always retried. Shown only while `retryOnTruncated` is on. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply). |
+| cutOffAction | continue | What a cut-off reply gets. `continue` (the default) presses Lumiverse's own **Continue**, so the model finishes the same reply. `retry` starts it over, like any other bad reply. Before 5.31.0 the default was `retry`. A reply cut off in its thinking is always retried. Shown only while `retryOnTruncated` is on. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply). |
 | continueMax | 2 | The most continues in a row for one reply (1-5). A reply still cut off after this many is retried from the start. A continue does not count as a try. Shown only while `cutOffAction` is `continue`. |
 | retryOnNoPunct | true | Retry a reply that stops on a word with nothing after it. Punctuation in any script counts as an ending, and so does an emoji. |
 | retryOnShort | false | Retry short replies. Off by default, because short replies are often fine. |
@@ -326,8 +326,9 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | refusalPhraseSubs | (blank) | Reword the built-in phrases with "old => new" rules, one per line. Shown only while `refusalUseBuiltins` is on. |
 | refusalIgnorePhrases | (blank) | Phrases that are never a refusal, one per line. A reply with any of them is never counted as a refusal. |
 | refusalMaxChars | 2000 | Longest reply still treated as a possible refusal. 0 = no limit. |
+| refusalReadThinking | true | A short reply that is a note, not the scene, counts as a refusal when the thinking decided to refuse. See [The thinking as a second sign](detection.md#the-thinking-as-a-second-sign). |
 | refusalStripThinking | true | Only check the reply for a refusal, not the thinking. Off: the thinking is checked too. |
-| refusalThinkTags | (blank) | Extra thinking tag names, one per line, for a model that uses an unusual tag. |
+| refusalThinkTags | (blank) | Extra thinking tag names, one per line or several with commas, for a model that uses an unusual tag. See [Thinking and reasoning](detection.md#thinking-and-reasoning). |
 | refusalNote | false | Send a note with a refusal retry, and only a refusal retry. Needs the `interceptor` permission. |
 | refusalNotes | one empty note | The notes themselves. Each carries its own role (system, user or assistant) and its own first try, so notes can be set to escalate. Up to ten. Whichever have come due are sent together, in order. Empty ones are skipped, and nothing is sent while they all are. Shown only while `refusalNote` is on. |
 | refusalNotePlacement | after | For the whole list, not one note. Where the notes that are due go: after the last message, before it, at the very end (after anything Lumiverse adds behind the chat), or at the very start. Shown only while `refusalNote` is on. |

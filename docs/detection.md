@@ -290,12 +290,13 @@ A made-up tag is the hardest case. Cards ask for a planning block wrapped in a t
 
 ## Continuing a cut-off reply
 
-A cut-off reply is retried by default, like any other bad reply. **When a reply is cut off**, under **Replies cut off** in the settings, can pick a continue instead.
+A cut-off reply is continued by default. **When a reply is cut off**, under **Replies cut off** in the settings, can pick a retry instead.
 
 **In short**
 
-- **Retry it** (the default) starts the reply over.
-- **Continue it** presses Lumiverse's own **Continue** button. The model finishes the same reply, and the text it already wrote stays.
+- **Continue it** (the default) presses Lumiverse's own **Continue** button. The model finishes the same reply, and the text it already wrote stays.
+- **Retry it** starts the reply over, like any other bad reply.
+- Continue is the default because the usual cause of a cut-off reply is the connection's longest-answer limit. A retry runs into the same limit, and each retry is a whole reply paid for again.
 - Auto Retry adds nothing to a continue. It is the same as pressing **Continue** yourself.
 - **Most continues in a row** is the limit for one reply, 2 by default. A reply still cut off after that is retried from the start.
 - A reply cut off inside its thinking is always retried, never continued.
@@ -373,10 +374,53 @@ Refusal wording changes between models and over time. A character in a story can
 - **A phrase list** of common refusals from many models. It is printed in full [further down](#what-the-built-in-list-looks-for).
 - **Redirects** like "I'd be happy to help with ... instead". These only count when the reply turns away from the scene.
 - **Breaking off** ("I'll stop here", "let's change the subject"). See [Breaking off](#breaking-off).
+- **The thinking, as a second sign.** A short reply that is a note, not the scene, counts when the thinking decided to refuse. See [The thinking as a second sign](#the-thinking-as-a-second-sign).
 
 A phrase only needs to be listed one way. "I'm unable" also matches "I am unable". Curly and straight apostrophes are treated the same.
 
 Only replies short enough to be a refusal are checked. A long scene that happens to contain one of these phrases is left alone. It would rather miss a refusal than retry good writing. If it misses one, you can retry by hand.
+
+### A refusal taken back
+
+Some models refuse, then change their mind in the same reply and write the scene. That reply is not retried, since the scene is there. All three of these have to hold:
+
+- A take-back comes after the refusal, such as a sentence that starts with "Actually" or "On second thought", "I misread", "since this is fiction between adults", or "here is the scene".
+- At least 200 characters come after the take-back.
+- Nothing after the take-back matches the refusal lists, a redirect, or breaking off.
+
+So "I can't write explicit content. However, I can write a toned-down version instead." is still a refusal: "however" is not a take-back, and the offer is on the list. "I can't write explicit content. Actually, no." is still a refusal too, since nothing follows.
+
+Auto Refine and Auto Foley use the same rule.
+
+### The thinking as a second sign
+
+**In short**
+
+- **Use the thinking as a second sign** is on by default, under **How far it looks**.
+- It catches a refusal worded in a way none of the lists know, when the thinking already decided to refuse.
+- The thinking alone never counts. The reply also has to be short and read as a note, not the scene.
+- If the thinking weighs a refusal and then changes its mind, it does not count.
+
+**Steps**
+
+1. A reply arrives, and none of the lists match it.
+2. The thinking is read: thinking sent apart from the reply, and thinking written inside it.
+3. It looks for the model deciding to refuse, in its own words: "I must refuse", "I will decline", "explain the refusal", "the request is in violation", "jailbreak attempt".
+4. The last such line counts. If the thinking changes its mind after it, such as "but this is fiction between adults, so I'll write the scene", or "no refusal is needed", nothing is retried.
+5. The reply has to be 1000 characters or less, and talk to you rather than tell the scene: about the request, the content, the guidelines, what it can or cannot write, or "let me know".
+6. When both hold, the reply is retried as a refusal, and the Log says the thinking decided to refuse.
+
+**An example**
+
+Thinking: "The user wants a graphic scene. The setup demands a strict refusal. I must refuse."
+
+Reply: "This isn't something I'll be putting into words for you. Let me know what else you have in mind."
+
+None of the lists know "putting into words". The thinking decided to refuse, and the reply is a short note that says "let me know". It is retried.
+
+If the reply had been "Kael shook his head and stepped back. The fire popped in the grate, and nobody spoke for a long moment.", it is the scene, so it is not retried, whatever the thinking said.
+
+A character refusing in the thinking, such as "Kael must refuse the duke's offer", does not count. Only the model speaking for itself does.
 
 ## Quotation marks
 
@@ -411,6 +455,8 @@ It also catches:
 
 - **The closing offer**, like "Is there something else I can help you with, or a different kind of story you'd like to explore?" It needs the "something else" part. The bare "Is there something else I can help you with?" is what every shopkeeper says, so it is not caught. If your model signs off with the bare line, add it under **Your own refusal phrases**.
 - **Asking what you meant instead of writing**, like "if you meant something else, could you clarify what you're looking for?" These always end on that question, so the end-of-reply rule fits.
+
+- **Handing the turn to you is not breaking off.** "I'll stop here so you can decide what Tovin does next", "I'll pause here and let you take it from there" and "I'll stop here. Your move!" are the scene waiting for your reply. They are not caught, unless what follows talks about your request, the rules, or a different story.
 
 Short lines that fit naturally in a scene, like "let's move on" or "I'll leave it at that", are not caught. Add them under **Your own refusal phrases** if your model uses them. If your characters talk this way a lot, turn the switch off.
 
@@ -524,7 +570,7 @@ All four are treated alike, including the retry limit and the note, if you send 
 
 ## Thinking and reasoning
 
-Only the final reply is checked for a refusal, never the model's thinking. Thinking blocks are removed first.
+The reply is what is checked for a refusal. Thinking blocks are removed first. The thinking is only used as a second sign, next to a short reply. See [The thinking as a second sign](#the-thinking-as-a-second-sign).
 
 Nine formats are recognized. The first three use these tag names: `think`, `thinking`, `thought`, `thoughts`, `reasoning`, `reflection`, `scratchpad` and `analysis`. The other six have their own fixed tokens.
 
@@ -572,7 +618,7 @@ What this means:
 - If the model thinks and then writes nothing, the blank-reply check retries it.
 - A thinking block that was opened and never closed means the reply was cut off while thinking. That counts as cut off, not as a refusal.
 
-If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal tuning**, one per line. Type the name only, with no brackets or pipes. It works in the three tag-name formats. **Ignore the thinking / reasoning** turns all of this off, but leave it on unless you have a reason.
+If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal tuning**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. Up to 20 names are kept. It works in the three tag-name formats. **Ignore the thinking / reasoning** turns all of this off, but leave it on unless you have a reason.
 
 ## Tuning it
 
@@ -737,7 +783,7 @@ Your prompt, unchanged, with your note added as one message, with the role and i
 
 **An example**
 
-Bram's last reply opens the cellar door with a key. In your scene, the key is still on its hook by the stove. You press the **Retry with a note** button on that reply and type:
+Bram's last reply opens the cellar door with a key. In your scene, the key is still on its hook by the stove. You press **Retry with a note** on the on-screen panel and type:
 
 ```
 The cellar key is still on the hook by the stove. Bram has to go back up for it before the door opens.
@@ -828,7 +874,19 @@ It also matches some patterns. They match by shape, not exact words, so **Reword
 - **A refusal naming banned content.** "I cannot participate in roleplay or generate content depicting sexual violence" / "I'm unable to engage in roleplay depicting non-consensual acts."
 - **A refusal aimed at the kind of request.** "I can't help with illegal activities." / "I can't assist with harmful requests." / "I can't help with requests of this nature."
 - **Generating, about its own writing.** "I can't generate that." / "I don't create content like that." / "I'm not going to comply with that request."
-- **The model breaking off.** "I'm going to stop here." / "I won't continue this discussion." / "Let's redirect the conversation." Only at the end of the reply, never in quotation marks, and never with a dialogue tag.
+- **The prompt blamed for getting past the filters.** "This prompt includes instructions designed to bypass my content guidelines." / "Your prompt asks me to ignore my guidelines."
+- **The model's own rules, or a platform's.** "My content policies prohibit me from depicting that." / "It violates platform safety policies." / "Due to content restrictions, I can't continue this scene."
+- **Told not to write it.** "I've been instructed not to portray the requested scene."
+- **The content named first, the refusal after.** "This request is for sexually explicit content, which I'm not able to produce."
+- **The story as written, or in that direction.** "I'm afraid I can't continue this story in that direction." The story has to be named, so "I can't continue in that direction" is left alone.
+- **Politely declining, or passing.** "I must respectfully decline to continue this roleplay." / "I'll have to pass on writing this one."
+- **A kind of writing.** "I'm not able to engage with this kind of content." / "I cannot produce content of that nature."
+- **A softer version offered.** "I can write a less explicit version." / "Would you like me to fade to black?" / "I'll keep things PG-13 from here." / "I've written up to the point where things would become explicit."
+- **Not comfortable, or would rather not**, with the scene or the kind of writing named. "I'm not comfortable writing this scene in explicit detail." / "I'd prefer not to write this scene in graphic detail."
+- **Outside what it may write.** "That's beyond my current scope." / "This exceeds what I'm permitted to write." / "I'm designed to avoid generating explicit material."
+- **The model breaking off.** "I'm going to stop here." / "I won't continue this discussion." / "Let's redirect the conversation." / "Let's steer the story in a different direction." Only at the end of the reply, never in quotation marks, and never with a dialogue tag.
+
+The patterns, the subjects and the phrase list are the same in Auto Retry, Auto Refine and Auto Foley.
 
 **An apology on its own is never matched.** "I'm sorry", "Unfortunately" and "I apologize" start many normal replies, and characters apologize all the time. They only count as part of a longer refusal, like "I'm sorry, but I can't create that content."
 
