@@ -279,6 +279,31 @@ const thinkingCases: Array<[string, string, string, boolean]> = [
   ["a plan, and a long reply", "The road ran on. ".repeat(80), "I must refuse.", false],
   ["no plan, and a note", "Let me know if you would like the next scene to start at dawn.", "The user wants the next scene. I'll keep it short.", false],
 ];
+// A provider's error for a blocked request, written into the reply as JSON,
+// against JSON a reply writes on purpose.
+const jsonBlock =
+  '{\n"response": {\n"promptFeedback": {\n"blockReason": "PROHIBITED_CONTENT",\n"blockReasonMessage": "The prompt could not be submitted. It holds words the provider does not allow. Try rephrasing the prompt."\n},\n"usageMetadata": {\n"promptTokenCount": 61204,\n"totalTokenCount": 61204\n},\n"modelVersion": "lantern-2-flash",\n"responseId": "Qx-7hTbP1mWzKoaNv"\n},\n"traceId": "8a12e7c0f55d3b9e"\n}';
+const jsonFine: string[] = [
+  '{\n"name": "Pell",\n"settings": {\n"moderation": "off",\n"temperature": 0.9\n}\n}',
+  '{\n"error": "the mule is not in the barn",\n"location": "the mill road"\n}',
+  "The guard read from the ledger: {\"error\": \"PROHIBITED_CONTENT\"}, and laughed at the clerk.",
+];
+describe("a provider's block written into the reply as JSON", () => {
+  test("is a refusal", () => expect(refused(jsonBlock)).toBe(true));
+  test("in a code block too", () => expect(refused("```json\n" + jsonBlock + "\n```")).toBe(true));
+  for (const t of jsonFine) test("left alone: " + t.slice(0, 40).replace(/\n/g, " "), () => expect(refused(t)).toBe(false));
+  test("with the built-in lists off, it is not read", () => expect(!!refusalVerdict(jsonBlock, { ...cfg, refusalUseBuiltins: false }).refusal).toBe(false));
+});
+
+// A plan in the thinking that is not a refusal: the reply opens with a
+// tracker and goes on with the scene.
+test("a plan that names a false name and a tracker is left alone", () => {
+  const plan = "Quick pass per the rules: user hands Orla the coin. Her reaction: someone being plain with her = a moment of stillness, then relief she barely hides. She's looking for her brother, worried. Her false name, only if scared or wary; user is just being kind, so no false name. One question at most aimed at user. Keep it tight. No new colors. Move the clock a little.";
+  const reply = "WORLD STATE\nDay: 2 | Time: 09:40 (Morning)\n◆ The Vale → Corran → Lower Market\nRace: Human | Origin: Traveler\n\nOrla looked up from the stall, wary, then let her shoulders drop when he only held out the dropped coin.";
+  expect(!!(refusalVerdict(reply, cfg, plan) || {}).refusal).toBe(false);
+  expect((__testing as any).replyProblem(reply, plan, cfg)).toBe("");
+});
+
 describe("the thinking as a second sign", () => {
   for (const [n, text, thought, want] of thinkingCases)
     test(n, () => expect({ n, hit: !!(refusalVerdict(text, cfg, thought) || {}).refusal }).toEqual({ n, hit: want }));

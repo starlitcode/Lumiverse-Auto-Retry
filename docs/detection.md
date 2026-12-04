@@ -164,6 +164,11 @@ Any one of these counts:
 - **A run-on to the end.** At least 150 words in a row on one line with no punctuation, reaching the end of the reply. This is how a reply looks when it falls apart into a list of terms, such as `seed trays cold frame Bloom.ly mulch depth drip line ...`.
   - A dot or a slash inside a word, as in a name like `Bloom.ly` or in `and/or`, is not punctuation.
   - The last word can end with a period, and the run still counts.
+- **A run-on that repeats itself.** At least 80 words in a row with no punctuation, anywhere in the reply, with one of these in it:
+  - one word 4 times in a row, as in a chain of words that only grows: `filed sorted listed noted noted noted noted`
+  - mostly runs of 6 words that come 3 times or more in the reply, as in a long apology said again and again with a word changed here and there
+
+  It does not have to reach the end, since the model can write a line after it. In the thinking, it needs 300 words, the same as a run-on there.
 
 **What it leaves alone:**
 
@@ -177,6 +182,7 @@ Any one of these counts:
 - a scream held on one letter, which is the [one-character check](#one-character-over-and-over)'s to judge
 - a divider line such as `=-=-=-`, which has no letter or digit
 - a long sentence with commas
+- a long passage of thought with no punctuation that does not repeat itself
 - a poem with no punctuation, written one short line at a time
 - languages written without punctuation, such as Thai
 - code blocks and inline code
@@ -478,6 +484,12 @@ Some providers send a refusal as an error instead of reply text. An error about 
 - On the Stats tab it counts as **blocked before it was written**.
 - Gemini's own words for a block that gives no reason count too, when a proxy passes them on: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`.
 - A network error, like a dropped connection, is not a refusal. It is retried as an error.
+- Some proxies write the provider's error into the reply instead, as JSON, such as `{"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}`. That counts as a refusal too, when:
+  - the whole reply is one JSON object, with or without a code block around it
+  - it has a key an error uses, such as `error`, `promptFeedback` or `blockReason`
+  - it holds the words of a block, the same as an error above
+
+  JSON a reply writes on purpose, such as a settings object, is left alone. This uses the built-in lists, so it is off when they are off.
 
 **Skip hard failures** does the opposite job. An error that will be the same next time is not retried:
 

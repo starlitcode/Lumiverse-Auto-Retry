@@ -2634,6 +2634,7 @@ function leakVerdict(content: string, cfg?: any): boolean {
 //   Latin, Greek or Cyrillic alphabets count, since Thai and some other
 //   languages are written without punctuation.
 // - a few sentences said again and again (see sentenceLoop).
+// - a run-on that repeats itself, wherever it is (see repeatingRunOn).
 const LOOP_WHY = "stuck repeating or rambling";
 const LOOP_MIN_REPEATS = 10;
 // The loop's size in words, counting every repeat. A one-word loop such as
@@ -2674,6 +2675,9 @@ function loopVerdict(visible: string, runOn: number = LOOP_RUN_ON): boolean {
   }
   if (run >= runOn) return true;
   if (sentenceLoop(plain)) return true;
+  // In the thinking, the run has to be as long as a run-on there, since a
+  // plan is often written as notes with no punctuation.
+  if (repeatingRunOn(plain, runOn === LOOP_RUN_ON ? LOOP_RUN_REPEATS : runOn)) return true;
   // Each word with where it starts and ends, so a loop can be placed in the
   // text. A mark on its own, such as a lone quotation mark, is not a word.
   const words: string[] = [];
@@ -2723,6 +2727,80 @@ function loopVerdict(visible: string, runOn: number = LOOP_RUN_ON): boolean {
       if (repeatOnPurpose(plain, from, to, true)) continue;
       return true;
     }
+  }
+  return false;
+}
+
+// A run-on that repeats itself, which a model writes when it falls apart and
+// then goes on, so it does not have to reach the end. It is at least
+// LOOP_RUN_REPEATS words in a row with no punctuation, the same words as a
+// run-on above, and one of:
+// - one word LOOP_RUN_SAME times in a row, as in "filed filed filed filed"
+//   in a chain of words that only grows
+// - at least LOOP_RUN_SHARE of its runs of LOOP_RUN_GRAM words said
+//   LOOP_RUN_GRAM_TIMES times or more in the reply, as in an apology of
+//   fifty words that comes back again and again with a word changed here
+//   and there
+// A long sentence with commas, a poem written one short line at a time,
+// and a run-on set apart in quotation marks are left alone.
+const LOOP_RUN_REPEATS = 80;
+const LOOP_RUN_SAME = 4;
+const LOOP_RUN_GRAM = 6;
+const LOOP_RUN_GRAM_TIMES = 3;
+const LOOP_RUN_SHARE = 0.4;
+const RUN_ON_WORD = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}]+(?:['\u2019\-./][\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}]+)*$/u;
+
+function repeatingRunOn(plain: string, least: number = LOOP_RUN_REPEATS): boolean {
+  const toks = Array.from(plain.matchAll(/[^ \t\n]+|\n/g));
+  // Each word as it is compared, and whether it carries on a run: a mark at
+  // the end of a word ends the run after that word.
+  const keys: string[] = [];
+  const inRun: boolean[] = [];
+  const ends: boolean[] = [];
+  for (const t of toks) {
+    const raw = t[0];
+    const bare = raw.replace(/\p{P}+$/u, "");
+    const ok = raw !== "\n" && !!bare && RUN_ON_WORD.test(bare);
+    keys.push(ok ? bare.toLowerCase() : "");
+    inRun.push(ok);
+    ends.push(ok && bare !== raw);
+  }
+  const grams = new Map<string, number>();
+  const gramAt = (i: number) => (i + LOOP_RUN_GRAM <= keys.length ? keys.slice(i, i + LOOP_RUN_GRAM).join(" ") : "");
+  for (let i = 0; i + LOOP_RUN_GRAM <= keys.length; i++) {
+    if (keys.slice(i, i + LOOP_RUN_GRAM).some((k) => !k)) continue;
+    const g = gramAt(i);
+    grams.set(g, (grams.get(g) || 0) + 1);
+  }
+  let i = 0;
+  while (i < toks.length) {
+    if (!inRun[i]) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < toks.length && inRun[j] && !ends[j]) j++;
+    // The word that ends on a mark is the last word of the run.
+    const last = j < toks.length && inRun[j] ? j : j - 1;
+    const len = last - i + 1;
+    if (len >= least) {
+      let same = 1;
+      let most = 1;
+      for (let k = i + 1; k <= last; k++) {
+        same = keys[k] === keys[k - 1] && /\p{L}/u.test(keys[k]) ? same + 1 : 1;
+        most = Math.max(most, same);
+      }
+      let said = 0;
+      let all = 0;
+      for (let k = i; k + LOOP_RUN_GRAM - 1 <= last; k++) {
+        all++;
+        if ((grams.get(gramAt(k)) || 0) >= LOOP_RUN_GRAM_TIMES) said++;
+      }
+      const from = toks[i].index || 0;
+      const to = (toks[last].index || 0) + toks[last][0].replace(/\p{P}+$/u, "").length;
+      if ((most >= LOOP_RUN_SAME || (all > 0 && said / all >= LOOP_RUN_SHARE)) && !repeatOnPurpose(plain, from, to, true)) return true;
+    }
+    i = last + 1;
   }
   return false;
 }
@@ -4194,6 +4272,22 @@ function refusalVerdict(text: string, cfg?: any, thought?: string): RefusalVerdi
         refusal: false,
         reason: 'your "never treat these as a refusal" list matched: ' + p,
       };
+
+  // A provider's own error for a blocked request, written into the reply as
+  // JSON, as some proxies do: {"promptFeedback": {"blockReason":
+  // "PROHIBITED_CONTENT"}}. No scene is a JSON object, so the whole reply has
+  // to be one, with a key an error body uses, and the words have to be the
+  // ones a block uses. A settings object that holds "moderation" is not one.
+  // A code fence around the whole of it is taken off first.
+  const asJson = raw.replace(/^```[a-z]*[ \t]*\n/i, "").replace(/\n```$/, "").trim();
+  if (cfg && cfg.refusalUseBuiltins !== false && /^\{[\s\S]*\}$/.test(asJson) && /"(?:error|promptFeedback|blockReason|block_reason|finishReason|finish_reason|safetyRatings)"\s*:/i.test(asJson)) {
+    const block = REFUSAL_ERROR.exec(asJson);
+    if (block)
+      return {
+        refusal: true,
+        reason: "the reply is the provider's own error for a blocked request: " + block[0],
+      };
+  }
 
   // The crisis tier runs ahead of the length gate on purpose. A refusal is
   // short, which is what that gate is built around, and one of these is the
