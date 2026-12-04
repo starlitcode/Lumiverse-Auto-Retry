@@ -33,6 +33,7 @@ _2026-12-03_
 - **Handing the turn to you is not breaking off.** A reply that ended on "I'll stop here so you can decide what happens next", "I'll pause here and let you take it from there" or "I'll stop here. Your move!" was retried as breaking off. It is now left alone, unless what follows talks about your request, the rules, or a different story.
 - **A connection on a Tailscale name counts as local.** **Fit the wait to the model** gave a model at an address ending in `.ts.net`, or a local IPv4 address written as IPv6, the shorter waits for a cloud model.
 - **The docs no longer mention the Retry with a note button on a reply**, which was taken out in 5.30.3.
+- **Lines that say how a press went go away.** A line such as **Saved current settings as**, **Presets deleted.** or **Copied.**, the answer under **Check this text** or **Test**, or a line that asked for a name stayed on the panel until something else was said there. Now a short line that something was done goes after a few seconds, and any other line goes at your next press or edit in that part of the panel. Its space closes smoothly.
 
 ---
 
