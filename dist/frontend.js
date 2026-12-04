@@ -130,6 +130,12 @@ const isRefusalReason = (reason) => reason === REFUSAL_REASON ||
 // meant clicking without the note, which is the one thing the wait exists to
 // prevent. Nothing waits this long in practice: it resolves on the reply.
 const NOTE_ACK_MS = 4000;
+// How long a short line that something was done, such as Saved., stays
+// before it goes by itself. The same in Auto Refine and Auto Foley.
+const BRIEF_SAID_MS = 4000;
+// A line this new stays through a press, so the press that set it does not
+// take it away.
+const SAID_HOLD_MS = 300;
 // How many notes one refusal retry may carry.
 //
 // A note is a whole message in the prompt, sent on every refusal retry once the
@@ -9776,6 +9782,91 @@ export function setup(ctx, opts) {
         }
         catch (_) { }
     }
+    // A line that says how a press went, such as Saved. or an error, and goes
+    // once it is no longer true. A brief line, a short word that something was
+    // done, goes by itself after BRIEF_SAID_MS. Any line goes at the next press,
+    // edit or key in its area, the part of the panel it answers for. A line
+    // less than SAID_HOLD_MS old stays, so the press that set it does not take
+    // it away. It opens and closes as showNote does. A line with _saidPaint
+    // draws itself, such as the one that floats above Save. Auto Refine and Auto
+    // Foley do the same.
+    const saidLines = new Set();
+    function sayLine(line, text, brief = false, area) {
+        if (!line)
+            return;
+        if (line._saidTimer)
+            clearTimeout(line._saidTimer);
+        line._saidTimer = 0;
+        line._saidAt = Date.now();
+        if (area)
+            line._saidArea = area;
+        if (text)
+            saidLines.add(line);
+        else
+            saidLines.delete(line);
+        if (text && brief)
+            line._saidTimer = setTimeout(() => {
+                line._saidTimer = 0;
+                sayLine(line, "");
+            }, BRIEF_SAID_MS);
+        if (typeof line._saidPaint === "function")
+            line._saidPaint(text);
+        else {
+            // Drawn with movement from the first line on, since a line only ever
+            // comes from a press.
+            line._arSeen = true;
+            showNote(line, !!text, text);
+        }
+    }
+    // A line made for sayLine starts hidden.
+    function saidLineEl(css) {
+        const d = document.createElement("div");
+        d.style.cssText = css;
+        d.style.display = "none";
+        return d;
+    }
+    const staleLines = (e) => {
+        if (!saidLines.size)
+            return;
+        if (e && e.type === "keydown" && ["Shift", "Control", "Alt", "Meta", "Tab"].indexOf(e.key) >= 0)
+            return;
+        const t = e && e.target;
+        if (!t || !t.nodeType)
+            return;
+        // An edit is never the press that set a line, so only a press or a key
+        // waits out SAID_HOLD_MS.
+        const held = e.type === "pointerdown" || e.type === "keydown";
+        for (const line of Array.from(saidLines)) {
+            if (!line.isConnected) {
+                saidLines.delete(line);
+                continue;
+            }
+            if (held && Date.now() - (line._saidAt || 0) < SAID_HOLD_MS)
+                continue;
+            const area = line._saidArea || line.parentElement;
+            if (area && area.contains(t))
+                sayLine(line, "");
+        }
+    };
+    const SAID_EVENTS = ["pointerdown", "keydown", "input", "change"];
+    if (typeof document !== "undefined")
+        for (const type of SAID_EVENTS)
+            document.addEventListener(type, staleLines, true);
+    disposers.push(() => {
+        for (const type of SAID_EVENTS) {
+            try {
+                document.removeEventListener(type, staleLines, true);
+            }
+            catch (_) { }
+        }
+        for (const line of saidLines) {
+            try {
+                clearTimeout(line._saidTimer);
+            }
+            catch (_) { }
+        }
+        saidLines.clear();
+    });
     // ---- per-chat state ----
     // Each chat gets a state object that holds its retry budget, its watchdog
     // timers and, while a reply is streaming, the text so far. Only cleared on
@@ -15965,9 +16056,10 @@ export function setup(ctx, opts) {
             saveRow.appendChild(nameInput);
             saveRow.appendChild(saveNew);
             saveRow.appendChild(rename);
-            const status = document.createElement("div");
-            status.style.cssText =
-                "font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65));min-height:1em";
+            // What the last press here did. A short word that something was done
+            // goes by itself, and any line goes at the next press or edit in the bar.
+            const status = saidLineEl("font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
+            const tell = (text, brief = false) => sayLine(status, text, brief, wrap);
             // Said once what is set stops matching the preset the picker still names.
             //
             // Loading one sets the picker, and changing a note afterwards does not
@@ -16052,8 +16144,7 @@ export function setup(ctx, opts) {
             const syncDrift = () => {
                 const name = select.value;
                 const moved = changedSince(name);
-                // At once, with no fold, the same as the status line beside it and
-                // the same line in Auto Refine.
+                // At once, with no fold, as the same line in Auto Refine does.
                 drift.hidden = !moved;
                 if (moved)
                     drift.textContent = isBuiltIn(name)
@@ -16148,7 +16239,7 @@ export function setup(ctx, opts) {
             const doLoad = (name, wasPick) => {
                 const p = list().find((x) => x.name === name) || builtInNote(name);
                 if (!p) {
-                    status.textContent = "That preset is gone.";
+                    tell("That preset is gone.");
                     syncPresetButtons();
                     return;
                 }
@@ -16173,13 +16264,13 @@ export function setup(ctx, opts) {
                 // load that did nothing reads as though something happened.
                 undoTo = took ? before : null;
                 syncPresetButtons();
-                status.textContent = "Loaded preset: " + name + ". Press Save to keep it.";
+                tell("Loaded preset: " + name + ". Press Save to keep it.");
                 log("setup", "loaded the " + kindLabel + " preset " + JSON.stringify(name));
             };
             loadBtn.addEventListener("click", () => {
                 const name = select.value;
                 if (!name) {
-                    status.textContent = "Pick a preset to load.";
+                    tell("Pick a preset to load.");
                     return;
                 }
                 doLoad(name);
@@ -16191,7 +16282,7 @@ export function setup(ctx, opts) {
                 if (back.pick === select.value && sameSettings(back.values, snapshotKind(kind))) {
                     undoTo = null;
                     syncPresetButtons();
-                    status.textContent = "This is already what was here before. Nothing changed.";
+                    tell("This is already what was here before. Nothing changed.", true);
                     return;
                 }
                 applyPresetValues(kind, back.values);
@@ -16210,72 +16301,69 @@ export function setup(ctx, opts) {
                 lastPick = select.value;
                 undoTo = null;
                 syncPresetButtons();
-                status.textContent = "Put back what was here before.";
+                tell("Put back what was here before.", true);
                 log("setup", "put back what the " + kindLabel + " preset replaced");
             });
             saveNew.addEventListener("click", () => {
                 const name = nameInput.value.trim();
                 if (!name) {
-                    status.textContent = "Type a name first.";
+                    tell("Type a name first.");
                     return;
                 }
                 if (isBuiltIn(name)) {
-                    status.textContent =
-                        "That name belongs to a set that comes with the extension. Pick another.";
+                    tell("That name belongs to a set that comes with the extension. Pick another.");
                     return;
                 }
                 if (list().some((x) => x.name === name)) {
-                    status.textContent =
-                        "That name is taken. Use Update selected, or pick another.";
+                    tell("That name is taken. Use Update selected, or pick another.");
                     return;
                 }
                 commit();
                 presets[kind] = list().concat([{ name, values: snapshotKind(kind) }]);
                 if (!persist()) {
-                    status.textContent = "Could not save the preset on this browser.";
+                    tell("Could not save the preset on this browser.");
                     return;
                 }
                 nameInput.value = "";
                 undoTo = null;
                 refreshSelect(name);
-                status.textContent = "Saved current settings as: " + name + ".";
+                tell("Saved current settings as: " + name + ".", true);
                 log("setup", "saved a " + kindLabel + " preset called " + JSON.stringify(name));
             });
             rename.addEventListener("click", () => {
                 const cur = select.value;
                 if (!cur) {
-                    status.textContent = "Pick a preset to rename.";
+                    tell("Pick a preset to rename.");
                     return;
                 }
                 const newName = nameInput.value.trim();
                 if (!newName) {
-                    status.textContent = "Type the new name in the box, then Rename.";
+                    tell("Type the new name in the box, then Rename.");
                     return;
                 }
                 if (newName === cur) {
-                    status.textContent = "That is already its name. Type a different one.";
+                    tell("That is already its name. Type a different one.");
                     return;
                 }
                 if (isBuiltIn(newName)) {
-                    status.textContent =
-                        "That name belongs to a set that comes with the extension. Pick another.";
+                    tell("That name belongs to a set that comes with the extension. Pick another.");
                     return;
                 }
                 if (list().some((x) => x.name === newName)) {
-                    status.textContent = "That name is taken. Pick another.";
+                    tell("That name is taken. Pick another.");
                     return;
                 }
                 const arr = list();
                 const i = arr.findIndex((x) => x.name === cur);
                 if (i < 0) {
-                    status.textContent = "That preset is gone.";
+                    tell("That preset is gone.");
                     return;
                 }
                 // Keep the saved values, change only the name.
                 arr[i] = { name: newName, values: arr[i].values };
                 presets[kind] = arr;
                 if (!persist()) {
-                    status.textContent = "Could not save on this browser.";
+                    tell("Could not save on this browser.");
                     return;
                 }
                 nameInput.value = "";
@@ -16287,44 +16375,44 @@ export function setup(ctx, opts) {
                 // A rename keeps what the preset holds. Changes made since it was
                 // loaded stay on the panel and are not in it, which a rename alone
                 // could hide, so it says so.
-                status.textContent =
-                    "Renamed " + cur + " to " + newName + "." +
-                        (changedSince(newName) ? " Only the name changed, so your changes are not saved in it yet." : "");
+                // A short word unless it says more, which stays until the next press.
+                const drifted = changedSince(newName);
+                tell("Renamed " + cur + " to " + newName + "." +
+                    (drifted ? " Only the name changed, so your changes are not saved in it yet." : ""), !drifted);
                 log("setup", "renamed a " + kindLabel + " preset to " + JSON.stringify(newName));
             });
             update.addEventListener("click", () => {
                 const name = select.value;
                 if (!name) {
-                    status.textContent = "Pick a preset to update.";
+                    tell("Pick a preset to update.");
                     return;
                 }
                 const arr = list();
                 const i = arr.findIndex((x) => x.name === name);
                 if (i < 0) {
-                    status.textContent = "That preset is gone.";
+                    tell("That preset is gone.");
                     return;
                 }
                 commit();
                 if (sameSettings(arr[i].values, snapshotKind(kind))) {
-                    status.textContent = name + " already holds these settings. Nothing changed.";
+                    tell(name + " already holds these settings. Nothing changed.", true);
                     return;
                 }
                 arr[i] = { name, values: snapshotKind(kind) };
                 presets[kind] = arr;
                 if (!persist()) {
-                    status.textContent = "Could not save on this browser.";
+                    tell("Could not save on this browser.");
                     return;
                 }
                 undoTo = null;
                 syncPresetButtons();
-                status.textContent =
-                    "Updated " + name + " to your current settings.";
+                tell("Updated " + name + " to your current settings.", true);
                 log("setup", "updated the " + kindLabel + " preset " + JSON.stringify(name));
             });
             del.addEventListener("click", async () => {
                 const name = select.value;
                 if (!name) {
-                    status.textContent = "Pick a preset to delete.";
+                    tell("Pick a preset to delete.");
                     return;
                 }
                 const held = holdScroll(del);
@@ -16338,13 +16426,13 @@ export function setup(ctx, opts) {
                     releaseScroll(held);
                     presets[kind] = list().filter((x) => x.name !== name);
                     if (!persist()) {
-                        status.textContent = "Could not save on this browser.";
+                        tell("Could not save on this browser.");
                         return;
                     }
                     if (readPick(kind) === name)
                         writePick(kind, "");
                     refreshSelect();
-                    status.textContent = "Deleted preset: " + name + ".";
+                    tell("Deleted preset: " + name + ".", true);
                     log("setup", "deleted the " + kindLabel + " preset " + JSON.stringify(name));
                 });
             });
@@ -16423,9 +16511,9 @@ export function setup(ctx, opts) {
             ta.style.boxSizing = "border-box";
             ta.style.resize = "vertical";
             wrap.appendChild(ta);
-            const out = document.createElement("div");
-            out.style.cssText =
-                "font-size:12px;line-height:1.45;min-height:1em;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+            // The answer goes at the next press or edit here, since it is about the
+            // text that was in the box.
+            const out = saidLineEl("font-size:12px;line-height:1.45;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
             const bar = document.createElement("div");
             bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
             const grab = btn("Use my last reply", false);
@@ -16433,14 +16521,13 @@ export function setup(ctx, opts) {
             grab.addEventListener("click", () => {
                 const text = lastRenderedReply();
                 if (!text) {
-                    out.textContent =
-                        "Could not find a reply on screen to read. Open a chat with a reply in it and try again.";
+                    sayLine(out, "Could not find a reply on screen to read. Open a chat with a reply in it and try again.", false, wrap);
                     out.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
                     ensureReadable(out, 2.6);
                     return;
                 }
                 ta.value = text;
-                out.textContent = "Filled in from the last reply on screen. Press Check this text.";
+                sayLine(out, "Filled in from the last reply on screen. Press Check this text.", false, wrap);
                 out.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
                 ensureReadable(out, 2.6);
             });
@@ -16455,24 +16542,22 @@ export function setup(ctx, opts) {
                     active.blur();
                 const text = String(ta.value || "");
                 if (!text.trim()) {
-                    out.textContent = "Paste some reply text first.";
+                    sayLine(out, "Paste some reply text first.", false, wrap);
                     out.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
                     ensureReadable(out, 2.6);
                     return;
                 }
                 const v = refusalVerdict(text, cfg);
                 if (v.refusal) {
-                    out.textContent =
-                        "This counts as a refusal, so it would retry: " +
-                            v.reason +
-                            (cfg.retryOnRefusal
-                                ? "."
-                                : '. (But "It looks like an accidental refusal" is off, so nothing would actually be retried.)');
+                    sayLine(out, "This counts as a refusal, so it would retry: " +
+                        v.reason +
+                        (cfg.retryOnRefusal
+                            ? "."
+                            : '. (But "It looks like an accidental refusal" is off, so nothing would actually be retried.)'), false, wrap);
                     out.style.color = "var(--lumiverse-success,#22c55e)";
                 }
                 else {
-                    out.textContent =
-                        "This reads as normal writing, so it would not retry: " + v.reason + ".";
+                    sayLine(out, "This reads as normal writing, so it would not retry: " + v.reason + ".", false, wrap);
                     out.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
                 }
                 ensureReadable(out, 2.6);
@@ -17007,9 +17092,7 @@ export function setup(ctx, opts) {
                     o[c.id] = c.input.checked;
                 return o;
             };
-            const dStatus = document.createElement("div");
-            dStatus.style.cssText =
-                "font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65));min-height:1em";
+            const dStatus = saidLineEl("font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
             const dArea = document.createElement("textarea");
             dArea.setAttribute("data-ar-debug", "1");
             dArea.rows = 6;
@@ -17020,16 +17103,17 @@ export function setup(ctx, opts) {
             const buildBtn = btn("Build preview", false);
             buildBtn.addEventListener("click", () => {
                 dArea.value = buildDebugInfo(opts());
-                dStatus.textContent = "Built. Edit anything you want to remove, then Copy.";
+                sayLine(dStatus, "Built. Edit anything you want to remove, then Copy.", false, body);
             });
             const copyBtn = btn("Copy", false);
             copyBtn.addEventListener("click", async () => {
                 if (!dArea.value.trim())
                     dArea.value = buildDebugInfo(opts());
                 const ok = await copyText(dArea.value);
-                dStatus.textContent = ok
-                    ? "Copied. You can paste it into a bug report."
-                    : "Could not copy here. Select the text and copy it by hand.";
+                if (ok)
+                    sayLine(dStatus, "Copied. You can paste it into a bug report.", true, body);
+                else
+                    sayLine(dStatus, "Could not copy here. Select the text and copy it by hand.", false, body);
             });
             body.appendChild(buildBtn);
             body.appendChild(dArea);
@@ -17095,21 +17179,21 @@ export function setup(ctx, opts) {
             body.appendChild(listFold("What to take from a file", inWrap));
             const chosen = () => outChecks.filter((x) => x.input.checked).map((x) => x.id);
             const taking = () => inChecks.filter((x) => x.input.checked).map((x) => x.id);
-            const status = document.createElement("div");
-            status.style.cssText =
-                "font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65));min-height:1em";
+            const status = saidLineEl("font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
             status.setAttribute("data-ar-transfer", "said");
+            const tell = (text, brief = false) => sayLine(status, text, brief, body);
             const exportBtn = btn("Export to file", false);
             exportBtn.addEventListener("click", () => {
                 const ids = chosen();
                 if (!ids.length) {
-                    status.textContent = "Tick at least one part under What goes in the file.";
+                    tell("Tick at least one part under What goes in the file.");
                     return;
                 }
                 const ok = downloadText("auto-retry-settings.json", buildExport(ids));
-                status.textContent = ok
-                    ? "Saved a file with the ticked parts."
-                    : "Could not save a file here.";
+                if (ok)
+                    tell("Saved a file with the ticked parts.", true);
+                else
+                    tell("Could not save a file here.");
             });
             const fileInput = document.createElement("input");
             fileInput.type = "file";
@@ -17125,7 +17209,7 @@ export function setup(ctx, opts) {
                     return;
                 const ids = taking();
                 if (!ids.length) {
-                    status.textContent = "Tick at least one part under What to take from a file.";
+                    tell("Tick at least one part under What to take from a file.");
                     return;
                 }
                 // Named where there is more than one, because "that file" leaves you
@@ -17140,12 +17224,12 @@ export function setup(ctx, opts) {
                     for (let i = 0; i < texts.length; i++) {
                         const text = texts[i];
                         if (text == null) {
-                            status.textContent = "Could not read " + which(i) + ".";
+                            tell("Could not read " + which(i) + ".");
                             return;
                         }
                         const applied = applyImport(text, ids);
                         if (applied === null) {
-                            status.textContent = which(i) + " is not a valid Auto Retry export.";
+                            tell(which(i) + " is not a valid Auto Retry export.");
                             return;
                         }
                         for (const one of applied)
@@ -17160,7 +17244,7 @@ export function setup(ctx, opts) {
                             catch (_) { }
                             const got = importPresets(data);
                             if (got === null) {
-                                status.textContent = "Could not save the imported presets on this browser.";
+                                tell("Could not save the imported presets on this browser.");
                                 return;
                             }
                             presetCount.added += got.added;
@@ -17174,14 +17258,13 @@ export function setup(ctx, opts) {
                         for (const r of presetBarRefreshers)
                             r();
                     if (!parts.length && !presetsChanged && presetCount.same) {
-                        status.textContent = "Every preset in " + (picked.length === 1 ? "that file" : "those files") +
-                            " was already here, so nothing changed.";
+                        tell("Every preset in " + (picked.length === 1 ? "that file" : "those files") +
+                            " was already here, so nothing changed.", true);
                         return;
                     }
                     if (!parts.length && !presetsChanged) {
-                        status.textContent =
-                            "Nothing matched the ticked parts in " +
-                                (picked.length === 1 ? "that file." : "those " + ran + " files.");
+                        tell("Nothing matched the ticked parts in " +
+                            (picked.length === 1 ? "that file." : "those " + ran + " files."));
                         return;
                     }
                     // Reflect imported settings in the visible fields without a rebuild,
@@ -17206,13 +17289,13 @@ export function setup(ctx, opts) {
                         msg +=
                             " " + presetCount.same + (presetCount.same === 1 ? " preset was" : " presets were") +
                                 " already here and left alone.";
-                    status.textContent = msg.trim();
+                    tell(msg.trim());
                 });
             });
             const importBtn = btn("Import from files", false);
             importBtn.addEventListener("click", () => {
                 if (!taking().length) {
-                    status.textContent = "Tick at least one part under What to take from a file first.";
+                    tell("Tick at least one part under What to take from a file first.");
                     return;
                 }
                 fileInput.click();
@@ -17372,7 +17455,8 @@ export function setup(ctx, opts) {
                 "color:var(--lumiverse-text,#eee);pointer-events:none;" +
                 "opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s";
         let statusGone = 0;
-        const say = (text) => {
+        // Drawn here rather than by sayLine, since it floats over the cards.
+        status._saidPaint = (text) => {
             clearTimeout(statusGone);
             if (text) {
                 status.textContent = text;
@@ -17399,6 +17483,9 @@ export function setup(ctx, opts) {
                     status.textContent = "";
             }, noMotion() ? 0 : 200);
         };
+        // A short word that something was done goes by itself. Anything else
+        // goes at the next press, edit or key in the panel.
+        const say = (text, brief = false) => sayLine(status, text, brief, panel);
         // Opens the picker rather than resetting on the spot. There is no confirm
         // dialog in front of it: the picker itself is the confirmation,
         // it says what each part would change before anything happens, and what it
@@ -17410,11 +17497,10 @@ export function setup(ctx, opts) {
                 // Deleting presets is the one thing here that has already happened, so
                 // a line telling the user to press Save after only doing that would be
                 // telling them to save something that is not waiting on them.
-                say(done.settings
-                    ? "Reset in the panel. Press Save to keep it."
-                    : done.presets
-                        ? "Presets deleted."
-                        : "");
+                if (done.settings)
+                    say("Reset in the panel. Press Save to keep it.");
+                else
+                    say(done.presets ? "Presets deleted." : "", true);
             });
         });
         const save = btn("Save", true);
@@ -17432,11 +17518,7 @@ export function setup(ctx, opts) {
                     // A pick of a preset that holds the saved settings changes no
                     // setting, and is still kept.
                     keepPicks();
-                    say("These settings are already saved. Nothing changed.");
-                    setTimeout(() => {
-                        if (status.textContent === "These settings are already saved. Nothing changed.")
-                            say("");
-                    }, 2600);
+                    say("These settings are already saved. Nothing changed.", true);
                     return;
                 }
             }
@@ -17448,12 +17530,8 @@ export function setup(ctx, opts) {
                 log("problem", "settings could not be saved in this browser");
                 return;
             }
-            say("Saved. Takes effect on the next reply.");
+            say("Saved. Takes effect on the next reply.", true);
             log("setup", "settings saved");
-            setTimeout(() => {
-                if (status.textContent === "Saved. Takes effect on the next reply.")
-                    say("");
-            }, 2600);
         });
         actions.appendChild(status);
         actions.appendChild(reset);
@@ -18308,32 +18386,29 @@ export function setup(ctx, opts) {
                     "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
                 const test = btn("Test", false);
                 test.style.padding = "5px 12px";
-                const res = document.createElement("span");
-                res.style.cssText =
-                    "font-size:12px;min-height:16px;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+                // The answer is about the page as it was at the press, so it goes at
+                // the next press or edit in the row.
+                const res = saidLineEl("font-size:12px;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
                 test.addEventListener("click", () => {
                     const sel = input.value.trim();
                     if (!sel) {
-                        res.textContent = "type a selector first";
                         res.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+                        sayLine(res, "type a selector first", false, row);
                         return;
                     }
                     const state = selectorState(sel);
                     if (state === "invalid selector") {
-                        res.textContent = "that selector is not valid";
                         res.style.color = "var(--lumiverse-danger,#ef4444)";
+                        sayLine(res, "that selector is not valid", false, row);
                         return;
                     }
                     if (state === "match") {
-                        res.textContent = "match found";
                         res.style.color = "var(--lumiverse-success,#22c55e)";
+                        sayLine(res, "match found", false, row);
                         return;
                     }
-                    res.textContent =
-                        state === "match, not clickable right now"
-                            ? "found, but not clickable right now"
-                            : "no match right now";
                     res.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+                    sayLine(res, state === "match, not clickable right now" ? "found, but not clickable right now" : "no match right now", false, row);
                 });
                 const pick = btn("Pick it for me", false);
                 pick.style.padding = "5px 12px";
@@ -18736,9 +18811,7 @@ export function setup(ctx, opts) {
             "Never touched by any of this: your chats, your replies and your characters. " +
                 "Auto Retry only ever reads replies, and a reset does not go near them. " +
                 "Your saved presets are kept too unless you tick the box above, and that one deletes them straight away rather than waiting for Save.";
-        const status = document.createElement("div");
-        status.style.cssText =
-            "flex:none;font-size:12px;line-height:1.4;min-height:1em;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+        const status = saidLineEl("flex:none;font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
         const row = document.createElement("div");
         row.style.cssText =
             "display:flex;justify-content:flex-end;gap:8px;flex:none;flex-wrap:wrap";
@@ -18779,7 +18852,7 @@ export function setup(ctx, opts) {
             for (const c of checks)
                 if (!c.input.disabled)
                     c.input.checked = true;
-            status.textContent = "";
+            sayLine(status, "", false, box);
         });
         cancel.addEventListener("click", close);
         // ---- the confirmation step ----
@@ -18899,18 +18972,18 @@ export function setup(ctx, opts) {
         };
         back.addEventListener("click", () => {
             freeze(false);
-            status.textContent = "";
+            sayLine(status, "", false, box);
             focusQuietly(go);
         });
         go.addEventListener("click", () => {
             const ids = chosen();
             if (!ids.length && !presetCb.checked) {
-                status.textContent = "Tick at least one part to reset.";
+                sayLine(status, "Tick at least one part to reset.", false, box);
                 return;
             }
             confirmText.textContent = describe(ids, presetCb.checked);
             dressConfirm(presetCb.checked);
-            status.textContent = "";
+            sayLine(status, "", false, box);
             freeze(true);
             // The safe one is where the finger already is, so a second tap in the
             // same place goes back rather than through.
@@ -19112,18 +19185,10 @@ export function setup(ctx, opts) {
             sel.style.width = "100%";
             sel.addEventListener("change", () => {
                 const v = coerce("pick", sel.value, CONFIG[key], f);
-                if (saveOneSetting(key, v)) {
-                    if (said.getAttribute("data-ar-why") === "save") {
-                        said.textContent = "";
-                        said.style.display = "none";
-                        said.removeAttribute("data-ar-why");
-                    }
+                if (saveOneSetting(key, v))
                     return;
-                }
                 // Nothing else on screen says a choice was not kept.
-                said.textContent = "This choice is used for now, but this browser could not save it. Check that it is not blocking site data.";
-                said.style.display = "block";
-                said.setAttribute("data-ar-why", "save");
+                sayLine(said, "This choice is used for now, but this browser could not save it. Check that it is not blocking site data.", false, box);
                 log("problem", "a choice in the Retry with a note box could not be saved in this browser");
             });
             wrap.appendChild(name);
@@ -19133,10 +19198,10 @@ export function setup(ctx, opts) {
         picks.appendChild(pick("handNoteRole"));
         picks.appendChild(pick("handNotePlacement"));
         // What stopped the retry, when something did. Said here, next to the
-        // note, since the dialog stays open for another try.
-        const said = document.createElement("div");
+        // note, since the dialog stays open for another try. It goes at the next
+        // press or edit in the dialog.
+        const said = saidLineEl("flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-warning,#f59e0b)");
         said.setAttribute("role", "status");
-        said.style.cssText = "display:none;flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-warning,#f59e0b)";
         const row = document.createElement("div");
         row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;flex:none;flex-wrap:wrap";
         const cancel = btn("Cancel", false);
@@ -19175,9 +19240,7 @@ export function setup(ctx, opts) {
                 close();
                 return;
             }
-            said.textContent = why;
-            said.style.display = "block";
-            said.removeAttribute("data-ar-why");
+            sayLine(said, why, false, box);
         });
         // A press that started outside the box and ended outside it closes the
         // dialog. One that started inside, such as a drag to select text, does not.

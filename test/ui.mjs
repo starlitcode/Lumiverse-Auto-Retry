@@ -15533,7 +15533,7 @@ for (const [label, w, h, touch] of [["small phone", 360, 640, true], ["phone", 3
     await page.evaluate(() => Array.from(document.querySelectorAll("#modal button")).find((b) => b.textContent.trim() === "Save").click());
     await page.waitForTimeout(400);
     const after = await read();
-    await page.waitForTimeout(2800);
+    await page.waitForTimeout(4400);
     const later = await read();
     return { before, after, later };
   });
@@ -18320,6 +18320,122 @@ console.log("\na notification that comes while the page is away waits for it");
   check("and it is sent when the page is back", /muted/i.test(out.shown), out.shown || "nothing");
   check("no page errors", errors.length === 0, errors.join(" | "));
   await page.close();
+}
+
+// A line that says how a press went goes once it stops being true. A short
+// word that something was done goes by itself after about four seconds. Any
+// other line goes at the next press or edit in its part of the panel, and its
+// space closes over several frames rather than in one step.
+console.log("\nresult lines go away");
+for (const [label, viewport, touch] of [["phone", { width: 390, height: 844 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+  const { out, errors } = await inPanel(browser, { viewport, touch, settings: { retryOnRefusal: true, refusalNote: true } }, async (page) => {
+    const press = (sel) => (touch ? page.tap(sel) : page.click(sel));
+    await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let k = 0; k < 2; k++) {
+        for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+        await wait(260);
+      }
+    });
+    // Found by its words inside its part of the panel, so a build that
+    // never marked the line is read the same way.
+    const line = (within, words) => page.evaluate(({ within, words }) => {
+      const box = document.querySelector(within);
+      const n = box && [...box.querySelectorAll("div,span")].find((x) => !x.children.length && new RegExp(words).test(x.textContent || ""));
+      if (!n) return { there: false, shown: false };
+      return { there: true, text: (n.textContent || "").trim(), shown: n.style.display !== "none" && n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0 };
+    }, { within, words });
+    const mark = (sel, name) => page.evaluate(({ sel, name }) => {
+      const n = [...document.querySelectorAll(sel)].find((b) => b.textContent.trim() === name);
+      if (n) n.setAttribute("data-test-press", name);
+      return !!n;
+    }, { sel, name });
+    const res = {};
+    // The presets bar: Save as new with a name is a short word.
+    const bar = '[data-ar-presets="notes"]';
+    await page.evaluate((bar) => document.querySelector(bar + " input[type=text]").scrollIntoView({ block: "center" }), bar);
+    await page.fill(bar + " input[type=text]", "Harbor set");
+    await mark(bar + " button", "Save as new");
+    await press('[data-test-press="Save as new"]');
+    await page.waitForTimeout(400);
+    res.saved = await line(bar, "^Saved current settings");
+    await page.waitForTimeout(4200);
+    res.savedLater = await line(bar, "^Saved current settings");
+    // With no name, it says so until the next edit in the bar.
+    await page.evaluate((bar) => document.querySelector(bar + " select").scrollIntoView({ block: "center" }), bar);
+    await press('[data-test-press="Save as new"]');
+    await page.waitForTimeout(400);
+    res.noName = await line(bar, "^Type a name first");
+    await page.waitForTimeout(4200);
+    res.noNameLater = await line(bar, "^Type a name first");
+    // The space closes over several frames when the name box is pressed.
+    const heights = page.evaluate(async (bar) => {
+      const n = [...document.querySelectorAll(bar + " div")].find((x) => !x.children.length && /^Type a name first/.test(x.textContent || ""));
+      const out = [];
+      const t0 = performance.now();
+      while (performance.now() - t0 < 500) {
+        out.push(n.style.display === "none" ? 0 : n.getBoundingClientRect().height);
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return out;
+    }, bar);
+    await press(bar + " input[type=text]");
+    res.closing = await heights;
+    res.noNameAfter = await line(bar, "^Type a name first");
+    // Check this text: the answer stays until the box is edited.
+    const tester = "#modal";
+    await mark("#modal button", "Check this text");
+    await page.evaluate(() => document.querySelector('[data-test-press="Check this text"]').scrollIntoView({ block: "center" }));
+    await press('[data-test-press="Check this text"]');
+    await page.waitForTimeout(400);
+    res.empty = await line(tester, "^Paste some reply text first");
+    await page.waitForTimeout(4200);
+    res.emptyLater = await line(tester, "^Paste some reply text first");
+    await press('textarea[aria-label="Reply text to test for a refusal"]');
+    await page.keyboard.type("I c");
+    await page.waitForTimeout(400);
+    res.emptyAfter = await line(tester, "^Paste some reply text first");
+    // Save with nothing changed floats a short word above the buttons.
+    await mark("#modal button", "Save");
+    await press('[data-test-press="Save"]');
+    await page.waitForTimeout(300);
+    res.save = await page.evaluate(() => (document.querySelector("[data-ar-save-status]").textContent || "").trim());
+    await page.waitForTimeout(4300);
+    res.saveLater = await page.evaluate(() => (document.querySelector("[data-ar-save-status]").textContent || "").trim());
+    return res;
+  });
+  check(label + ": Save as new says it saved (" + JSON.stringify(out.saved) + ")", out.saved.shown && /^Saved current settings as: Harbor set\.$/.test(out.saved.text));
+  check(label + ": and that goes by itself after a few seconds (" + JSON.stringify(out.savedLater) + ")", !out.savedLater.shown);
+  check(label + ": a line that asks for a name stays while nothing is done (" + JSON.stringify(out.noNameLater) + ")", out.noName.shown && out.noNameLater.shown && /Type a name first/.test(out.noNameLater.text));
+  check(label + ": and goes at the next press in the bar (" + JSON.stringify(out.noNameAfter) + ")", !out.noNameAfter.shown);
+  const steps = out.closing.filter((h, i) => i > 0 && h !== out.closing[i - 1]).length;
+  check(label + ": its space closes over several frames (" + JSON.stringify(out.closing.map((h) => Math.round(h))) + ")", out.closing[0] > 0 && out.closing[out.closing.length - 1] === 0 && steps >= 3);
+  check(label + ": the answer under Check this text stays until the box is edited (" + JSON.stringify([out.empty, out.emptyLater, out.emptyAfter]) + ")", out.empty.shown && out.emptyLater.shown && !out.emptyAfter.shown);
+  check(label + ": Save's short word goes by itself (" + JSON.stringify([out.save, out.saveLater]) + ")", /already saved/.test(out.save) && out.saveLater === "");
+  check(label + ": no console errors", errors.length === 0, errors);
+}
+{
+  const { out, errors } = await inPanel(browser, { viewport: { width: 390, height: 844 }, touch: true, settings: { retryOnRefusal: true, refusalNote: true, reduceMotion: true } }, async (page) => {
+    await page.evaluate(async () => {
+      for (let k = 0; k < 2; k++) {
+        for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+        await new Promise((r) => setTimeout(r, 260));
+      }
+      const b = [...document.querySelectorAll('[data-ar-presets="notes"] button')].find((x) => x.textContent.trim() === "Save as new");
+      b.setAttribute("data-test-press", "1");
+      b.scrollIntoView({ block: "center" });
+    });
+    await page.tap('[data-test-press="1"]');
+    await page.waitForTimeout(400);
+    await page.tap('[data-ar-presets="notes"] input[type=text]');
+    await page.waitForTimeout(40);
+    return page.evaluate(() => {
+      const n = [...document.querySelectorAll('[data-ar-presets="notes"] div')].find((x) => !x.children.length && /^Type a name first/.test(x.textContent || ""));
+      return n ? n.style.display : "no line";
+    });
+  });
+  check("with Reduce motion the line goes at once (" + out + ")", out === "none");
+  check("with Reduce motion: no console errors", errors.length === 0, errors);
 }
 
 console.log("\nevery description belongs to its own row");
