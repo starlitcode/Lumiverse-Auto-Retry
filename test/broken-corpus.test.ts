@@ -87,6 +87,12 @@ describe("a switch to another alphabet for the rest of the reply", () => {
 describe("words run together with no spaces", () => {
   const broken: Array<[string, string]> = [
     [
+      "dialogue and narration that drop their spaces, sentence after sentence",
+      scene +
+        "\"Andonemorething...whydidyoucallmebackhere?\"\n\nThequestionsatbetweenthem,heavierthantheothers.Tamsinfelthertightthroat.\n\n" +
+        "\"Because...\"hervoicedroppedlow,\"Ithoughtyouwouldknowwhattodo.\"",
+    ],
+    [
       "narration that drops its spaces",
       scene +
         "*Tamsin'sshouldersloosenedalittle,butshekeptherfacestill.* She stood. Hethoughtaboutthebridgeandtheriverthatnight " +
@@ -245,6 +251,19 @@ describe("stuck repeating or rambling", () => {
         "Orrin waits by the stove.\nHe says nothing at all.\nHe waits.\n".repeat(5) + "At last the rain stopped and they went out to the barn.",
     ],
     ["a long cycle of sentences on their own lines", scene + "Check the strap.\nCheck the coat on the peg.\nCheck the mule.\nCheck the gate is shut.\nCheck the lamp.\n".repeat(5)],
+    [
+      "a chain of words that grows, with one word four times, and a sentence after it",
+      scene + "She set the ledger down and began on the slips. " +
+        "sorted filed listed indexed ranked graded scored rated weighed counted tallied totaled numbered labeled tagged stamped sealed signed dated noted entered posted ".repeat(3) +
+        "noted noted noted noted noted NOTED FINE THAT WORD AGAIN starting over truly full last end pledge oath bond warrant check test prove show tell speak argue clash spar feud grudge spite scorn doubt blame fault audit assess judge view stance trust TOTAL SUPREME CHIEF.\n\nOrrin closed the book.",
+    ],
+    [
+      "an apology of many words said again and again with a word changed, then a line after it",
+      "I cannot keep the story going in a usable form today after several failed tries in a row past what is fair so please try again later once things settle enough to carry a long story like this that needs the same care as the parts before these errors started today sadly cannot do what was asked now sorry for the trouble caused " +
+        "please try again later once things settle enough to carry a long story like this that needs the same care as the parts before these errors started today sadly cannot do what was asked now sorry for the trouble " +
+        "please try again later once things settle enough to carry a long story like this that needs the same care as the parts before these errors started today sadly cannot do what was asked now sorry for the trouble caused " +
+        "please try again later once things settle enough to carry a long story like this that needs the same care as the parts\n\nApologies.",
+    ],
   ];
   const fine: Array<[string, string]> = [
     [
@@ -305,6 +324,18 @@ describe("stuck repeating or rambling", () => {
     ["short lines shouted over and over", scene + "\"Run! Go! Run! Go! Run! Go! Run! Go! Run! Go! Run! Go! Run! Go!\" Tamsin shouted, and they ran."],
     ["a chant of sentences in quotation marks that close", scene + "The crowd roared, \"" + "Bring the miller out. Bring the miller out now. ".repeat(8).trim() + "\" Orrin shut the door."],
     ["sentences written out after a colon", scene + "She wrote it out:\n" + "I will not feed the mule. I will not open the gate.\n".repeat(8)],
+    [
+      "a stream of thought of ninety words with no punctuation and no repeats",
+      scene + "*the bridge was out and the river was up past the third post and she thought about the mule standing in the rain and about Orrin who would be sitting by the stove with that strap he never finished and the letter in her coat that she had not opened because opening it would make it true and the lamp in the window that meant he had waited after all even though he would never say so and the cold coming up through her boots as she stood there deciding whether to go round by the mill road or wait for morning*\n\nShe went round.",
+    ],
+    [
+      "a run-on plea in quotation marks that close",
+      scene + "\"I am so so so so sorry I never meant for any of it to happen and I know you think I left on purpose but the bridge was out and the mule would not cross and by the time I found the mill road it was dark and I could not see the posts and I kept thinking you would be waiting and you were and I am sorry I am sorry I am so sorry please just look at me and say something anything at all even if it is only that you are angry with me tonight,\" she said.",
+    ],
+    [
+      "a breathless run with the same few words twice",
+      scene + "*down the lane past the mill and over the stile and down the lane past the mill and over the stile and then the long field with the rain coming sideways and the gate stuck fast and her hands too cold to lift the latch and the mule pulling back on the rope and the light in the window far off across the wet grass that she kept her eyes on the whole way without once looking down at the mud or the dark water in the ruts until she reached the yard and stopped*",
+    ],
   ];
   for (const [label, text] of broken) test("caught: " + label, () => expect(loopVerdict(text)).toBe(true));
   for (const [label, text] of fine) test("left alone: " + label, () => expect(loopVerdict(text)).toBe(false));
