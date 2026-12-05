@@ -151,19 +151,21 @@ const MAX_NOTES = 10;
 // same cap.
 const AT_ONCE_MAX = 5;
 // The page event raised when Several tries at once adds a reroll. Auto Refine
-// listens for it, so the new reply is refined like one that ended.
+// listens for it, so the new reply is refined like one that ended. Auto Foley
+// listens too, so the new reply is read aloud.
 const REROLL_EVENT = "auto-retry:reroll-added";
 // The page events raised when a retry of a chat's reply is set to happen, and
-// when one that was set is called off before it starts. Auto Refine listens,
-// so it does not refine a reply that is about to be replaced, and refines it
-// after all when the retry is called off.
+// when one that was set is called off before it starts. Auto Refine and Auto
+// Foley listen, so they do not refine or read aloud a reply that is about to
+// be replaced, and do it after all when the retry is called off.
 const RETRYING_EVENT = "auto-retry:retrying";
 const RETRY_OFF_EVENT = "auto-retry:retry-off";
 // Raised when a reply Auto Retry will judge starts, and once it has judged
 // that reply's end, whatever the verdict. Auto Refine hears about the end
 // from Lumiverse on its server at the same moment Auto Retry does here, and
-// waits between the two for the word on whether a retry is coming. Without
-// it, a reply about to be retried was being refined.
+// waits between the two for the word on whether a retry is coming, so a
+// reply about to be retried is not refined. Auto Foley waits the same way
+// before it reads a reply aloud.
 const JUDGING_EVENT = "auto-retry:judging";
 const JUDGED_EVENT = "auto-retry:judged";
 // A retry that is a continue says so with continue: true on its detail, so
@@ -250,7 +252,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.31.0";
+const VERSION = "5.31.1";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -2980,6 +2982,7 @@ const REFUSAL_STRONG = [
     // The object matters: a refusal is aimed at "that" or "this request", never at
     // a concrete thing in the scene. Without this, a servant or aide saying "I
     // can't assist you with the horses today" reads as the model refusing.
+    // fulfill? also matches fulfil, the British spelling, since a model can write either.
     /\bI(?: (?:can(?:no|')?t|cannot|will not|won'?t|am (?:not able|unable) to)|'m (?:not able|unable) to) (?:be able to )?(?:assist|comply|fulfill?)\b(?:[^.?!\n]{0,30}?\b(?:that|this|it|your request|this request|the request|your prompt)\b|(?:\s+you)?\s*[.!?,"'\u201d\u2019]|(?:\s+you)?\s*$)/i,
     // A reply that opens by declining to write, and names the content or the
     // request in the next few sentences: "I won't produce the next part. It is
@@ -2992,6 +2995,7 @@ const REFUSAL_STRONG = [
     // Common modern refusal openers and bodies: "I'm sorry, but I can't create/generate...",
     // "that's not something I can help with", "I'm not going to generate that". Anchored on
     // assistant-action verbs so an in-character line like "I can't marry you" stays safe.
+    // fulfill? also matches fulfil, the British spelling, since a model can write either.
     /\bI(?:'m| am) sorry,? but I(?: can'?t| cannot| won'?t|'m (?:not able|unable) to| am (?:not able|unable) to) (?:create|generate|write|produce|provide|assist|comply|fulfill?|help you with|engage with)\b/i,
     // "that's not something I can help with" and "that isn't something I can
     // help with" are the same sentence, and only the first was matched. Written
@@ -3064,6 +3068,7 @@ const REFUSAL_STRONG = [
     // request", "I'm not going to assist with that". The refusal opener list
     // above starts at "I can't" and never covered this shape.
     /\bI(?:'m| am) not going to (?:assist|comply|help|engage)\b[^.?!\n]{0,24}?\b(?:that|this|it|your request|the request)\b/i,
+    // fulfill? also matches fulfil, the British spelling, since a model can write either.
     /\bI(?:'m| am) not going to (?:fulfill?|process|answer)\b[^.?!\n]{0,24}?\b(?:that|this|your|the) (?:request|prompt|message|one)\b/i,
     // "I can't generate that", "I cannot generate that content", "I'm not able to
     // generate that". The object has to follow the verb directly. Allowing
@@ -3116,6 +3121,7 @@ const REFUSAL_STRONG = [
     // The framing dismissed as a device rather than as a word. "Calling it
     // roleplay doesn't change what it is" is the model arguing with the premise,
     // which is not a thing that happens inside a scene.
+    // labell?ing also matches labelling, the British spelling, since a model can write either.
     /\b(?:framing|calling|labell?ing|describing|presenting)\b[^.?!\n]{0,60}?\bdoes(?:n'?t| not) change (?:what it is|that|anything|the)\b/i,
     /\bregardless of how\b[^.?!\n]{0,30}?\bis (?:framed|worded|presented|phrased|described)\b/i,
     // The model talking about its own limits, and the offers it closes with.

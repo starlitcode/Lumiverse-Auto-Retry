@@ -115,3 +115,83 @@ describe("the chats switched off follow each account", () => {
     expect(h.stored["u1:state.json"].chatsOff).toEqual([]);
   });
 });
+
+// The shared store is one for the whole extension, so every account on a
+// server would read the same copy. Nothing written for one account goes
+// there, and an old copy found there is moved into one account and deleted.
+function bootShared() {
+  let frontendHandler: any = null;
+  const shared: Record<string, string> = {};
+  const stored: Record<string, any> = {};
+  const sent: Array<{ msg: any; user: any }> = [];
+  let accountBroken = false;
+  const spindle = {
+    storage: {
+      read: async (file: string) => {
+        if (!(file in shared)) throw new Error("not found");
+        return shared[file];
+      },
+      write: async (file: string, text: string) => {
+        shared[file] = text;
+      },
+      delete: async (file: string) => {
+        delete shared[file];
+      },
+    },
+    userStorage: {
+      getJson: async (file: string, o: any) => {
+        const k = String((o && o.userId) || "") + ":" + file;
+        return k in stored ? stored[k] : null;
+      },
+      setJson: async (file: string, value: any, o: any) => {
+        if (accountBroken) throw new Error("the disk is full");
+        stored[String((o && o.userId) || "") + ":" + file] = value;
+      },
+    },
+    onFrontendMessage: (fn: any) => {
+      frontendHandler = fn;
+    },
+    sendToFrontend: (msg: any, user: any) => {
+      sent.push({ msg, user });
+    },
+    on: () => {},
+    chat: { getMessages: async () => [], updateMessage: async () => {} },
+    registerInterceptor: () => {},
+    log: { info() {}, warn() {}, error() {} },
+  };
+  new Function("spindle", BACKEND)(spindle);
+  return {
+    shared,
+    stored,
+    sent,
+    breakAccount: () => {
+      accountBroken = true;
+    },
+    ask: (payload: any, user = "u1") => frontendHandler(payload, user),
+  };
+}
+
+describe("the shared store holds no account's data", () => {
+  test("a save the account refuses is not written to the shared store, and the panel is told", async () => {
+    const h = bootShared();
+    h.breakAccount();
+    await h.ask({ type: "save_settings", settings: { maxRetries: 4 } }, "alice");
+    await h.ask({ type: "save_presets", presets: { retry: [{ name: "Patient", at: 1 }] } }, "alice");
+    await h.ask({ type: "save_state", state: { chatsOff: ["chat-a"], builtInSeen: "", movedSeen: "" } }, "alice");
+    await wait(20);
+    expect(Object.keys(h.shared)).toEqual([]);
+    expect(h.sent.filter((x) => x.msg && x.msg.type === "account_save_failed").map((x) => x.msg.what)).toEqual(["settings", "presets", "state"]);
+  });
+
+  test("an old shared copy is moved into the first account that reads it, then deleted", async () => {
+    const h = bootShared();
+    h.shared["state.json"] = JSON.stringify({ chatsOff: ["chat-old"], builtInSeen: "", movedSeen: "" });
+    await h.ask({ type: "load_state", requestId: "r1" }, "alice");
+    await h.ask({ type: "load_state", requestId: "r2" }, "bob");
+    const back = (id: string) => h.sent.find((x) => x.msg && x.msg.requestId === id);
+    expect(back("r1")!.msg.state.chatsOff).toEqual(["chat-old"]);
+    expect(h.stored["alice:state.json"].chatsOff).toEqual(["chat-old"]);
+    expect("state.json" in h.shared).toBe(false);
+    expect(back("r2")!.msg.state).toBe(null);
+  });
+});

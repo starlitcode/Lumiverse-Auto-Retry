@@ -70,9 +70,9 @@ else
 fi
 
 # What the browser checks will find when they run. They are the one tier that
-# needs something outside the repo, and the two ways they go wrong are quiet
-# ones: Playwright absent, which skips them, or a browser present under a name
-# Playwright does not look for, which used to skip them too. Said here so the
+# needs something outside the repo, and the two ways they go wrong print no
+# error: Playwright absent, which skips them, or a browser present under a name
+# Playwright does not look for. Said here so the
 # answer is known before a run rather than guessed at after one.
 if [ -f test/ui.mjs ]; then
   if bun -e 'import("playwright").then(()=>process.exit(0)).catch(()=>process.exit(1))' 2>/dev/null; then
@@ -110,7 +110,7 @@ if [ -z "${TZ:-}" ]; then
 fi
 
 # Lumiverse's own source, for checking how the host really behaves and for
-# scripts/engine-themes.ts. Shallow, outside the repo, and skipped quietly when
+# scripts/engine-themes.ts. Shallow, outside the repo, and skipped with a warning when
 # GitHub cannot be reached.
 lumi="${LUMIVERSE_SRC:-${HOME:-/root}/lumiverse-src}"
 if [ ! -d "$lumi/.git" ]; then

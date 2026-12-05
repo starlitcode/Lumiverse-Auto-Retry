@@ -4,7 +4,7 @@
 
 # Auto Retry
 
-A Lumiverse extension. It re-runs an AI reply when it fails, comes back empty, stalls partway, gets cut off mid-sentence, or refuses by mistake, so you do not have to catch it and press regenerate yourself.
+A Lumiverse extension. It re-runs an AI reply when it fails, comes back empty, stalls partway, or refuses by mistake. It finishes a reply that gets cut off mid-sentence. You do not have to catch it and press regenerate yourself.
 
 ## What it does
 
