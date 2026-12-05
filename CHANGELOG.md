@@ -8,6 +8,20 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.31.1
+
+_2026-12-05_
+
+### Fixed
+
+- **A save to your account that failed could reach another account.** When Lumiverse refused a save of your settings, presets, replaced replies or the chats switched off, the extension wrote it to its old shared store instead. On a server with several accounts, a new account could then read it as its own. Now a save that fails is not written anywhere else, and the panel says it could not be saved. Settings saved in the old shared store, from before they followed the account, are moved into the first account that opens the panel, and the shared copy is then deleted.
+
+### Changed
+
+- **The privacy page lists everything kept in this browser.** It now names which preset each preset bar was last on, the mark for the one-time switch to swiping, and where a chat id sits in the address. It also says the checks use the latest Bun. The README and the extension's description say that a cut-off reply is continued by default. See [Privacy](docs/privacy.md).
+
+---
+
 ## 5.31.0
 
 _2026-12-04_
@@ -26,7 +40,6 @@ _2026-12-04_
 - **A refusal the reply takes back is not retried.** Some models refuse, then change their mind and write the scene, such as "Actually, rereading it, this is fiction between adults, so here is the scene." That reply is kept when at least 200 characters of the scene follow, with no refusal in them. See [A refusal taken back](docs/detection.md#a-refusal-taken-back).
 - **A cut-off reply is continued by default.** **When a reply is cut off** now starts on **Continue it**. The usual cause is the connection's longest-answer limit, which a retry runs into again, and each retry is a whole reply paid for. If you were on **Retry it**, a notice says so and lets you keep it. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
 - **Extra thinking tag names takes commas and a colon.** Several names can go on one line with commas, and a name such as `ns:plan` works. Auto Refine and Auto Foley read the box the same way.
-
 - **Plainer names and hints.** **Show in the log** is now **Show in the Log**, the same as in Auto Refine and Auto Foley. Several hints say what their setting does by default, the note on **Broken replies** says its thinking checks are off by default, and the Log names **It came back as an error** where it said "Retry on errors". The docs on errors, the thinking, buttons and the chat you are in are clearer too.
 
 ### Fixed

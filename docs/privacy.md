@@ -91,7 +91,7 @@ What it reads, and for how long:
 - **Each reply**, to run its checks. It does not keep a copy.
 - **The text of a reply while it streams**, because some versions of Lumiverse do not include the finished reply when it ends. This copy is dropped when the reply ends or is stopped.
 - **The reply on screen when a reply starts.** It keeps only a fingerprint: a length and a number worked out from the characters. That is enough to tell if it changed, and useless for anything else. It is dropped when the reply ends.
-- **The address in your browser**, to check one thing: does it still contain the id of the chat you are in. The answer is yes or no. The address is not stored or sent anywhere.
+- **The address in your browser**, to check one thing: does it still contain the id of the chat you are in. The answer is yes or no. The address is never sent anywhere. The browser keeps only where a chat id sits in the address: its place, and the part of the address just before it. It keeps no chat id and no whole address.
 
 ## What it keeps
 
@@ -101,9 +101,14 @@ What it reads, and for how long:
 - the chats you switched Auto Retry off in, as chat ids only: no titles and no text
 - which built-in note sets and which changed defaults you have already been told about, as two short marks
 
-**In this browser only:** where you left the on-screen panel and the floating button, their size, and which tab was open. A phone and a computer need different places.
+**In this browser only:**
 
-The chat ids, the marks and the panel's place are not in an export. A chat id means nothing on another account, and a screen position means nothing on another device.
+- where you left the on-screen panel and the floating button, their size, and which tab was open. A phone and a computer need different places.
+- which preset each preset bar was last on
+- a mark that the one-time switch to swiping has happened
+- where a chat id sits in the address, as above
+
+The chat ids, the marks and what is kept in this browser only are not in an export. A chat id means nothing on another account, and a screen position means nothing on another device.
 
 **In memory only, gone when you close the tab:**
 
@@ -145,7 +150,7 @@ The rest of the repo is for working on the extension and never reaches your brow
 - `test/` only runs when a developer runs `bun run check`.
 - `setup.sh` prepares a developer's machine. Nothing runs it when you install.
 - `docs/` is these pages.
-- `.github/workflows/` runs the checks on pull requests. Its actions are pinned to exact versions, and it keeps no credentials in the build.
+- `.github/workflows/` runs the checks on pull requests. Its actions are pinned to exact versions. Bun is the latest release. It keeps no credentials in the build.
 
 The checks rebuild `dist/` from `src/` on every push to `testing` or `stable`, and on every pull request, and fail if it differs, so the files you read always match the source.
 

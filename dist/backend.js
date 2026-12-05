@@ -34,7 +34,7 @@
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.31.0';
+const VERSION = '5.31.1';
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
 // follow the user between devices. The browser copy is a fast local cache, not
@@ -80,14 +80,24 @@ async function readUserJson(file, userId) {
         }
         if (legacy != null) {
             // Read again from the old store next time, so a failed move is not lost.
+            // Once it is in this account, the shared copy is deleted, so no other
+            // account on the same server reads it as its own.
+            let moved = false;
             try {
                 await spindle.userStorage.setJson(file, legacy, { userId: userId });
+                moved = true;
             }
             catch (e) {
                 try {
                     spindle.log.warn('auto-retry: could not move ' + file + ' to the account, so it is read from the old store for now: ' + ((e && e.message) || String(e)));
                 }
                 catch (__) { }
+            }
+            if (moved) {
+                try {
+                    await spindle.storage.delete(file);
+                }
+                catch (_) { }
             }
         }
         return legacy;
@@ -99,13 +109,14 @@ async function readUserJson(file, userId) {
         return null;
     }
 }
+// Writes this user's copy. While account storage exists, a write that fails
+// throws, and the caller tells the panel. It is never written to the shared
+// store instead: that store is one for the whole extension, so another
+// account could read it.
 async function writeUserJson(file, value, userId) {
     if (hasUserStorage()) {
-        try {
-            await spindle.userStorage.setJson(file, value, { userId: userId });
-            return;
-        }
-        catch (_) { /* fall through so a save is never lost with no message */ }
+        await spindle.userStorage.setJson(file, value, { userId: userId });
+        return;
     }
     await spindle.storage.write(file, JSON.stringify(value));
 }
@@ -720,14 +731,14 @@ function keepPrompt(messages, context, userId) {
     }
     catch (_) { /* keeping a copy must never cost anyone their generation */ }
 }
-// What went wrong, in words a user can act on. A host error can be a string,
-// an Error, or an object with the message further in.
 // Lumiverse installs an extension as Personal, for the account that
 // installed it, or as Operator, for every account. A Personal one is refused
 // for every other account, with one of these messages. Auto Refine and Auto
 // Foley say the same.
 const PERSONAL_INSTALL = /user-scoped|cannot access this user context|Extension owner is not set/i;
 const PERSONAL_WORDS = 'Auto Retry is installed as Personal, so Lumiverse lets only the account that installed it use it. Ask whoever runs Lumiverse to install it as Operator, under Extensions, so every account can use it';
+// What went wrong, in words a user can act on. A host error can be a string,
+// an Error, or an object with the message further in.
 function sayError(e) {
     if (!e)
         return 'no reason was given';
@@ -1000,7 +1011,8 @@ function stopAtOnce(requestId, userId) {
 // your message as a new reply when the turn saved none, and is shown. The
 // chat is read again first: if a message was sent or the reply deleted while
 // the tries were out, the reply is not put on the wrong message. The message
-// it landed on is handed back, so Auto Refine can be told which one it is.
+// it landed on is handed back, so Auto Refine and Auto Foley can be told
+// which one it is.
 async function addReroll(payload) {
     const chatId = payload.chatId ? String(payload.chatId) : '';
     const text = String(payload.text == null ? '' : payload.text);
