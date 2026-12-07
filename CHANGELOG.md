@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.31.2
+
+_2026-12-07_
+
+### Fixed
+
+- **A finished reply with a broken tag whose name has "_" in it is no longer called cut off.** Before a reply is checked, its tags are taken out. A broken tag, such as `<camp_log note="dusk>` with a quotation mark that never closes, was left in when its name had "_" in it. Its quotation mark then read as speech left open, so a finished reply could be retried as cut off. A tag name is now read as Lumiverse reads one: a letter, then letters, digits, "_", ":" or "-".
+
+---
+
 ## 5.31.1
 
 _2026-12-05_

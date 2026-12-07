@@ -39,6 +39,12 @@ const FINISHED: Array<[string, string]> = [
   ["mood gauge", "Mood: ***\nShe said nothing else that night."],
   ["code block", "Here is the cipher:\n\n```\nXHFF QB\n```"],
   // Color markup another extension draws as color, ending the reply.
+  // A tracker in a tag of its own, named with "_", which Lumiverse reads as
+  // a tag like any other.
+  ["a tracker in a tag with _ in its name", "Bram shut the gate behind him.\n\n<gate_log>\nday: 4 | quiet\n</gate_log>"],
+  // The same, broken, with a quotation mark that never closes. The tag is
+  // taken out whole, so its quotation mark is not read as speech left open.
+  ["a broken tag with _ in its name", 'Wren set the cup down.\n<camp_log note="dusk>Day four, all quiet.</camp_log>'],
   ["dialogue in a font tag", 'Pell set the lamp down. <font color="#5a8fd0">"We leave at dawn."</font>'],
   ["dialogue in a [color] mark", 'Pell set the lamp down. [color=#5a8fd0]"We leave at dawn."[/color]'],
   ["dialogue in an escaped font tag", 'Pell set the lamp down. &lt;font color="#5a8fd0"&gt;"We leave at dawn."&lt;/font&gt;'],

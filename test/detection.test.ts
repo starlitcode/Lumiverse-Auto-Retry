@@ -2163,6 +2163,12 @@ describe("a short reply is measured by its words, not its tags", () => {
     expect(T.stripMarkup("He froze. <i>Then</i> he ran.")).toBe("He froze. Then he ran.");
   });
 
+  test("a tag with _ or : in its name is a tag too, as Lumiverse reads it", () => {
+    expect(T.stripMarkup("He froze. <gate_log>Then</gate_log> he <x:em>ran</x:em>.")).toBe("He froze. Then he ran.");
+    // Broken, with a quotation mark that never closes.
+    expect(T.stripMarkup('<gate_log note="dusk>He ran.')).toBe("He ran.");
+  });
+
   test("prose that merely looks like a tag is kept", () => {
     expect(T.stripMarkup("she was 3 < 4 and glad")).toBe("she was 3 < 4 and glad");
   });
