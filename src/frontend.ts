@@ -258,7 +258,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.31.1";
+const VERSION = "5.31.2";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -1559,7 +1559,8 @@ const SCHEMA: Group[] = [
 // between an opening and a closing tag are the reply and stay exactly as they
 // are. Kept narrow on purpose so a stray "<" typed in a scene is left alone:
 // it has to look like a real tag, name and all, before anything is dropped.
-// A quoted attribute value may itself contain ">", so quoted runs are skipped
+// A tag name is read as Lumiverse reads one: a letter, then letters, digits,
+// "_", ":" or "-". A quoted attribute value may itself contain ">", so quoted runs are skipped
 // rather than ending the tag at the first ">". Stopping early leaves the tail
 // of the tag behind, and a stray quotation mark in it reads as dialogue opened
 // and never closed.
@@ -1567,7 +1568,7 @@ const SCHEMA: Group[] = [
 // The three branches cannot match the same first character, so there is nothing
 // to backtrack between, and the repetition is capped against pathological
 // input.
-const HTML_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:"[^"]*"|'[^']*'|[^'">]){0,400}>/g;
+const HTML_TAG = /<\/?[a-zA-Z][\w:-]*(?:"[^"]*"|'[^']*'|[^'">]){0,400}>/g;
 
 // Also what a length check measures: a line of dialogue wrapped in
 // <font color="#ffff00"> carries about thirty characters of markup around what
@@ -1580,7 +1581,7 @@ const HTML_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:"[^"]*"|'[^']*'|[^'">]){0,400}>/g;
 // removes any tag that still holds a quotation mark, up to its first ">". The
 // well-formed tags are gone by then, so what is left is broken. It needs a
 // quotation mark inside, so prose such as "3 < 4 and 5 > 2" is kept.
-const BROKEN_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*\s[^<>"']{0,200}["'][^<>]{0,400}>/g;
+const BROKEN_TAG = /<\/?[a-zA-Z][\w:-]*\s[^<>"']{0,200}["'][^<>]{0,400}>/g;
 
 function stripMarkup(text: string): string {
   return String(text == null ? "" : text).replace(HTML_TAG, "").replace(BROKEN_TAG, "").replace(COLOR_MARKS, "");
