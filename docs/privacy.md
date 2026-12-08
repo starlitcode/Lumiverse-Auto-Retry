@@ -41,6 +41,7 @@ Behind those permissions it uses these Lumiverse features and nothing else:
 - reading its own settings
 - saving its own settings
 - adding the retry note to a prompt
+- showing one of Lumiverse's own notifications, to your account only
 
 With **Several tries at once** on, it also uses these:
 
@@ -107,6 +108,7 @@ What it reads, and for how long:
 - which preset each preset bar was last on
 - a mark that the one-time switch to swiping has happened
 - where a chat id sits in the address, as above
+- a mark of whose copy this browser holds. It is a short code worked out from your account, not your account id. When two accounts use one browser, it keeps one account's settings, presets and chats switched off from being used for the other.
 
 The chat ids, the marks and what is kept in this browser only are not in an export. A chat id means nothing on another account, and a screen position means nothing on another device.
 

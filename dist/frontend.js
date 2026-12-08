@@ -252,7 +252,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.31.2";
+const VERSION = "5.31.3";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -2874,12 +2874,16 @@ const REFUSAL_MAX_CHARS = 2000;
 // somewhere above and below a line looked like that line was inside quotes.
 // Runs of blank lines collapse to a single break, and horizontal runs to a
 // single space, so a phrase separated by a space still matches as one.
+// Runs of spaces become one space first, and the space before a line break
+// goes after. The other order, spaces then a line break in one pattern, tries
+// a long run of spaces again from every space in it, which takes a time that
+// grows with the square of the run.
 function normalizeForMatch(text) {
     return String(text == null ? "" : text)
         .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
         .replace(/[\u201C\u201D\u2033]/g, '"')
-        .replace(/[^\S\n]*\n[\s]*/g, "\n")
         .replace(/[^\S\n]+/g, " ")
+        .replace(/ ?\n\s*/g, "\n")
         .trim();
 }
 // A user list is newline-separated (one entry per line). Lowercased + normalized for a
@@ -3803,19 +3807,19 @@ function thinkPairs() {
 // reasoning, but until they are gone they count toward the length checks and
 // sit in the middle of the phrases the refusal checks match on.
 const CONTROL_MARKS = [
-    new RegExp("[ \\t]*<\\|channel\\|>[ \\t]*\\w+[ \\t]*<\\|message\\|>[ \\t]*", "gi"),
-    new RegExp("[ \\t]*<\\|channel\\|>(?:[ \\t]*(?:" + CHANNEL_NAMES + ")\\b)?[ \\t]*", "gi"),
-    new RegExp("[ \\t]*(?:<\\|channel>(?:[ \\t]*(?:" + CHANNEL_NAMES + ")\\b)?|<channel\\|>)[ \\t]*", "gi"),
-    new RegExp("[ \\t]*(?:<\\|(?:start|turn|im_start)\\|?>|<start_of_turn>)(?:[ \\t]*(?:" +
+    new RegExp("[ \\t]{0,40}<\\|channel\\|>[ \\t]*\\w+[ \\t]*<\\|message\\|>[ \\t]{0,40}", "gi"),
+    new RegExp("[ \\t]{0,40}<\\|channel\\|>(?:[ \\t]*(?:" + CHANNEL_NAMES + ")\\b)?[ \\t]{0,40}", "gi"),
+    new RegExp("[ \\t]{0,40}(?:<\\|channel>(?:[ \\t]*(?:" + CHANNEL_NAMES + ")\\b)?|<channel\\|>)[ \\t]{0,40}", "gi"),
+    new RegExp("[ \\t]{0,40}(?:<\\|(?:start|turn|im_start)\\|?>|<start_of_turn>)(?:[ \\t]*(?:" +
         TURN_ROLES +
-        ")\\b)?[ \\t]*", "gi"),
-    /[ \t]*<\|start_header_id\|>[\s\S]*?<\|end_header_id\|>[ \t]*/gi,
-    /[ \t]*(?:<\|(?:end|return|call|message|constrain|endoftext|eot_id|im_end)\|>|<turn\|>|<end_of_turn>)[ \t]*/gi,
-    /[ \t]*<\|(?:START|END)_(?:THINKING|RESPONSE)\|>[ \t]*/gi,
+        ")\\b)?[ \\t]{0,40}", "gi"),
+    /[ \t]{0,40}<\|start_header_id\|>[\s\S]*?<\|end_header_id\|>[ \t]{0,40}/gi,
+    /[ \t]{0,40}(?:<\|(?:end|return|call|message|constrain|endoftext|eot_id|im_end)\|>|<turn\|>|<end_of_turn>)[ \t]{0,40}/gi,
+    /[ \t]{0,40}<\|(?:START|END)_(?:THINKING|RESPONSE)\|>[ \t]{0,40}/gi,
     // The answer's own markers in the begin and end of thought format, which
     // wrap the reply that follows the thinking.
-    /[ \t]*<\|(?:begin|end)_of_solution\|>[ \t]*/gi,
-    /[ \t]*<\|(?:START_OF_TURN_TOKEN|CHATBOT_TOKEN|USER_TOKEN|SYSTEM_TOKEN)\|>[ \t]*/gi,
+    /[ \t]{0,40}<\|(?:begin|end)_of_solution\|>[ \t]{0,40}/gi,
+    /[ \t]{0,40}<\|(?:START_OF_TURN_TOKEN|CHATBOT_TOKEN|USER_TOKEN|SYSTEM_TOKEN)\|>[ \t]{0,40}/gi,
 ];
 // What a streamed token calls itself when it is the model working rather than
 // the reply. A different vocabulary from the channel names above and matched
@@ -3854,8 +3858,16 @@ function thinkTagNames(cfg) {
 // governs whether a refusal written inside the working counts, not whether the
 // backend's own markers are read as part of the reply. Runs after the working
 // has gone, since a channel block is closed by one of these.
+//
+// Every marker holds "<|", "|>" or "_of_turn>", so a reply with none of them
+// is not searched at all. The spaces taken with a marker are 40 at most on
+// each side: an open run would make a long run of spaces, from a model stuck
+// sending them, take each pattern a time that grows with the square of the
+// run, and freeze the page.
 function stripControlTokens(text) {
     let t = String(text == null ? "" : text);
+    if (!/<\||\|>|_of_turn>/.test(t))
+        return t;
     for (const mark of CONTROL_MARKS)
         t = t.replace(mark, " ");
     return t;
@@ -3866,7 +3878,10 @@ function stripControlTokens(text) {
 // Taken out last, once the thinking is gone, since the pipe thinking format
 // <|think|> has the same shape and has to be read as thinking first.
 function stripOtherTokens(text) {
-    return String(text).replace(/[ \t]*<\|[A-Za-z][\w.:-]{0,40}\|>[ \t]*/g, " ");
+    const t = String(text);
+    if (t.indexOf("<|") < 0)
+        return t;
+    return t.replace(/[ \t]{0,40}<\|[A-Za-z][\w.:-]{0,40}\|>[ \t]{0,40}/g, " ");
 }
 // A thinking tag written as an example is not the end of the thinking. A model
 // that quotes the format it was given, in a code block or as a pair of its
@@ -5354,6 +5369,13 @@ export function setup(ctx, opts) {
     // Persist the whole settings object to account storage (through the backend)
     // so settings follow the user across browsers, and so the backend knows
     // whether the extension is switched on. Safe to call with no backend bridge.
+    // The listener for an ask still waiting on its answer, one for settings and
+    // one for presets. An ask sent before the backend was listening is never
+    // answered, so backend_ready sends it again, and the listener for the old
+    // one comes off first rather than waiting for teardown. Above the saves,
+    // which read them.
+    let settingsWaiting = null;
+    let presetsWaiting = null;
     function saveToAccount() {
         // Not while the account's settings could not be read: this browser's copy
         // would be written over them.
@@ -5361,6 +5383,11 @@ export function setup(ctx, opts) {
             log("problem", "your settings were saved in this browser only, since they could not be read from your account");
             return;
         }
+        // Not while the account's answer is on the way either. That answer
+        // replaces this browser's copy, and writing first would put this
+        // browser's older copy on every device.
+        if (settingsWaiting)
+            return;
         try {
             if (ctx && typeof ctx.sendToBackend === "function") {
                 const out = {};
@@ -5387,12 +5414,6 @@ export function setup(ctx, opts) {
         loadPresetsFromAccount();
         loadStateFromAccount();
     }
-    // The listener for an ask still waiting on its answer, one for settings and
-    // one for presets. An ask sent before the backend was listening is never
-    // answered, so backend_ready sends it again, and the listener for the old
-    // one comes off first rather than waiting for teardown.
-    let settingsWaiting = null;
-    let presetsWaiting = null;
     // What could not be read from the account, by kind. While one is set, this
     // browser's copy is used and nothing of that kind is written to the
     // account, so a copy that could not be read is never written over. It is
@@ -5433,6 +5454,32 @@ export function setup(ctx, opts) {
         unreadAgain[what] = null;
     }
     let unreadCleanup = false;
+    // Which account this browser's copy of each kind belongs to: the mark the
+    // backend sends with each answer, kept by kind. Two accounts can use one
+    // browser. A copy held for one of them is not used for the other, and it
+    // never goes up to an account that has nothing saved yet. A copy with no
+    // mark is from before marks were kept, and is taken as this account's,
+    // since that is the first load after an update. With no mark from the
+    // backend, as on a server with one account, every copy is this account's.
+    const OWNER_KEY = "lv-auto-retry:owner:v1";
+    function copyIsTheirs(what, who) {
+        const mark = typeof who === "string" ? who : "";
+        if (!mark)
+            return true;
+        let owners = {};
+        try {
+            const got = JSON.parse(readKey(OWNER_KEY) || "{}");
+            if (got && typeof got === "object" && !Array.isArray(got))
+                owners = got;
+        }
+        catch (_) { }
+        const was = typeof owners[what] === "string" ? owners[what] : "";
+        if (was !== mark) {
+            owners[what] = mark;
+            writeKey(OWNER_KEY, JSON.stringify(owners));
+        }
+        return !was || was === mark;
+    }
     function loadFromAccount() {
         try {
             if (!ctx || typeof ctx.sendToBackend !== "function" || typeof ctx.onBackendMessage !== "function")
@@ -5452,6 +5499,20 @@ export function setup(ctx, opts) {
                 if (msg.failed)
                     return readFailed("settings", loadFromAccount);
                 readWorked("settings");
+                // Another account's settings in this browser go back to the
+                // defaults first, so none of them is used here or sent up.
+                const notOurs = !copyIsTheirs("settings", msg.who);
+                if (notOurs) {
+                    for (const k of Object.keys(cfg))
+                        delete cfg[k];
+                    Object.assign(cfg, CONFIG, opts || {});
+                    try {
+                        if (typeof localStorage !== "undefined")
+                            localStorage.removeItem(STORE_KEY);
+                    }
+                    catch (_) { }
+                    log("setup", "the settings in this browser are another account's, so they were not used");
+                }
                 const s = msg.settings;
                 if (s && typeof s === "object" && Object.keys(s).length) {
                     Object.assign(cfg, coerceSaved(s));
@@ -5483,6 +5544,20 @@ export function setup(ctx, opts) {
                     if (!savedHere && !readKey(MOVED_SEEN_KEY)) {
                         writeKey(MOVED_SEEN_KEY, allMovedMarks());
                         saveStateToAccount();
+                    }
+                    if (notOurs) {
+                        // The backend was handed this browser's copy when the panel
+                        // started.
+                        armBackend();
+                        askReplaced();
+                        syncLiveLog();
+                        syncFloat();
+                        syncInputBarActions();
+                        if (modalHandle && modalRoot) {
+                            if (modalSnapshot)
+                                modalSnapshot();
+                            buildSettingsBody(modalRoot, modalSnapshot);
+                        }
                     }
                 }
             });
@@ -9368,8 +9443,9 @@ export function setup(ctx, opts) {
     // browser copy stays the synchronous source every caller reads; the account
     // copy is what makes them turn up on another device.
     function savePresetsToAccount(all) {
-        // Not while the account's presets could not be read.
-        if (unread.presets)
+        // Not while the account's presets could not be read, or before they
+        // have answered.
+        if (unread.presets || presetsWaiting)
             return;
         try {
             if (ctx && typeof ctx.sendToBackend === "function") {
@@ -9413,7 +9489,18 @@ export function setup(ctx, opts) {
                     return readFailed("presets", loadPresetsFromAccount);
                 readWorked("presets");
                 const incoming = coercePresets(msg.presets);
-                const local = loadPresets();
+                // Another account's presets in this browser are not used or sent up.
+                const theirs = copyIsTheirs("presets", msg.who);
+                const local = theirs ? loadPresets() : coercePresets(null);
+                if (!theirs) {
+                    try {
+                        if (typeof localStorage !== "undefined")
+                            localStorage.removeItem(PRESETS_KEY);
+                    }
+                    catch (_) { }
+                    for (const r of presetBarRefreshers)
+                        r();
+                }
                 // Per kind, not all or nothing. The account winning outright would drop
                 // a kind it has none of. Only one kind exists today, and this is
                 // written per kind so a second one cannot wipe the first.
@@ -9610,23 +9697,10 @@ export function setup(ctx, opts) {
     // would sit in storage looking like a setting and doing nothing.
     const cardless = new Set();
     const isCardless = (chatId) => chatId != null && cardless.has(String(chatId));
-    // The off list is not a setting, so it is not in the settings saved to the
-    // account, and the backend is sent it on its own.
-    function tellBackendChatsOff() {
-        try {
-            if (ctx && typeof ctx.sendToBackend === "function")
-                ctx.sendToBackend({ type: "set_chats_off", chats: chatsOff.slice() });
-        }
-        catch (_) { }
-    }
     // Everything the backend knows arrived over this bridge, and a backend that
     // restarts comes back knowing none of it. It cannot look the settings up for
     // itself either: that read happens before any user is known, so it finds
     // nothing and stays at its own defaults.
-    //
-    // So a chat switched off started being acted on again after a
-    // restart, and nothing said so, because from the reader's side nothing
-    // happened: the tab was closed and opened again.
     //
     // The baseline while the settings panel is open, cfg otherwise. Edits in the
     // panel change cfg as they are typed and are rolled back if the panel is
@@ -9642,7 +9716,6 @@ export function setup(ctx, opts) {
                 });
         }
         catch (_) { }
-        tellBackendChatsOff();
     }
     // Returns whether the change will be remembered after a reload: on the
     // account, or failing that in this browser.
@@ -9666,8 +9739,7 @@ export function setup(ctx, opts) {
         // it has to say so.
         let wroteLocal = false;
         // Temporary chats are filtered out of what gets written, not out of the
-        // list itself: the switch has to hold for the chat that is open, and the
-        // backend still needs to be told so it leaves that chat alone.
+        // list itself: the switch has to hold for the chat that is open.
         // Filtering here rather than at the point of the change also keeps a later
         // switch in an ordinary chat from writing the temporary one down with it.
         const keep = chatsOff.filter((c) => !cardless.has(c));
@@ -9678,7 +9750,6 @@ export function setup(ctx, opts) {
             }
         }
         catch (_) { }
-        tellBackendChatsOff();
         saveStateToAccount();
         const remembered = !cardless.has(id) && (wroteLocal || stateLoaded);
         // Anything already in flight for that chat goes with it, in every tab.
@@ -9769,6 +9840,28 @@ export function setup(ctx, opts) {
                 if (msg.failed)
                     return readFailed("chats switched off and notices", loadStateFromAccount);
                 readWorked("chats switched off and notices");
+                // Another account's chats switched off in this browser are not used
+                // or sent up. A temporary chat switched off here stays off while it
+                // is open. The marks for notices already read are kept: an account
+                // with none of its own starts on the defaults those notices are about.
+                if (!copyIsTheirs("state", msg.who)) {
+                    chatsOff = chatsOff.filter((c) => cardless.has(c));
+                    try {
+                        if (typeof localStorage !== "undefined")
+                            localStorage.removeItem(CHATS_OFF_KEY);
+                    }
+                    catch (_) { }
+                    if (chatSwitchPaint) {
+                        try {
+                            chatSwitchPaint();
+                        }
+                        catch (_) { }
+                    }
+                    paintFloat();
+                    syncMasterNote();
+                    syncToggleAction();
+                    paintNow();
+                }
                 const st = msg.state && typeof msg.state === "object" ? msg.state : null;
                 let sendUp = !st;
                 if (st) {
@@ -9779,7 +9872,6 @@ export function setup(ctx, opts) {
                         const fromAccount = st.chatsOff.map(String).slice(-CHATS_OFF_CAP);
                         chatsOff = fromAccount.concat(open.filter((c) => fromAccount.indexOf(c) < 0));
                         writeKey(CHATS_OFF_KEY, JSON.stringify(fromAccount));
-                        tellBackendChatsOff();
                         if (chatSwitchPaint) {
                             try {
                                 chatSwitchPaint();
@@ -13075,6 +13167,24 @@ export function setup(ctx, opts) {
         let off = null;
         let timer = null;
         const newReply = run.kind === "reply";
+        // Lumiverse raises no end event for a reply an extension writes, so
+        // anything that acts on a finished reply, such as Auto Refine, is told in
+        // the page. A new reply has an id of its own, which the backend hands
+        // back. The same event goes either way, and it also tells Auto Refine the
+        // retry is over.
+        const tellAdded = (landed) => {
+            const messageId = landed && landed.messageId ? String(landed.messageId) : newReply ? "" : run.messageId;
+            const swipe = landed && landed.messageId ? Number(landed.swipe) || 0 : run.swipeCount;
+            try {
+                if (messageId && typeof window !== "undefined" && typeof CustomEvent === "function")
+                    window.dispatchEvent(new CustomEvent(REROLL_EVENT, {
+                        detail: { chatId: String(chatId), messageId: messageId, swipe: swipe },
+                    }));
+                else
+                    tellPage(RETRY_OFF_EVENT, chatId);
+            }
+            catch (_) { }
+        };
         const finish = (ok, why, landed, changed, unsure) => {
             try {
                 off && off();
@@ -13106,6 +13216,11 @@ export function setup(ctx, opts) {
                 endedAs(run, "a reply that passed was added after you stopped the retry");
                 log("atonce", "a reply that passed was added " + (newReply ? "" : "as a new reroll ") +
                     "after you stopped the retry");
+                // It is in the chat all the same, as a finished reply. Not while a
+                // reply of the reader's own is being written in that chat, since a
+                // refine of the added one would land in the middle of it.
+                if (!s.live)
+                    tellAdded(landed);
                 return;
             }
             if (ok) {
@@ -13117,22 +13232,7 @@ export function setup(ctx, opts) {
                 log("atonce", newReply ? "added a reply that passed" : "added a reply that passed as a new reroll", content.length + " chars");
                 const said = newReply ? "Auto Retry added a reply that passed." : "Auto Retry added a reply that passed, as a new reroll.";
                 showToast(said, { kind: "success" });
-                // Lumiverse raises no end event for a reply an extension writes, so
-                // anything that acts on a finished reply, such as Auto Refine, is told
-                // in the page. A new reply has an id of its own, which the backend
-                // hands back. The same event goes either way, and it also tells Auto
-                // Refine the retry is over.
-                const messageId = landed && landed.messageId ? String(landed.messageId) : newReply ? "" : run.messageId;
-                const swipe = landed && landed.messageId ? Number(landed.swipe) || 0 : run.swipeCount;
-                try {
-                    if (messageId && typeof window !== "undefined" && typeof CustomEvent === "function")
-                        window.dispatchEvent(new CustomEvent(REROLL_EVENT, {
-                            detail: { chatId: String(chatId), messageId: messageId, swipe: swipe },
-                        }));
-                    else
-                        tellPage(RETRY_OFF_EVENT, chatId);
-                }
-                catch (_) { }
+                tellAdded(landed);
                 return;
             }
             log("atonce", "a reply passed, but it could not be added: " + why);
@@ -16021,8 +16121,13 @@ export function setup(ctx, opts) {
             const storedHere = saveSaved();
             // Switching it off has to drop what is already held, or "turn it off and
             // nothing is kept" is only true of replies that had not happened yet.
-            if (!cfg.keepReplaced && (replaced.size || replacedSaveSent !== false)) {
+            // The switch for the replaced reply follows the account's settings, so
+            // nothing about it is sent while those are unread or on the way.
+            const settingsKnown = !unread.settings && !settingsWaiting;
+            const held = replaced.size > 0;
+            if (!cfg.keepReplaced)
                 replaced.clear();
+            if (settingsKnown && !cfg.keepReplaced && (held || replacedSaveSent !== false)) {
                 try {
                     if (canSend())
                         ctx.sendToBackend({ type: "forget_replaced", all: true, save: false });
@@ -16031,7 +16136,7 @@ export function setup(ctx, opts) {
                 replacedSaveSent = false;
             }
             const saving = !!(cfg.keepReplaced && cfg.keepReplacedSaved);
-            if (saving !== replacedSaveSent) {
+            if (settingsKnown && saving !== replacedSaveSent) {
                 replacedSaveSent = saving;
                 try {
                     if (canSend())
@@ -20307,6 +20412,13 @@ export function setup(ctx, opts) {
         stopToastCountdown();
         tickers.clear();
         retick();
+        // A retry still waiting, or tries still out, are called off here, so Auto
+        // Refine is told, as for any retry called off. Otherwise it holds the
+        // reply it left for the retry until its own wait runs out.
+        chats.forEach((s, id) => {
+            if ((s.timer || s.atOnce) && !s.impRetry && id !== NO_CHAT)
+                tellPage(RETRY_OFF_EVENT, id);
+        });
         chats.forEach(clearTimers);
         // Tries still out would otherwise go on and add a reroll for a panel that
         // is gone.

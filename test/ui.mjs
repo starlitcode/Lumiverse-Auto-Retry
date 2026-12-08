@@ -3080,6 +3080,10 @@ console.log("\nretry with a note");
       async (page) =>
         Object.assign(await page.evaluate(async ([NOTE, NOTE2]) => {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          // The account answers with nothing saved, as a real backend would
+          // have by now. Until it answers, nothing is written to it.
+          const load = window.__sent.filter((m) => m.type === "load_settings").pop();
+          window.__fromBackend({ type: "loaded_settings", requestId: load.requestId, settings: null, failed: false });
           const h = window.__handlers;
           let regen = 0;
           document.getElementById("regen").addEventListener("click", () => regen++);
@@ -4270,7 +4274,37 @@ console.log("\nseveral tries at once");
     const movedClicks = clicks - c7;
     const movedAsks = asks("moved").length;
 
+    // You stopped the tries while the reply that passed was being added. It
+    // is in the chat all the same, so the page is told, as for any reroll.
+    const passAndAdd = async (chatId) => {
+      await twoFailures(chatId, { content: REFUSAL });
+      const ask = asks(chatId)[0] || null;
+      if (ask) {
+        answer({ type: "at_once", requestId: ask.requestId, stage: "sent", count: 2, from: "kept", messageId: "m2", swipeCount: 2 });
+        answer({ type: "at_once", requestId: ask.requestId, stage: "reply", index: 0, content: GOOD });
+      }
+      await wait(20);
+      return sent.find((m) => m.type === "add_reroll" && m.chatId === chatId) || null;
+    };
+    const stopAdd = await passAndAdd("stopped");
+    handlers.GENERATION_STOPPED({ chatId: "stopped", generationId: "stopped-you" });
+    await wait(20);
+    if (stopAdd) answer({ type: "reroll_added", requestId: stopAdd.requestId, ok: true });
+    await wait(40);
+    const stoppedTold = told.filter((d) => d.chatId === "stopped");
+    // The same, with a reply of your own started in that chat by the time it
+    // is added: a refine of it would land in the middle of yours.
+    const busyAdd = await passAndAdd("yours");
+    handlers.GENERATION_STOPPED({ chatId: "yours", generationId: "yours-stop" });
+    await wait(20);
+    handlers.GENERATION_STARTED({ chatId: "yours", generationId: "yours-own" });
+    await wait(20);
+    if (busyAdd) answer({ type: "reroll_added", requestId: busyAdd.requestId, ok: true });
+    await wait(40);
+    const yoursTold = told.filter((d) => d.chatId === "yours");
+
     return {
+      stopAdd: !!stopAdd, stoppedTold, busyAdd: !!busyAdd, yoursTold,
       busyBefore, busyAfter, busyAsks, movedAdd: !!movedAdd, movedClicks, movedAsks,
       fresh: freshAdd && { kind: freshAdd.kind, messageId: freshAdd.messageId }, freshTold,
       passCount: passAsk && passAsk.count, clicksBeforeAtOnce, clicksAfterPass,
@@ -4294,6 +4328,10 @@ console.log("\nseveral tries at once");
   // that acts on a finished reply.
   check("the page is told a reroll was added", out.told.filter((d) => d.chatId === "pass").length === 1 && out.told[0].chatId === "pass" && out.told[0].messageId === "m2" && out.told[0].swipe === 2, out.told);
   check("nothing is pressed after a reply passed", out.clicksAfterPass === 1, out);
+  check("a reroll added after you stopped the tries is still told to the page",
+    out.stopAdd && out.stoppedTold.length === 1 && out.stoppedTold[0].messageId === "m2" && out.stoppedTold[0].swipe === 2, out);
+  check("but not while a reply of your own is being written in that chat",
+    out.busyAdd && out.yoursTold.length === 0, out);
   check("none passing asks again with one more", out.firstCount === 2 && out.secondCount === 3, out);
   check("a backend that cannot run them falls back to the button", out.fbBefore === 1 && out.fbAfter === 2, out);
   check("every reply an error makes the next try go out several at once again", out.allErrAsks === 2 && out.allErrClicks === 1, out);
@@ -5414,7 +5452,6 @@ console.log("\nswitching off a temporary chat");
     btn().click(); await tick();
     res.flipped = /Turn on here/.test(btn().textContent);
     res.storedAfterTemp = localStorage.getItem(KEY);
-    res.backendToldTemp = (sent.filter((m) => m.type === "set_chats_off").pop() || {}).chats;
 
     await enter("real1"); await tick();
     res.realNoteIsOrdinary = !/temporary chat/i.test(note());
@@ -5431,9 +5468,6 @@ console.log("\nswitching off a temporary chat");
   // The point of the whole thing.
   check("nothing is written to storage for a temporary chat",
     out.storedAfterTemp === "[]", out.storedAfterTemp);
-  // Switched off for the session, so the backend leaves it alone too.
-  check("the backend is still told, so it leaves that chat alone",
-    Array.isArray(out.backendToldTemp) && out.backendToldTemp.indexOf("temp1") >= 0, out.backendToldTemp);
   // Filtering at the point of writing, not at the point of the change: a later
   // switch in an ordinary chat must not carry the temporary one into storage.
   check("and a later ordinary chat does not drag it into storage",
@@ -6666,13 +6700,21 @@ console.log("\nthe page is told when a retry is set and called off");
     handlers.GENERATION_STARTED({ chatId: "c8", generationId: "g2" });
     handlers.GENERATION_ENDED({ chatId: "c8", content: "She closed the door behind her and sat down by the fire to wait." });
     await wait(100);
+    const beforeOff = heard.length;
+    // A retry still waiting when the extension is turned off or updated is
+    // called off, so the page is told.
+    handlers.GENERATION_STARTED({ chatId: "c9", generationId: "g3" });
+    handlers.GENERATION_ENDED({ chatId: "c9", content: "" });
+    await wait(100);
     teardown();
-    return { afterSet, afterCancel, all: heard.slice(), hadCancel: !!cancel };
+    return { afterSet, afterCancel, all: heard.slice(0, beforeOff), atTeardown: heard.slice(beforeOff), hadCancel: !!cancel };
   });
   await page.close();
   check("setting a retry tells the page which chat", out.afterSet.join() === "auto-retry:retrying:c7", out);
   check("calling it off with Cancel tells the page too", out.hadCancel && out.afterCancel.join() === "auto-retry:retrying:c7,auto-retry:retry-off:c7", out);
   check("a good reply tells the page nothing", out.all.length === 2, out);
+  check("a retry still waiting when the extension stops is called off in the page",
+    out.atTeardown.join() === "auto-retry:retrying:c9,auto-retry:retry-off:c9", out);
   check("no console errors", errors.length === 0, errors);
 }
 
@@ -8115,10 +8157,8 @@ console.log("\nnote presets from the account and the reset");
     }, { toast: false });
     await new Promise((r) => setTimeout(r, delay + 250));
     const saves = sent.filter((x) => x.m && x.m.type === "save_state").map((x) => x.m.state);
-    const told = sent.filter((x) => x.m && x.m.type === "set_chats_off").map((x) => x.m.chats);
     return {
       saves,
-      told: told[told.length - 1] || [],
       local: JSON.parse(localStorage.getItem("lv-auto-retry:chats-off:v1") || "[]"),
       moved: localStorage.getItem("lv-auto-retry:moved-seen:v1") || "",
     };
@@ -8133,7 +8173,6 @@ console.log("\nnote presets from the account and the reset");
   const second = await two({}, up || null, 50);
   check("a second browser takes the chats switched off from the account",
     second.local.join() === "chat-quiet,chat-test", second);
-  check("and tells the backend to leave them alone", second.told.join() === "chat-quiet,chat-test", second);
   check("and takes the notices already read", second.moved === "mark1", second);
   check("and sends nothing back up when it has nothing the account lacks", second.saves.length === 0, second);
   // This browser holds another list, as one shared by two accounts can. The
@@ -8142,8 +8181,54 @@ console.log("\nnote presets from the account and the reset");
     { "lv-auto-retry:chats-off:v1": JSON.stringify(["chat-other-account"]) },
     { chatsOff: ["chat-quiet"], builtInSeen: "", movedSeen: "" }, 600,
   );
-  check("the account's list replaces this browser's", late.local.join() === "chat-quiet" && late.told.join() === "chat-quiet", late);
+  check("the account's list replaces this browser's", late.local.join() === "chat-quiet", late);
   check("and this browser's is never sent up over it", late.saves.length === 0, late);
+
+  // One browser, two accounts. This browser holds the first account's
+  // settings, presets and chats switched off, marked as that account's. The
+  // second account has nothing saved yet. None of the first account's copy is
+  // used for it or goes up into it. The same account coming back to its own
+  // browser still fills an empty account from it.
+  const shared = (who) => fresh(async (who) => {
+    localStorage.setItem("lv-auto-retry:settings:v1", JSON.stringify({ maxRetries: 9 }));
+    localStorage.setItem("lv-auto-retry:presets:v1", JSON.stringify({ notes: [{ name: "Lighthouse rules", values: {} }] }));
+    localStorage.setItem("lv-auto-retry:chats-off:v1", JSON.stringify(["chat-first-account"]));
+    localStorage.setItem("lv-auto-retry:owner:v1", JSON.stringify({ settings: "acct1", presets: "acct1", state: "acct1" }));
+    const listeners = [];
+    const sent = [];
+    const answers = { load_settings: "settings", load_presets: "presets", load_state: "state" };
+    window.__setup({
+      events: { on: () => () => {} },
+      sendToBackend: (m) => {
+        sent.push(m);
+        const field = m && answers[m.type];
+        if (field)
+          setTimeout(() => listeners.forEach((f) =>
+            f({ type: m.type.replace("load_", "loaded_"), requestId: m.requestId, [field]: null, failed: false, who })), 30);
+      },
+      onBackendMessage: (cb) => { listeners.push(cb); return () => {}; },
+      ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+            registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+    }, { toast: false });
+    await new Promise((r) => setTimeout(r, 300));
+    return {
+      settingsUp: sent.filter((m) => m.type === "save_settings").map((m) => m.settings.maxRetries),
+      held: ((sent.filter((m) => m.type === "set_settings").pop() || {}).settings || {}).maxRetries,
+      presetsUp: sent.filter((m) => m.type === "save_presets").map((m) => (m.presets.notes || []).map((x) => x.name).join()),
+      stateUp: sent.filter((m) => m.type === "save_state").map((m) => m.state.chatsOff.join()),
+      owners: JSON.parse(localStorage.getItem("lv-auto-retry:owner:v1") || "{}"),
+    };
+  }, who);
+  const other = await shared("acct2");
+  check("another account's settings in this browser do not go up to an empty account", other.settingsUp.length === 0, other);
+  check("and the backend is handed the defaults in their place", other.held !== undefined && other.held !== 9, other);
+  check("nor do its presets", other.presetsUp.length === 0, other);
+  check("nor its chats switched off", other.stateUp.every((c) => c.indexOf("chat-first-account") < 0), other);
+  check("and this browser's copy is marked as the second account's now",
+    other.owners.settings === "acct2" && other.owners.presets === "acct2" && other.owners.state === "acct2", other.owners);
+  const own = await shared("acct1");
+  check("its own copy still goes up to its own empty account",
+    own.settingsUp.indexOf(9) >= 0 && own.presetsUp.join() === "Lighthouse rules" && own.stateUp.join() === "chat-first-account", own);
 
   // A default that moved is only news to somebody who was on it before the
   // move. These rows are made up for the check, with old values no default
@@ -9307,6 +9392,45 @@ console.log("\na settings read that fails keeps this browser's copy");
   await page.close();
 }
 
+// ---- a change before the account has answered ----
+// The account's answer replaces this browser's copy. A change made while that
+// answer is on the way is not written, or this browser's older copy would be
+// put on every device before the account's own copy arrived.
+console.log("\na change made while the account's answer is on the way is not written");
+{
+  const { out, errors } = await inPanel(browser, {}, (page) =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const count = (type) => window.__sent.filter((m) => m.type === type).length;
+      const replacedSends = () => count("save_replaced") + count("forget_replaced");
+      // Save writes nothing when no setting changed, so each press changes one.
+      const save = async (n) => {
+        for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+        await wait(300);
+        const el = document.querySelector('[data-ar-row="maxRetries"] input');
+        el.value = String(n);
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save").click();
+      };
+      await save(6);
+      await wait(80);
+      const whileWaiting = { settings: count("save_settings"), replaced: replacedSends() };
+      const id = window.__sent.filter((m) => m.type === "load_settings").pop().requestId;
+      window.__fromBackend({ type: "loaded_settings", requestId: id, settings: { maxRetries: 4 }, failed: false });
+      await wait(40);
+      const before = count("save_settings");
+      await save(5);
+      await wait(80);
+      return { whileWaiting, before, after: count("save_settings"), replacedAfter: replacedSends() };
+    }),
+  );
+  check("no settings are written while the account's answer is on the way", out.whileWaiting.settings === 0, out);
+  check("and nothing about the replaced reply is sent either", out.whileWaiting.replaced === 0, out);
+  check("once it has answered, Save writes the settings", out.after > out.before, out);
+  check("and tells the backend about the replaced reply", out.replacedAfter > 0, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
 // ---- the settings window that does not open ----
 // The Log is inside the window, so a window that fails to open is said in a
 // notification, or the press does nothing anybody can see.
@@ -9720,9 +9844,6 @@ console.log("\nthe quick toggle syncs");
       sentOne: after.length > before,
       // And it carries the new value, not the old one.
       value: after.length ? after[after.length - 1].settings.enabled : null,
-      // The off list goes over at startup, or a reload forgets it until the
-      // switch is next touched.
-      toldChatsOff: sent.some((m) => m && m.type === "set_chats_off"),
     };
     teardown();
     return res;
@@ -9730,7 +9851,6 @@ console.log("\nthe quick toggle syncs");
   await page.close();
   check("flipping it from the button saves to the account", out.sentOne, out);
   check("and sends the value it was flipped to", out.value === false, out);
-  check("the off list reaches the backend on startup", out.toldChatsOff, out);
   check("no console errors", errors.length === 0, errors);
 }
 
@@ -10872,12 +10992,10 @@ console.log("\ntelling the backend again after it restarts");
   await page.close();
 
   check("the backend is armed when the panel starts",
-    out.atStart.indexOf("set_settings") >= 0 && out.atStart.indexOf("set_chats_off") >= 0,
+    out.atStart.indexOf("set_settings") >= 0,
     out.atStart);
   check("a restart gets the settings again",
     out.afterRestart.indexOf("set_settings") >= 0, out.afterRestart);
-  check("and the chats switched off with them",
-    out.afterRestart.indexOf("set_chats_off") >= 0, out.afterRestart);
   check("the rules really go, not an empty object",
     out.rulesSent === "lantern => lamp" && out.swapOn === true,
     [out.rulesSent, out.swapOn]);
@@ -15302,6 +15420,10 @@ for (const size of [
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const asked = window.__sent.filter((m) => m.type === "list_replaced");
+      // The account answers with nothing saved, as a real backend would
+      // have by now. Until it answers, nothing is written to it.
+      const load = window.__sent.filter((m) => m.type === "load_settings").pop();
+      window.__fromBackend({ type: "loaded_settings", requestId: load.requestId, settings: null, failed: false });
       if (window.__handlers.CHAT_SWITCHED) window.__handlers.CHAT_SWITCHED({ chatId: "c1" });
       if (window.__handlers.CHAT_CHANGED) window.__handlers.CHAT_CHANGED({ chatId: "c1" });
       await frame();

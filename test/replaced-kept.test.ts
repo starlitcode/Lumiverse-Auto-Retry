@@ -18,7 +18,10 @@ function boot(stored: Record<string, any> = {}, connections: any[] = [], failRea
   let frontendHandler: any = null;
   const events: Record<string, any[]> = {};
   const sent: Array<{ msg: any; userId: any }> = [];
+  const toasts: string[] = [];
+  const toast = (t: string) => { toasts.push(t); };
   const spindle = {
+    toast: { success: toast, info: toast, warning: toast, error: toast },
     storage: {
       read: async () => {
         throw new Error("empty");
@@ -55,6 +58,7 @@ function boot(stored: Record<string, any> = {}, connections: any[] = [], failRea
   new Function("spindle", BACKEND)(spindle);
   return {
     stored,
+    toasts,
     ask: (payload: any, userId = "u1") => frontendHandler(payload, userId),
     fire: async (name: string, p: any, userId = "u1") => {
       for (const fn of events[name] || []) fn(p, userId);
@@ -161,6 +165,17 @@ describe("the reply a retry replaced", () => {
     expect((await h.list()).length).toBe(1);
   });
 
+  // A browser that still holds the switch off, from before its account's
+  // settings answered, keeps a reply with saving off. The account's own copy
+  // may have saving on, so that is no reason to empty the saved replies.
+  test("a reply kept with saving off leaves the saved copy alone", async () => {
+    const stored: Record<string, any> = { "u1:replaced.json": [item("c7", "The lamp swung twice.", 5)] };
+    const h = boot(stored);
+    await h.ask({ type: "keep_replaced", item: item("c1", "The ferry left without them.", 10), save: false });
+    await h.ask({ type: "forget_replaced", chatId: "c1", save: false });
+    expect(h.stored["u1:replaced.json"].map((r: any) => r.chatId)).toEqual(["c7"]);
+  });
+
   test("after a restart, the first message with it off empties a copy left from before", async () => {
     const stored: Record<string, any> = { "u1:replaced.json": [item("c7", "The lamp swung twice.", 5)] };
     const h = boot(stored);
@@ -200,6 +215,35 @@ describe("a saved copy that could not be read", () => {
     expect(h.stored["u1:replaced.json"].map((r: any) => r.chatId)).toEqual(["c1"]);
     await h.ask({ type: "keep_replaced", item: item("c3", "Nobody answered the door.", 3), save: true });
     expect(h.stored["u1:replaced.json"].map((r: any) => r.chatId).sort()).toEqual(["c1", "c2", "c3"]);
+  });
+
+  // Storage that is down for a while fails every read. One notification says
+  // so, and the rest go only to the server log.
+  test("says so once, however many reads fail", async () => {
+    const h = boot({}, [], { "replaced.json": 3 });
+    for (let i = 0; i < 3; i++)
+      await h.ask({ type: "keep_replaced", item: item("c" + i, "Reply " + i, i + 1), save: true });
+    expect(h.toasts.filter((t) => /could not be read/.test(t)).length).toBe(1);
+  });
+
+  // Each answer carries a mark of its account, so a browser two accounts use
+  // can tell whose copy it holds. The mark is not the account id.
+  test("each account's answers carry a mark of their own", async () => {
+    const h = boot();
+    for (const t of ["load_settings", "load_presets", "load_state"]) {
+      await h.ask({ type: t, requestId: t + "-a" }, "alice");
+      await h.ask({ type: t, requestId: t + "-b" }, "bob");
+    }
+    const marks = (who: string) =>
+      h.sent.filter((x) => typeof x.msg.requestId === "string" && x.msg.requestId.endsWith("-" + who)).map((x) => x.msg.who);
+    const a = marks("a");
+    const b = marks("b");
+    expect(a.length).toBe(3);
+    expect(new Set(a).size).toBe(1);
+    expect(new Set(b).size).toBe(1);
+    expect(a[0]).toBeTruthy();
+    expect(a[0]).not.toBe(b[0]);
+    expect(a[0]).not.toContain("alice");
   });
 
   test("settings that could not be read are answered as failed, not as nothing saved", async () => {

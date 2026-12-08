@@ -36,7 +36,7 @@ declare const spindle: any;
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.31.2';
+const VERSION = '5.31.3';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
@@ -143,9 +143,27 @@ const REPLACED_TEXT_MAX = 200000;
 type Replaced = { chatId: string; text: string; reason: string; at: number };
 const replacedKept = new Map<string, Replaced[]>();
 const replacedRead = new Set<string>();
+// The accounts already warned that the saved copy could not be read. Every
+// keep and every list asks for it again, and storage that is down for a
+// minute would otherwise put one notification on screen for each.
+const replacedReadSaid = new Set<string>();
 const replacedSavedWas = new Map<string, boolean>();
 const replacedWrites = new Map<string, Promise<void>>();
 const userKey = (userId: any): string => String(userId == null ? '' : userId);
+// A short mark of the account, sent with each copy the panel loads. The panel
+// keeps it next to the copy it holds in the browser, so two accounts that use
+// one browser can tell whose copy that is. It is a hash, so the account id is
+// not written in the browser. Empty with no account, as on a server with one.
+function whoMark(userId: any): string {
+  const k = userKey(userId);
+  if (!k) return '';
+  let h = 0x811c9dc5;
+  for (let i = 0; i < k.length; i++) {
+    h ^= k.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
 function replacedFor(userId: any): Replaced[] {
   const k = userKey(userId);
   let list = replacedKept.get(k);
@@ -172,10 +190,12 @@ function cleanReplaced(r: any): Replaced | null {
 // after it was turned off writes anything.
 //
 // The saved copy is read in first, so a write made before the panel has asked
-// for the list cannot overwrite replies saved before a restart. When this
-// module has not seen the switch yet, off still writes the empty list once, as
-// the saved copy may be from before the switch was turned off.
-async function saveReplaced(userId: any, on: boolean): Promise<void> {
+// for the list cannot overwrite replies saved before a restart. Off empties
+// the saved copy only when someone turned the switch off (changed): a reply
+// kept while a browser still holds the switch off from an older copy writes
+// nothing, since the account's copy may have it on.
+async function saveReplaced(userId: any, on: boolean, changed = false): Promise<void> {
+  if (!on && !changed) return;
   const k = userKey(userId);
   const was = replacedSavedWas.get(k);
   replacedSavedWas.set(k, on);
@@ -206,9 +226,13 @@ async function readReplaced(userId: any): Promise<boolean> {
   try { got = await readUserJson(REPLACED_FILE, userId); } catch (e: any) {
     const why = 'the replies a retry replaced could not be read from your account, so nothing was saved over them. They are read again next time: ' + ((e && e.message) || 'no reason given');
     try { spindle.log.warn('auto-retry: ' + why); } catch (__) {}
-    notify('warning', why.charAt(0).toUpperCase() + why.slice(1) + '.', userId);
+    if (!replacedReadSaid.has(k)) {
+      replacedReadSaid.add(k);
+      notify('warning', why.charAt(0).toUpperCase() + why.slice(1) + '.', userId);
+    }
     return false;
   }
+  replacedReadSaid.delete(k);
   if (replacedRead.has(k)) return true;
   replacedRead.add(k);
   if (!Array.isArray(got)) return true;
@@ -364,9 +388,6 @@ interface RefusalNote { chatId: string; notes: Array<{ text: string; role: strin
 // a note armed in one account's chat replace one armed a moment earlier in
 // another's, so that retry went out without the note it was promised.
 const refusalNotes = new Map<string, RefusalNote>();
-// The chats the extension is switched off in. The frontend's list, sent here so
-// this side agrees with the panel about where it is meant to be doing anything.
-let chatsOff: Set<string> = new Set();
 // Long enough to cover prompt assembly on a busy server, short enough that a
 // note whose click died is expired rather than sitting around. The frontend
 // disarms on a dead click well inside this.
@@ -1194,7 +1215,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       // This runs on every page load and it is the only path that arrives with
       // a userId, so it is the one that can resolve per-user storage. The
       // startup read above cannot: it has no user to read for.
-      replyTo(userId, { type: 'loaded_settings', requestId: payload.requestId, settings: settings, failed: failed });
+      replyTo(userId, { type: 'loaded_settings', requestId: payload.requestId, settings: settings, failed: failed, who: whoMark(userId) });
       return;
     }
     // Which chat the user is looking at. The frontend cannot ask for this
@@ -1255,11 +1276,6 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
     if (payload.type === 'set_settings' && payload.settings && typeof payload.settings === 'object') {
       // The panel handing back what this module knew before it restarted.
       setAtOnce(userId, payload.settings.tryAtOnce === true);
-      return;
-    }
-    if (payload.type === 'set_chats_off') {
-      const list = Array.isArray(payload.chats) ? payload.chats : [];
-      chatsOff = new Set(list.slice(0, 500).map((c: any) => String(c)));
       return;
     }
     // Which build this half is on. Asked on every panel load rather than only
@@ -1458,11 +1474,13 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
         userKey(userId),
         payload.all === true || chatId === null ? [] : replacedFor(userId).filter((x) => x.chatId !== chatId),
       );
-      await saveReplaced(userId, payload.save === true);
+      // Everything forgotten with saving off is the switch being turned off,
+      // so the saved copy is emptied too.
+      await saveReplaced(userId, payload.save === true, payload.all === true);
       return;
     }
     if (payload.type === 'save_replaced') {
-      await saveReplaced(userId, payload.save === true);
+      await saveReplaced(userId, payload.save === true, true);
       return;
     }
     if (payload.type === 'list_replaced') {
@@ -1488,7 +1506,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       let state: any = null;
       let failed = false;
       try { state = await readUserJson(STATE_FILE, userId); } catch (_) { state = null; failed = true; }
-      replyTo(userId, { type: 'loaded_state', requestId: payload.requestId, state: state, failed: failed });
+      replyTo(userId, { type: 'loaded_state', requestId: payload.requestId, state: state, failed: failed, who: whoMark(userId) });
       return;
     }
 
@@ -1496,7 +1514,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       let presets: any = null;
       let failed = false;
       try { presets = await readUserJson(PRESETS_FILE, userId); } catch (__) { presets = null; failed = true; }
-      replyTo(userId, { type: 'loaded_presets', requestId: payload.requestId, presets: presets, failed: failed });
+      replyTo(userId, { type: 'loaded_presets', requestId: payload.requestId, presets: presets, failed: failed, who: whoMark(userId) });
       return;
     }
   } catch (_) {
