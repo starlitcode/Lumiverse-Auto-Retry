@@ -174,8 +174,6 @@ Changing this moves the panel straight away. Closing the settings without saving
 
 The panel has four tabs. Switch tabs by tapping, or with the left and right arrow keys. **Copy** and **Clear** act on the tab you are on.
 
-The line under the tabs ends with a **Retry with a note** button. It opens the box for a note. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand). On a narrow panel, the button goes on a line of its own.
-
 ### The line under the tabs
 
 This line says what is happening right now, with a dot beside it. It is the same on every tab.
