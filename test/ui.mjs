@@ -2345,10 +2345,10 @@ console.log("\nthe panel is still live after a re-sync");
 }
 
 // ---- the way into the drawer ----
-// One route, and it has to be the one that is there on a phone: Ctrl+K needs
-// a keyboard and the floating button is off by default, so neither can be it.
-// Extras is a tap away on any device and is where the settings are opened
-// from anyway. Checked with the floating button off, which is the default.
+// With Retry with a note in the Extras menu on, Extras has one entry that
+// brings the drawer tab forward, a tap away on any device. Checked with the
+// floating button off, which is the default. With the switch off, the tab is
+// still in Lumiverse's own list of drawer tabs.
 console.log("\nthe way into the drawer");
 {
   for (const [home, wanted] of [["drawer", true], ["float", false]]) {
@@ -2384,7 +2384,7 @@ console.log("\nthe way into the drawer");
             },
           } },
         // No floating button, which is the default, so that route is absent.
-        { liveLog: true, panelHome: home, showFloatingToggle: false, toast: false },
+        { liveLog: true, panelHome: home, showFloatingToggle: false, showExtrasActions: true, toast: false },
       );
       const extras = () => Object.keys(acts);
       const openId = "auto-retry-open-panel";
@@ -3075,7 +3075,7 @@ console.log("\nretry with a note");
       {
         viewport, touch,
         body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
-        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, refusalNotePlacement: "before" },
+        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, refusalNotePlacement: "before", showExtrasActions: true },
       },
       async (page) =>
         Object.assign(await page.evaluate(async ([NOTE, NOTE2]) => {
@@ -3282,7 +3282,7 @@ console.log("\nretry with a note, a saved choice that is not one");
       viewport: { width: 1280, height: 800 },
       seed: { "lv-auto-retry:settings:v1": JSON.stringify({ handNoteRole: "narrator", handNotePlacement: "middle", refusalNotePlacement: "end" }) },
       body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
-      settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+      settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, showExtrasActions: true },
     },
     (page) =>
       page.evaluate(async () => {
@@ -3374,7 +3374,7 @@ console.log("\nretry with a note, where it opens");
       {
         viewport, touch,
         body: '<div id=modal></div>' + CHAT + '<span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>',
-        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
+        settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, showExtrasActions: true },
       },
       (page) =>
         page.evaluate(async ([touch, pillM3]) => {
@@ -11898,13 +11898,14 @@ console.log("\nwhere the ways into the extension live");
   // The buttons the floating button's menu takes over. The settings one is
   // left out on purpose: it is the one way in that always works, so it stays in
   // the Extras menu in every case below.
-  const MOVABLE = ["auto-retry-open-panel"];
-  // Retry with a note is in neither the Extras menu nor the floating button's
-  // menu in any case. It opens from the settings and the on-screen panel.
+  const MOVABLE = ["auto-retry-open-panel", "auto-retry-note"];
+  // Retry with a note in the Extras menu is on in every case but the last.
+  // Off, nothing movable is in Extras, button or not.
   const CASES = [
-    { name: "with the button on screen", button: true, menu: true },
-    { name: "with a button but no menu API", button: true, menu: false },
-    { name: "with no button", button: false, menu: true },
+    { name: "with the button on screen", button: true, menu: true, asked: true },
+    { name: "with a button but no menu API", button: true, menu: false, asked: true },
+    { name: "with no button", button: false, menu: true, asked: true },
+    { name: "with no button and the switch off", button: false, menu: true, asked: false },
   ];
   for (const mode of CASES) {
     const page = await browser.newPage({ viewport: { width: 412, height: 800 } });
@@ -11960,6 +11961,7 @@ console.log("\nwhere the ways into the extension live");
           panelHome: "drawer",
           showFloatingToggle: mode.button,
           showExtrasToggle: true,
+          showExtrasActions: mode.asked,
           toast: false,
         },
       );
@@ -11999,17 +12001,13 @@ console.log("\nwhere the ways into the extension live");
     check(mode.name + ": the button is " + (mode.button ? "there" : "absent"), out.hasButton === mode.button, out);
     check(mode.name + ": settings stays in Extras either way",
       out.inExtras.indexOf("auto-retry-settings") >= 0, out.inExtras);
-    check(mode.name + ": Extras " + (carried ? "leaves the rest to the menu" : "carries the rest"),
-      carried ? moved.length === 0 : moved.length === MOVABLE.length, out.inExtras);
+    check(mode.name + ": Extras " + (!mode.asked ? "carries nothing it was not asked for" : carried ? "leaves the rest to the menu" : "carries the rest"),
+      carried || !mode.asked ? moved.length === 0 : moved.length === MOVABLE.length, out.inExtras);
     // The on/off button follows the floating button, not its menu, because
     // what replaces it is the button itself: one tap, and its icon shows the
     // state. So it hides even on a Lumiverse that cannot draw a menu at all.
     check(mode.name + ": the on/off entry is " + (mode.button ? "down for the button" : "in Extras"),
       (out.inExtras.indexOf("auto-retry-toggle") >= 0) === !mode.button, out.inExtras);
-    // Retry with a note is a thing to do in the chat, so it stays in Extras
-    // while the floating button's menu has it too.
-    check(mode.name + ": Retry with a note is in Extras either way",
-      out.inExtras.indexOf("auto-retry-note") >= 0, out.inExtras);
     if (carried) {
       check(mode.name + ": the menu offers the panel",
         out.menuKeys.indexOf("panel") >= 0, out.menuKeys);
@@ -16950,7 +16948,7 @@ console.log("\nteardown");
       // The floating button stays down here. With it up its own menu takes the
       // movable entries over and only the settings one is left in Extras, which
       // is the wrong shape for a check about tearing all of them down.
-      { showExtrasToggle: true, showFloatingToggle: false, showReplaceButton: true, showSwapAllButton: true,
+      { showExtrasToggle: true, showExtrasActions: true, showFloatingToggle: false, showReplaceButton: true, showSwapAllButton: true,
         retryDelayMs: 12000, backoffFactor: 1, maxDelayMs: 12000, jitter: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
     );
     const registered = [...live.keys()];
