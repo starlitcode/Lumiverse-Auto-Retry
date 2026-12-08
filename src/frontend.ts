@@ -11248,7 +11248,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // off. A Stop needs no telling: Lumiverse tells every tab itself.
   function standDown(chatId: string, announce?: boolean, tell?: boolean) {
     const s = st(chatId);
-    const hadPending = s.pending || !!s.timer || s.attempts > 0 || !!s.atOnce;
+    const hadPending = s.pending || !!s.timer || !!s.standby || s.attempts > 0 || !!s.atOnce;
     if (tell) tellOtherTabs(chatId);
     s.takenOver = false;
     s.awaitOther = false;
@@ -12380,6 +12380,11 @@ export function setup(ctx: Ctx, opts?: any) {
     }
     const wait = computeDelay(s.attempts + 1, isRateLimit(err), err) + STANDBY_GRACE_MS;
     clearTimers(s);
+    // The reply is about to be replaced, by the other tab or by this one, so
+    // Auto Refine and Auto Foley in this tab hold it the same as in the tab
+    // that retries. The hold ends when the retry's reply starts, or with
+    // RETRY_OFF when the other tab stops or gives up. See standDown.
+    if (!s.impRetry) tellPage(RETRYING_EVENT, chatId);
     log("retry", "another tab retries this reply. If no reply starts in " + sayTime(wait) + ", this tab retries it");
     s.standby = setTimeout(() => {
       s.standby = null;
