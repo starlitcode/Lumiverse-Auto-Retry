@@ -8,6 +8,20 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.32.0
+
+_2026-12-08_
+
+### Added
+
+- **Retry with a note is in the Extras menu and the floating button's menu.** Choose it in either one to open the box for your note. Auto Refine has its own box in the same two places, **Refine with an instruction**. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
+
+### Changed
+
+- **The on-screen panel no longer has a Retry with a note button.** The line under its tabs now only says what Auto Retry is doing. The button in the settings is still there.
+
+---
+
 ## 5.31.3
 
 _2026-12-07_

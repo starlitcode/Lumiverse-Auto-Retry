@@ -774,9 +774,10 @@ You can start a retry of the newest reply yourself, with a note you type for tha
 **Where to find it**
 
 - A **Retry with a note** button in the settings, in **Basics**, under the **Retry with a note** heading.
-- A **Retry with a note** button at the end of the line under the tabs of the on-screen panel.
+- **Retry with a note** in the **Extras** menu by the chat box.
+- **Retry with a note** in the floating button's menu. Hold or right-click the button to open it.
 
-It is not in the **Extras** menu or the floating button's menu.
+Auto Refine has its own box in the same places, **Refine with an instruction**.
 
 **What happens, step by step**
 
@@ -804,7 +805,7 @@ Your prompt, unchanged, with your note added as one message, with the role and i
 
 **An example**
 
-Bram's last reply opens the cellar door with a key. In your scene, the key is still on its hook by the stove. You press **Retry with a note** on the on-screen panel and type:
+Bram's last reply opens the cellar door with a key. In your scene, the key is still on its hook by the stove. You choose **Retry with a note** in the **Extras** menu and type:
 
 ```
 The cellar key is still on the hook by the stove. Bram has to go back up for it before the door opens.

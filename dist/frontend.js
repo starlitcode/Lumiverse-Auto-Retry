@@ -252,7 +252,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.31.3";
+const VERSION = "5.32.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -764,7 +764,7 @@ const RUNS = {
     },
     noteRetry: {
         title: "Retry with a note",
-        note: "Retries the newest reply once, with a note you type. The two rows below set how your note is sent. The button under them opens the box for your note, which has the same two choices. The on-screen panel has the same button.",
+        note: "Retries the newest reply once, with a note you type. The two rows below set how your note is sent. The button under them opens the box for your note, which has the same two choices. The Extras menu and the floating button's menu open it too.",
     },
     panelLook: {
         title: "The on-screen panel",
@@ -6044,6 +6044,13 @@ export function setup(ctx, opts) {
             // the tab already puts it in the Ctrl+K palette for free, which covers a
             // keyboard without any code here.
             syncBarEntry("openPanel", inExtras && canOpenPanel(), { id: "auto-retry-open-panel", label: OPEN_PANEL_LABEL, iconSvg: OPEN_PANEL_ICON }, openDrawerPanel);
+            // Retry with a note. Unlike the entry above, it stays while the floating
+            // button is on screen: it is a thing to do in the chat rather than a way
+            // into the extension's own screens, and it sits by the chat box where you
+            // type. The floating button's menu has it as well. Auto Refine offers
+            // its instruction box in the same two places. It carries Auto Retry's
+            // mark, as every entry here does.
+            syncBarEntry("noteRetry", canReg, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: markSvg(false) }, openNoteRetry);
         }
         catch (e) {
             // Said once, not on every save: the menu is synced each time settings
@@ -7154,9 +7161,7 @@ export function setup(ctx, opts) {
         statusEl.id = "__lvRetryStatus";
         statusEl.setAttribute("aria-live", "polite");
         statusEl.style.cssText =
-            // Wraps, so on a narrow panel the button at the end of the line goes to
-            // a line of its own rather than squeezing the words to nothing.
-            "flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px;padding:5px 9px;" +
+            "flex:none;display:flex;align-items:center;gap:5px 7px;padding:5px 9px;" +
                 "border-bottom:1px solid var(--lumiverse-border,rgba(255,255,255,.18));" +
                 "color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
         const dot = document.createElement("span");
@@ -7165,21 +7170,10 @@ export function setup(ctx, opts) {
         const words = document.createElement("span");
         // Every digit the same width, so a countdown does not move the words
         // after it each second.
-        // A fixed starting width, so whether the button wraps depends on the
-        // panel's width and never on how long the words are this second.
         words.setAttribute("data-ar-status-words", "1");
         words.style.cssText = "flex:1 1 210px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums";
         statusEl.appendChild(dot);
         statusEl.appendChild(words);
-        // Retry with a note, on this line because the line is above every tab, so
-        // the button is in the same place whichever tab is open. It is the one
-        // button on the panel that starts a retry, and it opens a box first, so
-        // nothing is retried by pressing it.
-        const noteBtn = tinyBtn(NOTE_RETRY_LABEL);
-        noteBtn.setAttribute("data-ar-note-open", "panel");
-        noteBtn.style.marginLeft = "auto";
-        noteBtn.addEventListener("click", () => openNoteRetry());
-        statusEl.appendChild(noteBtn);
         // Repainted by the shared clock rather than by whatever happened to change,
         // because most of what this says is a number going down on its own with no
         // event behind it.
@@ -8128,6 +8122,9 @@ export function setup(ctx, opts) {
                     // panel floating it is already on screen, and an entry that opens
                     // what you can see is noise in a menu opened for something else.
                     ...(canOpenPanel() ? [{ key: "panel", label: OPEN_PANEL_LABEL }] : []),
+                    // A retry of the newest reply with a note you type. It opens a box
+                    // first, so nothing is retried by choosing it.
+                    { key: "note", label: NOTE_RETRY_LABEL },
                     { key: "line", label: "", type: "divider" },
                     // Last, under everything else, because it is the only entry here
                     // that closes this menu for good.
@@ -8163,6 +8160,9 @@ export function setup(ctx, opts) {
         }
         else if (selectedKey === "panel") {
             openDrawerPanel();
+        }
+        else if (selectedKey === "note") {
+            openNoteRetry();
         }
         else if (selectedKey === "hide") {
             cfg.showFloatingToggle = false;

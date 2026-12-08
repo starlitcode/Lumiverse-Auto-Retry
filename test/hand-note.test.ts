@@ -105,14 +105,14 @@ describe("the two settings in the panel", () => {
       expect(field(key) && field(key).run).toBe("noteRetry");
   });
 
-  test("it opens only from the settings and the on-screen panel", () => {
+  test("it opens from the settings, the Extras menu and the floating button's menu, and not from the panel or a reply", () => {
     expect("noteRetryInExtras" in CONFIG).toBe(false);
     expect("noteRetryOnReply" in CONFIG).toBe(false);
     expect(SRC).not.toContain("data-ar-note-slot");
-    expect(SRC).not.toContain("auto-retry-note");
-    expect(SRC).not.toMatch(/key: "note", label: NOTE_RETRY_LABEL/);
+    expect(SRC).toContain('id: "auto-retry-note"');
+    expect(SRC).toMatch(/key: "note", label: NOTE_RETRY_LABEL/);
     const opens = [...SRC.matchAll(/data-ar-note-open", "([a-z]+)"/g)].map((m) => m[1]).sort();
-    expect(opens).toEqual(["panel", "settings"]);
+    expect(opens).toEqual(["settings"]);
   });
 });
 
