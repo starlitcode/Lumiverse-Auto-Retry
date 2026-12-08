@@ -8,6 +8,27 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.31.3
+
+_2026-12-07_
+
+### Fixed
+
+- **A long run of spaces in a reply no longer freezes the page.** A model stuck sending spaces can write thousands in a row. The checks took a time that grew with the square of that run, so the page could stop answering for seconds. They now take a time that grows with the length of the reply.
+- **A change made before your account's settings arrive is no longer saved over them.** When the panel opened, a Save, or a press of the floating button, before your account's settings had arrived wrote this browser's older copy to your account. Your other devices then got that copy. Now nothing is written to your account until its settings and presets have arrived, and they replace this browser's copy as before.
+- **The saved replies a retry replaced are no longer emptied by an older copy of the switch.** A retry in a browser that still had **Keep it through an update** off, from before your account's settings arrived, emptied the copy saved on your account. Now only turning the switch off empties it.
+- **A reroll added after you stopped the tries now reaches Auto Refine.** With **Several tries at once**, a reply that passed could still be added after you pressed Stop or Cancel. Auto Refine was not told, so it never refined that reply. Now it is told, unless a reply of your own is being written in that chat.
+- **Turning Auto Retry off, or updating it, with a retry waiting now tells Auto Refine.** Auto Refine leaves a reply alone while a retry for it is waiting. It was not told the retry was gone, so it left that reply unrefined for up to 10 minutes. Now it is told, and refines the reply as usual.
+- **Two accounts in one browser no longer share settings.** When a second account with nothing saved yet opened the panel in a browser the first account used, the first account's settings, presets and chats switched off went up into the second account. Now this browser marks whose copy it holds. Another account's copy is not used or sent up, and the second account starts on the defaults.
+- **A saved copy of the replaced replies that cannot be read is said once.** When your account's storage failed for a while, every retry put up the same warning. Now it shows once, and again only after a read has worked.
+
+### Changed
+
+- **The server no longer keeps a list of the chats you switched off.** The panel sent it there, and nothing on the server read it. One list was also shared by every account on the server. The panel still keeps your list on your account, as before.
+- **The privacy page lists Lumiverse's own notifications** among the features Auto Retry uses. See [Privacy](docs/privacy.md).
+
+---
+
 ## 5.31.2
 
 _2026-12-07_

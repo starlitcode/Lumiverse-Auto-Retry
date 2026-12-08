@@ -110,6 +110,24 @@ describe("nothing hangs on a pathological reply", () => {
     expect(large).toBeLessThanOrEqual(Math.max(60, small * 8));
   });
 
+  // A model stuck sending spaces. A pattern that takes the spaces before a
+  // marker, with no end to how many, tries the whole run again from every
+  // space: 40k of them took half a minute. With a marker in the reply too,
+  // the patterns run, and still have to keep to the length.
+  test("a long run of spaces grows with the input too", () => {
+    const cost = (n: number) => {
+      const text = "Mara shut the cellar door." + " ".repeat(n) + "x<|im_end|>";
+      const started = Date.now();
+      T.replyProblem(text, "", {});
+      looksLikeRefusal(text, cfg);
+      return Date.now() - started;
+    };
+    cost(2000);
+    const small = cost(10000);
+    const large = cost(40000);
+    expect(large).toBeLessThanOrEqual(Math.max(60, small * 8));
+  });
+
   // The same shape, one check along. Walking to the end of the reply from every
   // "<" costs the square of the length on a reply made of half-written tags:
   // 50k of them takes 48 seconds, which is a locked tab on somebody's longest
