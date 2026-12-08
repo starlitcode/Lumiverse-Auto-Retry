@@ -293,6 +293,11 @@ const CONFIG = {
     showFloatingToggle: false,
     floatingToggleSize: 44,
     showExtrasToggle: false,
+    // Retry with a note, and Open the panel while the panel is in the drawer,
+    // in the Extras menu. Off until asked for: nothing is added to the chat's
+    // menus unasked. Auto Retry settings is always there, since it is the way
+    // into the settings while the floating button is off.
+    showExtrasActions: false,
     // How a note typed with Retry with a note is sent: its role, and its place
     // in the prompt. The place is its own setting, apart from the refusal
     // notes' place, which is hidden while those notes are off.
@@ -764,7 +769,7 @@ const RUNS = {
     },
     noteRetry: {
         title: "Retry with a note",
-        note: "Retries the newest reply once, with a note you type. The two rows below set how your note is sent. The button under them opens the box for your note, which has the same two choices. The Extras menu and the floating button's menu open it too.",
+        note: "Retries the newest reply once, with a note you type. The first two rows below set how your note is sent, and the switch under them adds it to the Extras menu. The button at the end opens the box for your note, which has the same two choices. The floating button's menu opens it too.",
     },
     panelLook: {
         title: "The on-screen panel",
@@ -876,6 +881,13 @@ const SCHEMA = [
                 type: "pick",
                 options: NOTE_PLACE_OPTIONS,
                 hint: "After the last message by default, just before the reply. At the very end puts it after everything else.",
+            },
+            {
+                key: "showExtrasActions",
+                run: "noteRetry",
+                label: "Retry with a note in the Extras menu",
+                type: "bool",
+                hint: "Off by default. Adds Retry with a note, and Open the panel while it is in the drawer, to the Extras menu. Hidden while the floating button is on.",
             },
             {
                 key: "liveLog",
@@ -6038,19 +6050,18 @@ export function setup(ctx, opts) {
             // button hidden, or refused because ui_panels was not granted, the Extras
             // menu is the only way to reach these on a phone, so they come back.
             const inExtras = canReg && !floatCarriesEntries();
+            // Only when asked for, with Retry with a note in the Extras menu.
+            const asked = !!cfg.showExtrasActions;
             // Only while the panel is set to live in the drawer and the host gave us
             // a tab to bring forward. With the panel floating it is already on
             // screen, and an entry that opens what you can see is noise. Registering
             // the tab already puts it in the Ctrl+K palette for free, which covers a
             // keyboard without any code here.
-            syncBarEntry("openPanel", inExtras && canOpenPanel(), { id: "auto-retry-open-panel", label: OPEN_PANEL_LABEL, iconSvg: OPEN_PANEL_ICON }, openDrawerPanel);
-            // Retry with a note. Unlike the entry above, it stays while the floating
-            // button is on screen: it is a thing to do in the chat rather than a way
-            // into the extension's own screens, and it sits by the chat box where you
-            // type. The floating button's menu has it as well. Auto Refine offers
-            // its instruction box in the same two places. It carries Auto Retry's
+            syncBarEntry("openPanel", asked && inExtras && canOpenPanel(), { id: "auto-retry-open-panel", label: OPEN_PANEL_LABEL, iconSvg: OPEN_PANEL_ICON }, openDrawerPanel);
+            // Retry with a note. While the floating button is on screen, its menu
+            // holds this instead, like the entry above. It carries Auto Retry's
             // mark, as every entry here does.
-            syncBarEntry("noteRetry", canReg, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: markSvg(false) }, openNoteRetry);
+            syncBarEntry("noteRetry", asked && inExtras, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: markSvg(false) }, openNoteRetry);
         }
         catch (e) {
             // Said once, not on every save: the menu is synced each time settings
@@ -9102,6 +9113,7 @@ export function setup(ctx, opts) {
                 "showFloatingToggle",
                 "floatingToggleSize",
                 "showExtrasToggle",
+                "showExtrasActions",
                 "maxRetries",
                 "tryAtOnce",
                 "tryAtOnceMax",

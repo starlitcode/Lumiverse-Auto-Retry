@@ -14,10 +14,12 @@ _2026-12-08_
 
 ### Added
 
-- **Retry with a note is in the Extras menu and the floating button's menu.** Choose it in either one to open the box for your note. Auto Refine has its own box in the same two places, **Refine with an instruction**. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
+- **Retry with a note is in the floating button's menu.** Choose it to open the box for your note. Auto Refine has its own box there, **Refine with an instruction**. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
+- **Retry with a note in the Extras menu**, a switch in **Basics** under the **Retry with a note** heading, off by default. On, it adds **Retry with a note** to the Extras menu by the chat box, while the floating button is off. See [Retry with a note in the Extras menu](docs/settings.md#retry-with-a-note-in-the-extras-menu).
 
 ### Changed
 
+- **Open the Auto Retry panel is in the Extras menu only when you ask for it.** It now follows **Retry with a note in the Extras menu**, so Auto Retry adds nothing to the Extras menu unless you turn a switch on. **Auto Retry settings** stays there, since it is the way into the settings while the floating button is off.
 - **The on-screen panel no longer has a Retry with a note button.** The line under its tabs now only says what Auto Retry is doing. The button in the settings is still there.
 
 ---

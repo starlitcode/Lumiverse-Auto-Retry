@@ -103,9 +103,19 @@ Its rows are in **Basics**, under the **Retry with a note** heading:
 
 - **Send your note as**: **System** (the default), **User** or **Assistant**.
 - **Where your note goes**: **After the last message** (the default), **Before the last message**, **At the very start** or **At the very end**. It is set apart from where the refusal notes go.
+- **Retry with a note in the Extras menu**: a switch, off by default. See below.
 - A **Retry with a note** button, which opens the box from the settings. The settings stay open behind it.
 
 The box has the same two choices. A choice changed in the box is saved straight away, and the rows here show it. Other changes in the settings that you have not saved are not saved with it.
+
+### Retry with a note in the Extras menu
+
+Off by default. On, it adds two entries to the chat input's Extras menu:
+
+- **Retry with a note**, which opens the box for your note. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
+- **Open the Auto Retry panel**, while the panel is set to live in the sidebar.
+
+Both are hidden while the floating button is on, because its menu holds them. With this switch off, the only Auto Retry entry in the Extras menu is **Auto Retry settings**, which is how you reach the settings while the floating button is off.
 
 ## Reduce motion
 
@@ -170,7 +180,7 @@ Turn on **Show the on-screen panel** under **Basics**. **Where that panel goes**
 
 Changing this moves the panel straight away. Closing the settings without saving puts it back.
 
-**To open the panel from the sidebar:** hold the floating button and choose **Open the Auto Retry panel**. With the floating button off, the same button is in the **Extras** menu. On a computer, **Ctrl+K** then typing `Auto Retry` also works. The floating panel does not need opening, because it is already on screen.
+**To open the panel from the sidebar:** hold the floating button and choose **Open the Auto Retry panel**. With the floating button off, the same button is in the **Extras** menu while [Retry with a note in the Extras menu](#retry-with-a-note-in-the-extras-menu) is on. On a computer, **Ctrl+K** then typing `Auto Retry` also works. The floating panel does not need opening, because it is already on screen.
 
 The panel has four tabs. Switch tabs by tapping, or with the left and right arrow keys. **Copy** and **Clear** act on the tab you are on.
 
@@ -281,6 +291,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | showFloatingToggle | false | Put a small draggable on/off button over the chat. |
 | floatingToggleSize | 44 | How wide that floating button is, in pixels (28-96). The button on the chat resizes as you type, so the size can be seen before it is saved, and closing the settings without saving puts it back. Shown only while `showFloatingToggle` is on. |
 | showExtrasToggle | false | Add an on/off button to the chat input's Extras menu. Its label says whether Auto Retry is on or off. Hidden while the floating button is on. |
+| showExtrasActions | false | Add Retry with a note, and Open the Auto Retry panel while the panel is in the sidebar, to the chat input's Extras menu. Hidden while the floating button is on. |
 | maxRetries | 3 | The most tries for one message. Nothing retries past this. The lowest is 1. To stop it retrying, switch it off instead. |
 | tryAtOnce | false | From the second try, send the same prompt several times at once and add the first reply that passes as a new reroll. Each one costs a whole reply. Needs the `chat_mutation` permission. See [Several tries at once](tries-at-once.md). |
 | tryAtOnceMax | 3 | The most replies sent at once (2-5). The second try sends 2, the third 3, and so on up to this. Shown only while `tryAtOnce` is on. |
