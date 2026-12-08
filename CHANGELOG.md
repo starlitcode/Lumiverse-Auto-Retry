@@ -14,6 +14,7 @@ _2026-12-07_
 
 ### Fixed
 
+- **Colors changed to keep the panel readable stay after the drawer is closed.** On a theme where some text is hard to read, Auto Retry changes its color. On a phone, Lumiverse takes the drawer off the page while it is closed, and the panel in the drawer can be drawn again there, where no color can be measured. Those colors were then left off until the panel was drawn again. They are now put back in the same moment the drawer opens. A theme changed while the drawer was closed is measured then too.
 - **A long run of spaces in a reply no longer freezes the page.** A model stuck sending spaces can write thousands in a row. The checks took a time that grew with the square of that run, so the page could stop answering for seconds. They now take a time that grows with the length of the reply.
 - **A change made before your account's settings arrive is no longer saved over them.** When the panel opened, a Save, or a press of the floating button, before your account's settings had arrived wrote this browser's older copy to your account. Your other devices then got that copy. Now nothing is written to your account until its settings and presets have arrived, and they replace this browser's copy as before.
 - **The saved replies a retry replaced are no longer emptied by an older copy of the switch.** A retry in a browser that still had **Keep it through an update** off, from before your account's settings arrived, emptied the copy saved on your account. Now only turning the switch off empties it.

@@ -5038,7 +5038,99 @@ function repairNow(el: any, fn: () => void) {
     } catch (_) {}
     return;
   }
-  afterPaint(fn);
+  afterPaint(() => {
+    let on = false;
+    try {
+      on = !!(el && el.isConnected);
+    } catch (_) {}
+    if (on || !whenOnPage(el, fn)) {
+      try {
+        fn();
+      } catch (_) {}
+    }
+  });
+}
+
+// On a phone, Lumiverse takes a closed drawer off the page, and the panel can
+// be drawn again there. A color read off the page is empty, so a repair made
+// there finds nothing to fix, and the part would stay unrepaired until the
+// next redraw. Instead the repair waits, and is made when the part is back on
+// the page, before that frame is painted. A part being built gets its usual
+// frame to be put in the page first, and waits only if it is still off it.
+//
+// The observer watches the top of the tree the part is in, not the part. A
+// ResizeObserver reports nothing for an inline element, and most repaired text
+// is inline. Each tree keeps the checks it still owes: those of parts drawn
+// while it was off the page, and the saved repairs a theme check asked for
+// then.
+//
+// At most 300 trees wait. A panel that was thrown away never comes back, so
+// the oldest are let go.
+const onPageSoon: Array<{ top: any; owed: Array<() => void>; redo: Repair[] }> = [];
+let pageEye: ResizeObserver | null = null;
+function topOf(el: any): any {
+  let top = el;
+  try {
+    while (top.parentNode && top.parentNode.nodeType === 1) top = top.parentNode;
+  } catch (_) {}
+  return top;
+}
+function waiting(el: any): boolean {
+  try {
+    for (const w of onPageSoon) if (w.top === el || w.top.contains(el)) return true;
+  } catch (_) {}
+  return false;
+}
+function whenOnPage(el: any, owed?: () => void, redo?: Repair): boolean {
+  try {
+    if (!el || typeof ResizeObserver !== "function") return false;
+    if (!pageEye) pageEye = new ResizeObserver(() => backOnPage());
+    const top = topOf(el);
+    let w = null as { top: any; owed: Array<() => void>; redo: Repair[] } | null;
+    for (const x of onPageSoon) if (x.top === top) w = x;
+    if (!w) {
+      w = { top: top, owed: [], redo: [] };
+      onPageSoon.push(w);
+      pageEye.observe(top);
+      if (onPageSoon.length > 300) {
+        const old = onPageSoon.shift();
+        try {
+          if (old) pageEye.unobserve(old.top);
+        } catch (_) {}
+      }
+    }
+    if (owed && w.owed.length < 500) w.owed.push(owed);
+    if (redo && w.redo.indexOf(redo) < 0) w.redo.push(redo);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function backOnPage() {
+  for (const w of onPageSoon.slice()) {
+    let live = false;
+    try {
+      live = !!w.top.isConnected;
+    } catch (_) {}
+    if (!live) continue;
+    onPageSoon.splice(onPageSoon.indexOf(w), 1);
+    try {
+      if (pageEye) pageEye.unobserve(w.top);
+    } catch (_) {}
+    for (const r of w.redo) redoRepair(r);
+    for (const fn of w.owed) {
+      try {
+        fn();
+      } catch (_) {}
+    }
+  }
+}
+function stopWatchingPage() {
+  try {
+    if (pageEye) pageEye.disconnect();
+  } catch (_) {}
+  pageEye = null;
+  onPageSoon.length = 0;
 }
 
 // Checkboxes and number spinners are drawn by the browser, not by us. The
@@ -5165,7 +5257,8 @@ function keepReadable(el: any, kind: Repair["kind"], min?: number) {
 function liveRepairs(): Repair[] {
   repairs = repairs.filter((r) => {
     try {
-      return !!(r.el && (r.el.isConnected === undefined || r.el.isConnected));
+      // A part waiting to come back on the page keeps its repairs.
+      return !!(r.el && (r.el.isConnected === undefined || r.el.isConnected || waiting(r.el)));
     } catch (_) {
       return false;
     }
@@ -5196,20 +5289,30 @@ function stripInk(root: any) {
 
 // Every panel on screen measured again, against the theme that is on the screen
 // now.
+// A part off the page keeps the repairs it has and waits until it is back.
 function reInk() {
-  for (const r of liveRepairs()) {
+  for (const r of repairs.slice()) {
+    let live = false;
     try {
-      if (r.kind === "scheme") {
-        const bg = backdropOf(r.el);
-        if (bg) r.el.style.colorScheme = relLuminance(bg) < 0.5 ? "dark" : "light";
-        continue;
-      }
-      stripInk(r.el);
-      if (r.kind === "tree") sweepTree(r.el, r.min);
-      else if (r.kind === "ink") fixContrast(r.el, r.min);
-      else fixEdge(r.el, r.min);
+      live = !!(r.el && (r.el.isConnected === undefined || r.el.isConnected));
     } catch (_) {}
+    if (live) redoRepair(r);
+    else whenOnPage(r.el, undefined, r);
   }
+}
+
+function redoRepair(r: Repair) {
+  try {
+    if (r.kind === "scheme") {
+      const bg = backdropOf(r.el);
+      if (bg) r.el.style.colorScheme = relLuminance(bg) < 0.5 ? "dark" : "light";
+      return;
+    }
+    stripInk(r.el);
+    if (r.kind === "tree") sweepTree(r.el, r.min);
+    else if (r.kind === "ink") fixContrast(r.el, r.min);
+    else fixEdge(r.el, r.min);
+  } catch (_) {}
 }
 
 // What the theme resolves to, as a string to compare against the last one. The
@@ -8709,6 +8812,7 @@ export function setup(ctx: Ctx, opts?: any) {
       if (themeTimer) clearTimeout(themeTimer);
       themeTimer = null;
       repairs = [];
+      stopWatchingPage();
     });
   }
 

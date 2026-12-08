@@ -43,9 +43,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # A fixed version of bun, so a new bun release cannot change what a
+      # check finds. Moved by hand, in both jobs.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
 
       # typescript is the only dependency, and it is what typecheck runs on.
       - name: Install
@@ -74,7 +76,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
 
       - name: Install
         run: bun install
