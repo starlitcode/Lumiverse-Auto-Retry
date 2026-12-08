@@ -4878,6 +4878,63 @@ console.log("\na pattern behind the panel");
   check("the log's box takes the theme's color, not a fixed gray", r.out.body.rgb === "40,0,60", r.out);
 }
 
+// ---- the color repairs while the drawer is closed ----
+// On a phone, Lumiverse takes a closed drawer off the page, and the panel can
+// be drawn again there. A color read off the page is empty. The repairs have
+// to be there in the first frame the panel is back, and a theme changed while
+// it was closed has to be measured once it is back.
+console.log("\nthe color repairs while the drawer is closed");
+{
+  // Quiet text all but invisible, so the parts drawn in it need repairs.
+  const HIDDEN = ":root{--lumiverse-text-muted:rgba(255,255,255,.06)}";
+  for (const [label, viewport, touch] of [["phone", { width: 390, height: 800 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+    const r = await inPanel(browser, { css: HIDDEN, viewport, touch, settings: { liveLog: true, panelHome: "drawer" } }, async (page) => {
+      await page.waitForTimeout(300);
+      return page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        const d = document.querySelector("[data-ar-panel]");
+        const ink = () => d.querySelectorAll("[data-ar-ink]").length;
+        const press = (name) => {
+          const b = Array.from(d.querySelectorAll("button")).find((b) => b.textContent.trim() === name);
+          if (b) b.click();
+        };
+        press("Stats");
+        await frame();
+        await frame();
+        const open = ink();
+        const parent = d.parentNode;
+        d.remove();
+        // Drawn again off the page: away to the Log and back to the totals.
+        press("Log");
+        await frame();
+        press("Stats");
+        await frame();
+        await frame();
+        parent.appendChild(d);
+        // The frame it comes back in, then the start of the next one.
+        await frame();
+        await frame();
+        const back = ink();
+        // A theme changed while it is closed: the text is readable now, so
+        // the repairs come off once it is back.
+        d.remove();
+        const st = document.createElement("style");
+        st.textContent = ":root{--lumiverse-text-muted:rgba(255,255,255,.7)}";
+        document.head.appendChild(st);
+        await new Promise((r) => setTimeout(r, 1400));
+        const closedStill = ink();
+        parent.appendChild(d);
+        await frame();
+        await frame();
+        return { open, back, closedStill, readable: ink() };
+      });
+    });
+    check(label + ": the text repairs are there in the first frame the drawer is back", r.out.open >= 2 && r.out.back === r.out.open, r.out);
+    check(label + ": a theme changed while it was closed is measured once it is back", r.out.readable === 0, r.out);
+    check(label + ": no errors", !r.errors.length, r.errors);
+  }
+}
+
 // ---- the tries at once bar on a phone ----
 // The bar's words are rewritten every second. When they grow from one line to
 // two, the box has to narrow to the two lines. Kept at the one-line width, the
