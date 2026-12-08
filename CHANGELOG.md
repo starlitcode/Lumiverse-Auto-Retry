@@ -22,6 +22,10 @@ _2026-12-08_
 - **Open the Auto Retry panel is in the Extras menu only when you ask for it.** It now follows **Retry with a note in the Extras menu**, so Auto Retry adds nothing to the Extras menu unless you turn a switch on. **Auto Retry settings** stays there, since it is the way into the settings while the floating button is off.
 - **The on-screen panel no longer has a Retry with a note button.** The line under its tabs now only says what Auto Retry is doing. The button in the settings is still there.
 
+### Fixed
+
+- **A second tab tells Auto Refine and Auto Foley that a retry is coming.** With Lumiverse open in two tabs, one tab retries a failed reply and the other waits for it. The tab that waited did not say a retry was coming. So Auto Foley in that tab could voice the failed reply, and Auto Refine could start on it, just before it was replaced. Now both tabs say so. When the other tab stops or gives up, the tab that waited says the retry is off.
+
 ---
 
 ## 5.31.3

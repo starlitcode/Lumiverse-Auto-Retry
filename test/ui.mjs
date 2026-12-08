@@ -3843,6 +3843,28 @@ console.log("\ntwo tabs on one chat");
   check("no console errors", quick.errors.length === 0, quick.errors);
   await quick.page.close();
 
+  // A tab standing by tells its own page a retry is coming, so Auto Refine
+  // and Auto Foley there hold the reply too. When the other tab stops, the
+  // hold is let go.
+  const held = await tab();
+  const heldOut = await held.page.evaluate(async () => {
+    const h = window.__h;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const seen = [];
+    for (const n of ["auto-retry:retrying", "auto-retry:retry-off"]) window.addEventListener(n, (e) => seen.push(n.slice(11) + ":" + e.detail.chatId));
+    const b = { chatId: "held", frontendSessionId: "tab-b" };
+    h.GENERATION_STARTED(Object.assign({ generationId: "h0" }, b));
+    h.GENERATION_ENDED(Object.assign({ generationId: "h0", content: "" }, b));
+    await wait(150);
+    const standing = seen.slice();
+    window.__fromBackend({ type: "stood_down", chatId: "held", why: "gave_up" });
+    await wait(100);
+    return { standing, after: seen.slice(standing.length), clicks: window.__clicks };
+  });
+  check("a tab standing by tells its page a retry is coming", heldOut.standing.join() === "retrying:held" && heldOut.clicks === 0, heldOut);
+  check("and lets the hold go when the other tab stops", heldOut.after.join() === "retry-off:held", heldOut);
+  await held.page.close();
+
   // Two pages side by side, since a stand-by waits 20 seconds.
   const awake = await tab();
   const asleep = await tab();
