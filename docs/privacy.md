@@ -108,6 +108,7 @@ What it reads, and for how long:
 - which preset each preset bar was last on
 - a mark that the one-time switch to swiping has happened
 - where a chat id sits in the address, as above
+- the chats whose replaced reply you cleared, until Auto Retry's server side answers. They are chat ids only, and each is gone once the clear is answered.
 - a mark of whose copy this browser holds. It is a short code worked out from your account, not your account id. When two accounts use one browser, it keeps one account's settings, presets and chats switched off from being used for the other.
 - a mark of the copy last seen on your account, and of a change that has not reached it yet. These are short codes worked out from your settings, not the settings. They let a change that never arrived be sent up at the next load.
 

@@ -88,7 +88,9 @@ async function readUserJson(file: string, userId?: string): Promise<any> {
       if (moved) {
         try {
           await spindle.storage.delete(file);
-        } catch (_) {}
+        } catch (e: any) {
+          try { spindle.log.warn('auto-retry: moved ' + file + ' to the account, but the old shared copy could not be deleted, so delete it from the extension\'s storage folder: ' + ((e && e.message) || String(e))); } catch (__) {}
+        }
       }
     }
     return legacy;
@@ -194,25 +196,30 @@ function cleanReplaced(r: any): Replaced | null {
 // the saved copy only when someone turned the switch off (changed): a reply
 // kept while a browser still holds the switch off from an older copy writes
 // nothing, since the account's copy may have it on.
-async function saveReplaced(userId: any, on: boolean, changed = false): Promise<void> {
-  if (!on && !changed) return;
+// True once what is held is where it belongs: on the account when it saves a
+// copy, or in memory alone when it does not.
+async function saveReplaced(userId: any, on: boolean, changed = false): Promise<boolean> {
+  if (!on && !changed) return true;
   const k = userKey(userId);
   const was = replacedSavedWas.get(k);
   replacedSavedWas.set(k, on);
-  if (!on && was === false) return;
+  if (!on && was === false) return true;
   // A saved copy that could not be read is never written over: the replies in
   // it would be lost. The next save reads it again.
-  if (on && !(await readReplaced(userId))) return;
+  if (on && !(await readReplaced(userId))) return false;
   if (!on) replacedRead.add(k);
   const value = on ? replacedFor(userId).slice() : [];
-  return inTurn(replacedWrites, userId, async () => {
+  let kept = false;
+  await inTurn(replacedWrites, userId, async () => {
     try {
       await writeUserJson(REPLACED_FILE, value, userId);
+      kept = true;
     } catch (e) {
       try { spindle.log.warn('auto-retry: could not save the replaced replies to the account'); } catch (__) {}
       replyTo(userId, { type: 'account_save_failed', what: 'replaced' });
     }
   });
+  return kept;
 }
 // The saved copy is read once per account, on the first ask after this module
 // starts, and only when the account keeps one. What is already in memory is
@@ -1034,7 +1041,7 @@ function stopAtOnce(requestId: string, userId?: string): void {
 // the tries were out, the reply is not put on the wrong message. The message
 // it landed on is handed back, so Auto Refine and Auto Foley can be told
 // which one it is.
-async function addReroll(payload: any): Promise<{ ok: boolean; why?: string; changed?: boolean; messageId?: string; swipe?: number }> {
+async function addReroll(payload: any): Promise<{ ok: boolean; why?: string; changed?: boolean; messageId?: string; swipe?: number; thinkingLost?: string }> {
   const chatId = payload.chatId ? String(payload.chatId) : '';
   const text = String(payload.text == null ? '' : payload.text);
   if (!chatId || !text.trim()) return { ok: false, why: 'there was nothing to add' };
@@ -1068,14 +1075,18 @@ async function addReroll(payload: any): Promise<{ ok: boolean; why?: string; cha
     }
   }
   const reasoning = String(payload.reasoning == null ? '' : payload.reasoning);
+  // The reply is in, so a failure here does not undo it. It is said, since
+  // the thinking that came with it is missing from the chat.
+  let thinkingLost = '';
   if (reasoning.trim() && messageId) {
     try {
       await spindle.chat.updateMessage(chatId, messageId, { reasoning: { text: reasoning, duration: null } });
-    } catch (_) {
+    } catch (e) {
+      thinkingLost = sayError(e);
       try { spindle.log.warn('auto-retry: added the reply that passed, but Lumiverse would not save its thinking'); } catch (__) {}
     }
   }
-  return { ok: true, messageId: messageId, swipe: swipe };
+  return { ok: true, messageId: messageId, swipe: swipe, thinkingLost: thinkingLost };
 }
 
 // Where the note sits relative to the conversation. __isChatHistory marks the
@@ -1203,7 +1214,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
     if (notTheirs) {
       const why = notTheirs;
       try { spindle.log.warn('auto-retry: a ' + payload.type + ' was not used: ' + why); } catch (__) {}
-      if (payload.type === 'arm_refusal_note') replyTo(userId, { type: 'note_armed', requestId: payload.requestId, armed: false });
+      if (payload.type === 'arm_refusal_note') replyTo(userId, { type: 'note_armed', requestId: payload.requestId, armed: false, why: why });
       else if (payload.type === 'try_at_once') replyTo(userId, { type: 'at_once', requestId: String(payload.requestId || ''), stage: 'failed', why: why });
       else if (payload.type === 'newest_reply') replyTo(userId, { type: 'newest_is', requestId: payload.requestId, ok: false, why: why });
       else replyTo(userId, { type: 'reroll_added', requestId: payload.requestId, chatId: String(payload.chatId), ok: false, why: why, changed: false, messageId: '', swipe: 0 });
@@ -1439,7 +1450,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       return;
     }
     if (payload.type === 'add_reroll') {
-      let done: { ok: boolean; why?: string; changed?: boolean; messageId?: string; swipe?: number };
+      let done: { ok: boolean; why?: string; changed?: boolean; messageId?: string; swipe?: number; thinkingLost?: string };
       try {
         done = await addReroll(payload);
       } catch (e) {
@@ -1455,6 +1466,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
         changed: !!done.changed,
         messageId: done.messageId || '',
         swipe: Number(done.swipe) || 0,
+        thinkingLost: done.thinkingLost || '',
       });
       return;
     }
@@ -1502,22 +1514,25 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       return;
     }
     if (payload.type === 'forget_replaced') {
-      const chatId = payload.chatId == null ? null : String(payload.chatId);
+      // One chat, or several from the panel's list of clears not yet answered.
+      const chats: string[] = Array.isArray(payload.chats)
+        ? payload.chats.slice(0, 200).map(String)
+        : payload.chatId != null ? [String(payload.chatId)] : [];
+      const all = payload.all === true || !chats.length;
       // Marked first, so a read of the saved copy that has not happened yet
       // does not bring the cleared replies back.
       const gone = goneOf(userId);
-      if (payload.all === true || chatId === null) gone.allAt = Date.now();
+      if (all) gone.allAt = Date.now();
       else {
-        gone.chats.add(chatId);
+        for (const c of chats) gone.chats.add(c);
         while (gone.chats.size > 400) gone.chats.delete(gone.chats.values().next().value as string);
       }
-      replacedKept.set(
-        userKey(userId),
-        payload.all === true || chatId === null ? [] : replacedFor(userId).filter((x) => x.chatId !== chatId),
-      );
+      replacedKept.set(userKey(userId), all ? [] : replacedFor(userId).filter((x) => chats.indexOf(x.chatId) < 0));
       // Everything forgotten with saving off is the switch being turned off,
       // so the saved copy is emptied too.
-      await saveReplaced(userId, payload.save === true, payload.all === true);
+      const kept = await saveReplaced(userId, payload.save === true, payload.all === true);
+      // Answered once it is kept, so the panel can stop sending it.
+      if (kept && typeof payload.saveId === 'string' && payload.saveId) replyTo(userId, { type: 'forget_done', saveId: payload.saveId });
       return;
     }
     if (payload.type === 'save_replaced') {

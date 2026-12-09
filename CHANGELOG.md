@@ -35,7 +35,14 @@ _2026-12-08_
   - at the next load, a change that never reached your account is sent up, unless another device has saved since.
 
   This covers settings, presets, the chats switched off, and the marks for notices already read.
-- **A reply you cleared no longer comes back after an update.** With **Keep it through an update** on, a replaced reply cleared just after an update, before Auto Retry had read its saved copy back in, was read back in and shown again.
+- **A reply you cleared no longer comes back after an update.** With **Keep it through an update** on, a replaced reply could come back two ways:
+  - a reply cleared just after an update, before Auto Retry had read its saved copy back in, was read back in;
+  - a **Clear** pressed while the update restarted Auto Retry's server side was dropped by Lumiverse.
+
+  Now a **Clear** is kept in this browser until the server side answers it, and sent again until it does.
+- **A reply added with no thinking says so.** When a reply that passed was added, and Lumiverse would not save the thinking that came with it, only the server's own log said so. Now the Log says so too.
+- **A note that was not sent says why.** When a note was refused because the chat could not be checked as yours, the Log said only that no note was accepted. It now gives the reason.
+- **An old shared copy that could not be deleted is logged.** When your settings moved from the shared store to your account, a failed delete of the old shared copy said nothing. It is now written to the server's log, so it can be deleted by hand.
 - **A second tab tells Auto Refine and Auto Foley that a retry is coming.** With Lumiverse open in two tabs, one tab retries a failed reply and the other waits for it. The tab that waited did not say a retry was coming. So Auto Foley in that tab could voice the failed reply, and Auto Refine could start on it, just before it was replaced. Now both tabs say so. When the other tab stops or gives up, the tab that waited says the retry is off.
 
 ---

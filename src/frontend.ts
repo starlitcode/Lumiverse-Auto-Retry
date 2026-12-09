@@ -6422,6 +6422,63 @@ export function setup(ctx: Ctx, opts?: any) {
         (ctx as any).sendToBackend({ type: "keep_replaced", item: { chatId: key, text: body, reason: reason, at: at }, save: replacedSaving() });
     } catch (_) {}
   }
+  // The chats whose replaced reply was cleared, until the backend answers that
+  // the clear is kept. Lumiverse drops a message to the backend while it
+  // restarts for an update, and a clear lost then would bring the reply back
+  // from the account's copy. Kept in this browser and sent again until
+  // answered.
+  const CLEAR_KEY = "lv-auto-retry:cleared:v1";
+  let clearWaiting: string[] = [];
+  try {
+    const got = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(CLEAR_KEY) || "[]") : [];
+    if (Array.isArray(got)) clearWaiting = got.map(String).slice(-200);
+  } catch (_) {}
+  let clearId = "";
+  let clearTimer: any = null;
+  let clearTries = 0;
+  let clearCleanup = false;
+  function keepClears() {
+    try {
+      if (typeof localStorage === "undefined") return;
+      if (clearWaiting.length) localStorage.setItem(CLEAR_KEY, JSON.stringify(clearWaiting));
+      else localStorage.removeItem(CLEAR_KEY);
+    } catch (_) {}
+  }
+  function sendClears() {
+    if (clearTimer) clearTimeout(clearTimer);
+    clearTimer = null;
+    if (!clearWaiting.length || tornDown) return;
+    clearId = "ar-clear-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+    try {
+      if (canSend())
+        (ctx as any).sendToBackend({ type: "forget_replaced", chats: clearWaiting.slice(), save: replacedSaving(), saveId: clearId });
+    } catch (_) {}
+    if (++clearTries > UNSENT_TRIES) return;
+    clearTimer = setTimeout(sendClears, UNSENT_AGAIN_MS);
+    // Taken down with the panel. Registered the first time, since the list
+    // of cleanups is made further down the file.
+    if (!clearCleanup) {
+      clearCleanup = true;
+      disposers.push(() => {
+        if (clearTimer) clearTimeout(clearTimer);
+        clearTimer = null;
+      });
+    }
+  }
+  function clearReplaced(chat: string) {
+    if (clearWaiting.indexOf(chat) < 0) clearWaiting.push(chat);
+    clearWaiting = clearWaiting.slice(-200);
+    keepClears();
+    clearTries = 0;
+    sendClears();
+  }
+  function clearsDone(msg: any) {
+    if (!msg || msg.saveId !== clearId) return;
+    clearWaiting = [];
+    keepClears();
+    if (clearTimer) clearTimeout(clearTimer);
+    clearTimer = null;
+  }
   // The backend keeps a copy per account, so a reload can ask for it back.
   // Every message to it says whether the account saves it to storage as well.
   const replacedSaving = (): boolean => !!(cfg.keepReplaced && cfg.keepReplacedSaved);
@@ -6430,6 +6487,10 @@ export function setup(ctx: Ctx, opts?: any) {
   // comes back up. What this tab already holds is newer and is kept.
   function askReplaced() {
     if (!cfg.keepReplaced) return;
+    // A Clear not yet answered goes first, so the backend marks it before it
+    // reads the saved copy.
+    clearTries = 0;
+    sendClears();
     try {
       if (canSend())
         (ctx as any).sendToBackend({ type: "list_replaced", requestId: "ar-replaced-" + Date.now(), save: replacedSaving() });
@@ -6449,7 +6510,7 @@ export function setup(ctx: Ctx, opts?: any) {
     for (const it of items) {
       if (!it || typeof it.text !== "string" || !it.text.trim()) continue;
       const key = chatSlot(it.chatId);
-      if (replaced.has(key)) continue;
+      if (replaced.has(key) || clearWaiting.indexOf(key) >= 0) continue;
       replaced.set(key, { text: it.text, reason: String(it.reason || ""), at: Number(it.at) || Date.now() });
       added = true;
     }
@@ -7248,10 +7309,7 @@ export function setup(ctx: Ctx, opts?: any) {
       }
       else if (liveTab === "replaced") {
         replaced.delete(chatSlot(lastChatId));
-        try {
-          if (canSend())
-            (ctx as any).sendToBackend({ type: "forget_replaced", chatId: chatSlot(lastChatId), save: replacedSaving() });
-        } catch (_) {}
+        clearReplaced(chatSlot(lastChatId));
       }
       else if (liveTab === "stats") {
         // Counting starts again from now, so the clock resets with the counts
@@ -12223,7 +12281,7 @@ export function setup(ctx: Ctx, opts?: any) {
         try {
           off = (ctx as any).onBackendMessage((msg: any) => {
             if (msg && msg.type === "note_armed" && msg.requestId === reqId) {
-              log("notes", msg.armed ? "note is in place for the next retry" : "backend accepted no note");
+              log("notes", msg.armed ? "note is in place for the next retry" : msg.why ? "no note this time: " + String(msg.why) : "backend accepted no note");
               finish(!!msg.armed);
             }
           });
@@ -13206,6 +13264,8 @@ export function setup(ctx: Ctx, opts?: any) {
         stats.good += 1;
         s.attempts = 0;
         log("atonce", newReply ? "added a reply that passed" : "added a reply that passed as a new reroll", content.length + " chars");
+        if (landed && landed.thinkingLost)
+          log("atonce", "Lumiverse would not save the thinking that came with it, so the reply has none: " + String(landed.thinkingLost));
         const said = newReply ? "Auto Retry added a reply that passed." : "Auto Retry added a reply that passed, as a new reroll.";
         showToast(said, { kind: "success" });
         tellAdded(landed);
@@ -19988,6 +20048,10 @@ export function setup(ctx: Ctx, opts?: any) {
         }
         if (msg.type === "replaced_list") {
           takeReplaced(msg.items);
+          return;
+        }
+        if (msg.type === "forget_done") {
+          clearsDone(msg);
           return;
         }
         if (msg.type === "account_saved") {
