@@ -9564,6 +9564,35 @@ console.log("\na save the account never got is sent up at the next load");
   check("no console errors", first.errors.length === 0, first.errors);
 }
 
+// A Clear on the Replaced tab is kept in this browser until the backend
+// answers it, since Lumiverse drops a message to the backend while it
+// restarts for an update.
+console.log("\na Clear the backend never answered is sent again");
+{
+  const run = await inPanel(browser, { seed: { "lv-auto-retry:cleared:v1": JSON.stringify(["chat-7"]) } }, (p) =>
+    p.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(50);
+      const types = window.__sent.map((m) => m.type);
+      const clear = window.__sent.find((m) => m.type === "forget_replaced");
+      const order = types.indexOf("forget_replaced") >= 0 && types.indexOf("forget_replaced") < types.indexOf("list_replaced");
+      // The saved copy still holds the cleared chat's reply.
+      const list = window.__sent.filter((m) => m.type === "list_replaced").pop();
+      window.__fromBackend({ type: "replaced_list", requestId: list && list.requestId, items: [{ chatId: "chat-7", text: "A reply that was cleared.", reason: "cut off", at: 1 }] });
+      await wait(30);
+      const before = localStorage.getItem("lv-auto-retry:cleared:v1");
+      window.__fromBackend({ type: "forget_done", saveId: clear && clear.saveId });
+      await wait(30);
+      return { chats: clear && clear.chats, id: clear && typeof clear.saveId, order, before, after: localStorage.getItem("lv-auto-retry:cleared:v1") };
+    }),
+  );
+  const o = run.out;
+  check("a Clear not yet answered is sent again when the panel starts, before the list is asked for",
+    !!o && JSON.stringify(o.chats) === '["chat-7"]' && o.id === "string" && o.order, o);
+  check("and it is kept until it is answered, then dropped", !!o && o.before === '["chat-7"]' && o.after === null, o);
+  check("no console errors", run.errors.length === 0, run.errors);
+}
+
 // ---- the settings window that does not open ----
 // The Log is inside the window, so a window that fails to open is said in a
 // notification, or the press does nothing anybody can see.
