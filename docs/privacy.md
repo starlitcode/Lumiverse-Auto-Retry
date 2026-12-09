@@ -109,6 +109,7 @@ What it reads, and for how long:
 - a mark that the one-time switch to swiping has happened
 - where a chat id sits in the address, as above
 - a mark of whose copy this browser holds. It is a short code worked out from your account, not your account id. When two accounts use one browser, it keeps one account's settings, presets and chats switched off from being used for the other.
+- a mark of the copy last seen on your account, and of a change that has not reached it yet. These are short codes worked out from your settings, not the settings. They let a change that never arrived be sent up at the next load.
 
 The chat ids, the marks and what is kept in this browser only are not in an export. A chat id means nothing on another account, and a screen position means nothing on another device.
 
