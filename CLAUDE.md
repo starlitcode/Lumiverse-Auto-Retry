@@ -278,6 +278,14 @@ Every change to the panel or the page has to work on a phone and on a laptop.
   borders, in the theme's muted text color, on a box around the dropdown.
   Folds and section headings use the triangles ▶ and ▼. The browser's own
   dropdown arrow and the smaller ▸ and ▾ are not used.
+- Each entry an extension adds to a menu Lumiverse draws, such as the
+  Extras menu, has a mark of its own. All three extensions put entries in
+  the same menu, so two entries with one mark are hard to tell apart. Only
+  the entry that is the extension itself, such as Auto Retry settings, Auto
+  Refine's Refine the latest reply or Auto Foley's tab, carries the
+  extension's own mark. An on/off entry shows the power sign, with a line
+  through it while off. A floating button keeps the extension's mark, with
+  a line through it while off, since it has no label to say so.
 - Lumiverse's **UI Scale** zooms the whole page. A size read with
   `getBoundingClientRect` is in zoomed screen pixels, and a size written to a
   style is in CSS pixels. Convert before writing one back, as `cssHeight`
