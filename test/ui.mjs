@@ -2849,20 +2849,23 @@ console.log("\nsearch clear button");
 // Lumiverse leaves a place in the chat box's row of icons, next to its attach
 // button. The stand-in row below copies that row's layout from Lumiverse's
 // InputArea styles, with class names that carry a hash the way a build does.
-console.log("\nsettings button by the chat box");
+console.log("\nsettings button in the chat's row of controls");
 {
+  // The row of controls above the text box, with the place Lumiverse leaves
+  // for extensions among its own buttons. Copied from Lumiverse's InputArea
+  // styles, with class names that carry a hash the way a build does.
   const ROW_CSS =
-    ".ia_row_k3x{display:flex;align-items:flex-end;gap:8px;min-width:0;padding:8px;box-sizing:border-box;width:100%}" +
-    ".ia_slot_p2q{display:flex;align-items:flex-end;flex:0 1 auto;min-width:0;max-width:28%;overflow:hidden}" +
-    ".ia_slot_p2q:empty{display:none}" +
-    ".ia_attach_z7w{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:none;" +
-    "border-radius:14px;background:transparent;color:rgb(120,118,130);cursor:pointer;flex-shrink:0;padding:0}" +
-    ".ia_wrap_m1n{flex:1 1 auto;display:flex;min-width:0}.ia_wrap_m1n textarea{width:100%;min-width:0}";
+    ".ia_bar_k3x{display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:0 2px;min-width:0}" +
+    ".ia_act_z7w{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:30px;height:26px;border:none;" +
+    "border-radius:6px;background:transparent;color:rgb(120,118,130);cursor:pointer;padding:0}" +
+    ".ia_in_m1n{display:flex;gap:8px;padding:8px}.ia_in_m1n textarea{flex:1;min-width:0}";
   const ROW =
-    '<div class="ia_row_k3x" id=row><span data-spindle-mount="chat_input_tools_left" class="ia_slot_p2q"></span>' +
-    '<button type=button class="ia_attach_z7w" title="Attach file"><svg width="17" height="17" stroke-width="1.75" viewBox="0 0 24 24"></svg></button>' +
-    '<div class="ia_wrap_m1n"><textarea rows=1></textarea></div>' +
-    '<button type=button class="ia_send_q8r" style="width:40px;height:40px">S</button></div>';
+    '<div class="ia_bar_k3x" id=row>' +
+    '<button type=button class="ia_act_z7w" title="Home"><svg width="14" height="14" stroke-width="2" viewBox="0 0 24 24"></svg></button>' +
+    '<button type=button class="ia_act_z7w" title="Regenerate"><svg width="14" height="14" stroke-width="2" viewBox="0 0 24 24"></svg></button>' +
+    '<span data-spindle-mount="chat_actions" style="display:contents"></span>' +
+    '<button type=button class="ia_act_z7w ia_gear_q1" title="Customize composer"><svg width="14" height="14" stroke-width="2" viewBox="0 0 24 24"></svg></button></div>' +
+    '<div class="ia_in_m1n"><button type=button style="width:40px;height:40px">A</button><textarea rows=1></textarea><button type=button style="width:40px;height:40px">S</button></div>';
   for (const [where, vp] of [
     ["phone", { viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true }],
     ["laptop", { viewport: { width: 1280, height: 800 } }],
@@ -2917,11 +2920,11 @@ console.log("\nsettings button by the chat box");
         }
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const b = document.querySelector("[data-ar-chat-button]");
-        const host = document.querySelector(".ia_attach_z7w");
+        const host = document.querySelector(".ia_act_z7w");
         const row = document.getElementById("row");
         const res = {
           there: !!b,
-          inSlot: !!b && !!b.closest('[data-spindle-mount="chat_input_tools_left"]'),
+          inSlot: !!b && !!b.closest('[data-spindle-mount="chat_actions"]'),
           extras: !!window.__acts["auto-retry-settings"],
         };
         if (b && host) {
@@ -2932,7 +2935,8 @@ console.log("\nsettings button by the chat box");
           res.hostSvg = ["width", "height", "stroke-width"].map((a) => hs.getAttribute(a)).join(",");
           const r = b.getBoundingClientRect(), rr = row.getBoundingClientRect(), hr = host.getBoundingClientRect();
           res.h = Math.round(r.height);
-          res.sameRow = Math.abs(r.bottom - hr.bottom) < 1;
+          res.sameRow = Math.abs(r.bottom - hr.bottom) < 1 && Math.abs(r.top - hr.top) < 1;
+          res.hostH = Math.round(hr.height);
           res.inside = r.left >= rr.left - 0.5 && r.right <= rr.right + 0.5;
           res.overflow = row.scrollWidth > row.clientWidth;
           res.pageOverflow = document.documentElement.scrollWidth > window.innerWidth;
@@ -2941,7 +2945,7 @@ console.log("\nsettings button by the chat box");
           // A rule written against Lumiverse's own button, as a reader's custom
           // CSS would be, reaches this one too.
           const st = document.createElement("style");
-          st.textContent = ".ia_attach_z7w{color:rgb(10,200,30)}";
+          st.textContent = ".ia_act_z7w{color:rgb(10,200,30)}";
           document.head.appendChild(st);
           res.userCss = getComputedStyle(b).color;
           b.click();
@@ -2963,9 +2967,11 @@ console.log("\nsettings button by the chat box");
         check(name + ": it wears the class of Lumiverse's own button", out.cls === out.hostCls, out);
         check(name + ": its icon is the size of the icon beside it", out.svg === out.hostSvg, out);
         check(name + ": a reader's CSS for Lumiverse's button reaches it", out.userCss === "rgb(10, 200, 30)", out.userCss);
-        check(name + ": it sits in the row, on the same line as the attach button", out.sameRow && out.inside, out);
+        check(name + ": it sits in the row, in line with Lumiverse's own buttons", out.sameRow && out.inside, out);
         check(name + ": nothing runs off the side", !out.overflow && !out.pageOverflow, out);
-        check(name + ": it is at least 32 pixels tall", out.h >= 32, out.h);
+        // In Lumiverse's own row the row sets the size, and a taller button
+        // would push the row out for a size the buttons beside it do not have.
+        check(name + ": it is the height of Lumiverse's own buttons", out.h === out.hostH, [out.h, out.hostH]);
         check(name + ": a tap opens the settings", out.modals === 1, out.modals);
         if (mode === "Auto Retry off") {
           check(name + ": its label says Auto Retry is off", /is off/.test(out.title), out.title);

@@ -16,13 +16,13 @@ _2026-12-08_
 
 - **Retry with a note is in the floating button's menu.** Choose it to open the box for your note. Auto Refine has its own box there, **Refine with an instruction**. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
 - **A page on what costs money.** It says what is free, what asks your model for a new reply, the most one message can cost, and how to spend less. See [What costs money](docs/costs.md).
-- **Settings button by the chat box**, a switch in **Basics** under the new **Buttons** heading, on by default. It puts an Auto Retry button in the chat box's row of icons, next to the attach button on Lumiverse's own layout. Tap it to open the settings. It copies the look of the buttons beside it, and its mark has a line through it while Auto Retry is off. See [Settings button by the chat box](docs/settings.md#settings-button-by-the-chat-box).
+- **Settings button in the chat's row of controls**, a switch in **Basics** under the new **Buttons** heading, on by default. It puts an Auto Retry button among the chat's own buttons, such as Regenerate, where Auto Refine's button goes too. Tap it to open the settings. It copies the look of the buttons beside it, and its mark has a line through it while Auto Retry is off. See [Settings button in the chat's row of controls](docs/settings.md#settings-button-in-the-chats-row-of-controls).
 - **Retry with a note in the Extras menu**, a switch in **Basics** under the **Retry with a note** heading, off by default. On, it adds **Retry with a note** to the Extras menu by the chat box, while the floating button is off. Its mark is a turning arrow round two lines of writing. See [Retry with a note in the Extras menu](docs/settings.md#retry-with-a-note-in-the-extras-menu).
 
 ### Changed
 
 - **Open the Auto Retry panel is in the Extras menu only when you ask for it.** It now follows **Retry with a note in the Extras menu**, so Auto Retry adds nothing to the Extras menu unless you turn a switch on.
-- **Auto Retry settings is in the Extras menu only while the settings button by the chat box is off.** The button by the chat box is the way into the settings now. The Extras entry comes back when you turn that button off, and on a Lumiverse that has no place for the button.
+- **Auto Retry settings is in the Extras menu only while the settings button in the chat's row of controls is off.** That button is the way into the settings now. The Extras entry comes back when you turn that button off, and on a Lumiverse that has no place for the button.
 - **The on/off entry in the Extras menu has a power sign.** It has a line through it while Auto Retry is off. Before, it showed Auto Retry's own mark, the same as **Auto Retry settings**, so the two were hard to tell apart. Only **Auto Retry settings** shows Auto Retry's mark now.
 - **The on-screen panel no longer has a Retry with a note button.** The line under its tabs now only says what Auto Retry is doing. The button in the settings is still there.
 

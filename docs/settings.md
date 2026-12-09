@@ -11,7 +11,7 @@ There are about fifty options. The quickest way to reach one is the **Search set
 
 The panel has seven sections. Each one opens and closes with its heading: press **▼** to close one and **▶** to open it. Three are open when the panel opens:
 
-- **Basics**: the main switch, the settings button by the chat box, the floating button, the Extras entry, the retry pop-up, Retry with a note, the on-screen panel, and the switch for the chat you are in.
+- **Basics**: the main switch, the settings button in the chat's row of controls, the floating button, the Extras entry, the retry pop-up, Retry with a note, the on-screen panel, and the switch for the chat you are in.
 - **How it retries**: how many tries, whether to send several at once, how long it waits between them, when it pauses itself, and whether a retry adds a new reroll or redoes the reply.
 - **When to count a reply as bad**: which kinds of bad reply start a retry, the two waits for a reply that freezes or never arrives, and the switch that fits those waits to the model.
 
@@ -88,12 +88,12 @@ Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (
 
 Auto Refine's floating button works the same way.
 
-### Settings button by the chat box
+### Settings button in the chat's row of controls
 
-On by default. An Auto Retry button in the chat box's row of icons, in the place Lumiverse leaves for extensions. On Lumiverse's own layout it is next to the attach button.
+On by default. An Auto Retry button in the chat's row of controls, in the place Lumiverse leaves for extensions. On Lumiverse's own layout that is the row of small buttons above the text box, with Regenerate in it. Auto Refine's button goes in the same place.
 
 - Tap it to open the settings.
-- It looks like the buttons beside it, and your theme reaches it the same way.
+- It is the size of the buttons beside it and looks like them, and your theme reaches it the same way.
 - While Auto Retry is off, its mark has a line through it.
 - Turn it off, and **Auto Retry settings** is in the chat input's **Extras** menu instead.
 - On a Lumiverse that leaves no place for it, **Auto Retry settings** is in the **Extras** menu too.
@@ -128,7 +128,7 @@ Off by default. On, it adds two entries to the chat input's Extras menu:
 - **Retry with a note**, which opens the box for your note. Its mark is a turning arrow round two lines of writing, so it is not mistaken for Auto Refine's entries. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
 - **Open the Auto Retry panel**, while the panel is set to live in the sidebar.
 
-Both are hidden while the floating button is on, because its menu holds them. With this switch off, Auto Retry adds nothing to the Extras menu, unless the [settings button by the chat box](#settings-button-by-the-chat-box) is off.
+Both are hidden while the floating button is on, because its menu holds them. With this switch off, Auto Retry adds nothing to the Extras menu, unless the [settings button in the chat's row of controls](#settings-button-in-the-chats-row-of-controls) is off.
 
 ## Reduce motion
 
@@ -301,7 +301,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | enabled | true | Turns Auto Retry on or off everywhere. |
-| showChatButton | true | Put an Auto Retry button in the chat box's row of icons. It opens the settings. Off, Auto Retry settings is in the chat input's Extras menu. |
+| showChatButton | true | Put an Auto Retry button in the chat's row of controls. It opens the settings. Off, Auto Retry settings is in the chat input's Extras menu. |
 | showFloatingToggle | false | Put a small draggable on/off button over the chat. |
 | floatingToggleSize | 44 | How wide that floating button is, in pixels (28-96). The button on the chat resizes as you type, so the size can be seen before it is saved, and closing the settings without saving puts it back. Shown only while `showFloatingToggle` is on. |
 | showExtrasToggle | false | Add an on/off button to the chat input's Extras menu. Its label says whether Auto Retry is on or off. Hidden while the floating button is on. |

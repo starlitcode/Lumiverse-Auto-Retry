@@ -300,7 +300,7 @@ const CONFIG = {
   showFloatingToggle: false,
   floatingToggleSize: 44,
   showExtrasToggle: false,
-  // A button in the chat box's own row of icons that opens the settings. On
+  // A button in the chat's own row of controls that opens the settings. On
   // by default, since it is the way into the settings. With it off, or on a
   // Lumiverse that leaves no place for it, Auto Retry settings goes in the
   // Extras menu instead.
@@ -874,7 +874,7 @@ const RUNS: Record<string, { title: string; note: string }> = {
   },
   buttons: {
     title: "Buttons",
-    note: "Where Auto Retry has buttons of its own. The settings button by the chat box is on by default. The two on/off buttons are off by default.",
+    note: "Where Auto Retry has buttons of its own. The settings button in the chat's row of controls is on by default. The two on/off buttons are off by default.",
   },
   noteRetry: {
     title: "Retry with a note",
@@ -917,9 +917,9 @@ const SCHEMA: Group[] = [
       {
         key: "showChatButton",
         run: "buttons",
-        label: "Settings button by the chat box",
+        label: "Settings button in the chat's row of controls",
         type: "bool",
-        hint: "On by default. An Auto Retry button in the chat box's row of icons that opens these settings. Off, the settings are in the Extras menu.",
+        hint: "On by default. An Auto Retry button among the chat's own buttons, such as Regenerate, that opens these settings. Off, the settings are in the Extras menu.",
       },
       {
         key: "showFloatingToggle",
@@ -6154,13 +6154,15 @@ export function setup(ctx: Ctx, opts?: any) {
     } catch (_) {}
   }
 
-  // ---- the settings button in the chat box's row of icons ----
-  // Lumiverse leaves a place for extensions in that row, chat_input_tools_left,
-  // next to its own attach button. ctx.ui.mount gives one root for it, which
-  // Lumiverse moves back into the row each time the chat is drawn again. The
-  // root stays for as long as the extension runs, so switching the button off
-  // empties it rather than giving it back.
-  const CHAT_ROW_POINT = "chat_input_tools_left";
+  // ---- the settings button in the chat's row of controls ----
+  // Lumiverse leaves a place for extensions in that row, chat_actions, among
+  // its own buttons such as Regenerate. The row has room to spare, where the
+  // row with the text box does not. Auto Refine's button goes in the same
+  // place. ctx.ui.mount gives one root for it, which Lumiverse moves back into
+  // the row each time the chat is drawn again. The root stays for as long as
+  // the extension runs, so switching the button off empties it rather than
+  // giving it back.
+  const CHAT_ROW_POINT = "chat_actions";
   let chatRowRoot: HTMLElement | null = null;
   let chatRowBtn: HTMLButtonElement | null = null;
   let chatRowFailSaid = false;
@@ -6191,21 +6193,25 @@ export function setup(ctx: Ctx, opts?: any) {
       return false;
     }
     chatRowBtn.style.display = "";
+    // The first of Lumiverse's own buttons in the row. The row can hold
+    // other extensions' buttons too, which may not look like Lumiverse's.
     let host: HTMLElement | null = null;
-    for (const kid of Array.from(row.children)) {
-      if (kid.tagName === "BUTTON" && !kid.closest(OTHER_UI)) {
-        host = kid as HTMLElement;
+    const all = row.querySelectorAll("button");
+    for (let i = 0; i < all.length; i++) {
+      const one = all[i] as HTMLElement;
+      if (one !== chatRowBtn && !one.closest(OTHER_UI)) {
+        host = one;
         break;
       }
     }
     if (!host) {
       // A layout with no button of Lumiverse's in the row. Drawn plainly in
-      // the theme's colors, at the size the row's buttons have in Lumiverse.
+      // the theme's colors, at a size a finger can press.
       chatRowBtn.removeAttribute("class");
       chatRowBtn.style.cssText =
-        "display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;padding:0;" +
-        "border:none;border-radius:var(--lcs-radius,14px);background:transparent;cursor:pointer;" +
-        "color:var(--lumiverse-text-dim,rgba(230,230,240,.4))";
+        "display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;padding:0;" +
+        "border:none;border-radius:var(--lumiverse-radius-sm,8px);background:transparent;cursor:pointer;" +
+        "color:var(--lumiverse-text-muted,rgba(230,230,240,.6))";
       return true;
     }
     chatRowBtn.style.cssText = "";
@@ -6293,7 +6299,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // Said once. The Extras menu takes the settings entry from here on.
       chatRowFailSaid = true;
       dropChatButton();
-      log("problem", "could not add the settings button by the chat box, so it is in the Extras menu", (e && e.message) || String(e));
+      log("problem", "could not add the settings button to the chat's row of controls, so it is in the Extras menu", (e && e.message) || String(e));
     }
   }
 
@@ -6359,7 +6365,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // holds this instead, like the entry above. Its mark is its own, so it
       // is not mistaken for Auto Refine's entry beside it.
       syncBarEntry("noteRetry", asked && inExtras, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: NOTE_RETRY_ICON }, openNoteRetry);
-      // The way into the settings when the chat box has no button for them:
+      // The way into the settings when the chat's row of controls has no button for them:
       // switched off, or a Lumiverse with no place for it. One of the two is
       // always there, whatever else is switched on.
       syncBarEntry(
@@ -19998,7 +20004,7 @@ export function setup(ctx: Ctx, opts?: any) {
   }
 
   // The Extras menu's Auto Retry settings entry is added by
-  // syncInputBarActions, only while the chat box has no settings button.
+  // syncInputBarActions, only while the chat's row of controls has no settings button.
   if (!ctx?.ui?.registerInputBarAction && !(cfg.showChatButton && chatRowMountable()))
     log("problem", "this version of Lumiverse cannot add buttons to the Extras menu");
 
