@@ -65,6 +65,8 @@ If nothing has changed since you last saved, **Save** says the settings are alre
 - A tab left open catches up. Opening the settings, or coming back to the tab after more than 30 seconds, loads your settings and presets from your account first. So a tab left open on your phone does not save older settings over newer ones.
 - Saves reach your account in the order you make them, so an older save never ends up as the stored copy.
 - If the settings open before the extension's server side has started, they ask your account again once that side is ready.
+- A save that does not arrive is sent again. Your account answers each save. Lumiverse can drop a save without a word, such as while your phone has lost its connection or during an update. A save with no answer is sent again. After a minute, a warning says it is saved in this browser only.
+- A change that never arrived is sent up at the next load. When your account still holds the copy this browser last saw there, nobody has saved since, so the change made here goes up. When another device has saved since, the account's copy is used.
 - They apply from the next reply.
 - Long text boxes, like your own refusal phrases, have an **Expand** button that opens a bigger editor.
 

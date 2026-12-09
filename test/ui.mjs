@@ -9505,6 +9505,65 @@ console.log("\na change made while the account's answer is on the way is not wri
   check("no console errors", errors.length === 0, errors);
 }
 
+// ---- a save the account never got ----
+// Lumiverse drops a message to the backend while the page has lost its
+// connection or the backend restarts for an update. A change sent then is in
+// this browser and not on the account. At the next load the account's copy is
+// the one this browser last saw there, so the change goes up rather than
+// being replaced. A copy another device saved since wins.
+console.log("\na save the account never got is sent up at the next load");
+{
+  const save = (n) =>
+    page.evaluate(async (n) => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+      await wait(300);
+      const el = document.querySelector('[data-ar-row="maxRetries"] input');
+      el.value = String(n);
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save").click();
+      await wait(80);
+    }, n);
+  let page = null;
+  let store = null;
+  const first = await inPanel(browser, {}, async (p) => {
+    page = p;
+    await p.evaluate(() => {
+      const id = window.__sent.filter((m) => m.type === "load_settings").pop().requestId;
+      window.__fromBackend({ type: "loaded_settings", requestId: id, settings: { maxRetries: 4 }, failed: false });
+    });
+    await p.waitForTimeout(50);
+    await save(6);
+    const ids = await p.evaluate(() => window.__sent.filter((m) => m.type === "save_settings").map((m) => typeof m.saveId));
+    store = await p.evaluate(() => {
+      const all = {};
+      for (let i = 0; i < localStorage.length; i++) all[localStorage.key(i)] = localStorage.getItem(localStorage.key(i));
+      return all;
+    });
+    return ids;
+  });
+  check("a save to the account carries an id to be answered", first.out.length > 0 && first.out.every((t) => t === "string"), first.out);
+  const reload = (account) =>
+    inPanel(browser, { seed: store }, (p) =>
+      p.evaluate(async (account) => {
+        const id = window.__sent.filter((m) => m.type === "load_settings").pop().requestId;
+        window.__sent.length = 0;
+        window.__fromBackend({ type: "loaded_settings", requestId: id, settings: account, failed: false });
+        await new Promise((r) => setTimeout(r, 50));
+        return {
+          up: window.__sent.filter((m) => m.type === "save_settings").map((m) => m.settings.maxRetries),
+          here: JSON.parse(localStorage.getItem("lv-auto-retry:settings:v1") || "{}").maxRetries,
+        };
+      }, account),
+    );
+  const notArrived = (await reload({ maxRetries: 4 })).out;
+  check("a change that never reached the account is sent up at the next load, not replaced",
+    notArrived.up.indexOf(6) >= 0 && notArrived.here === 6, notArrived);
+  const elsewhere = (await reload({ maxRetries: 2 })).out;
+  check("a copy saved by another device since then is used instead", elsewhere.up.length === 0 && elsewhere.here === 2, elsewhere);
+  check("no console errors", first.errors.length === 0, first.errors);
+}
+
 // ---- the settings window that does not open ----
 // The Log is inside the window, so a window that fails to open is said in a
 // notification, or the press does nothing anybody can see.

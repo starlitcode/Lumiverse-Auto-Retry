@@ -112,6 +112,34 @@ describe("the reply a retry replaced", () => {
     expect(await h.list()).toEqual([]);
   });
 
+  // After an update the panel can clear a reply before the backend has read
+  // the saved copy back in. The read then brought it back.
+  test("a Clear that comes before the saved copy is read stays cleared", async () => {
+    const h = boot();
+    await h.ask({ type: "keep_replaced", item: item("c1", "One", 1), save: true });
+    await h.ask({ type: "keep_replaced", item: item("c2", "Two", 2), save: true });
+    const after = boot(h.stored);
+    await after.ask({ type: "forget_replaced", chatId: "c1", save: true });
+    expect((await after.list("u1", true)).map((r: any) => r.chatId)).toEqual(["c2"]);
+    expect(after.stored["u1:replaced.json"].map((r: any) => r.chatId)).toEqual(["c2"]);
+    const all = boot(after.stored);
+    await all.ask({ type: "forget_replaced", all: true, save: true });
+    expect(await all.list("u1", true)).toEqual([]);
+    expect(all.stored["u1:replaced.json"]).toEqual([]);
+  });
+
+  // Lumiverse drops a message to a backend that is restarting, so the panel
+  // keeps a save until this answer comes back.
+  test("each save is answered once it is on the account", async () => {
+    const h = boot();
+    await h.ask({ type: "save_settings", settings: { enabled: true }, saveId: "s1" });
+    await h.ask({ type: "save_presets", presets: { notes: [] }, saveId: "s2" });
+    await h.ask({ type: "save_state", state: { chatsOff: [] }, saveId: "s3" });
+    await h.ask({ type: "save_settings", settings: { enabled: true } });
+    const saved = h.sent.filter((s: any) => s.msg.type === "account_saved").map((s: any) => s.msg.what + ":" + s.msg.saveId);
+    expect(saved).toEqual(["settings:s1", "presets:s2", "state:s3"]);
+  });
+
   // A deleted chat has nowhere to read the reply, so its text is not kept.
   test("a chat that is deleted takes its reply with it, from memory and the saved copy", async () => {
     const h = boot();

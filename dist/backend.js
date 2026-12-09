@@ -241,6 +241,19 @@ async function saveReplaced(userId, on, changed = false) {
 // newer and wins.
 // Marked as read only once a read works, so a failed one is tried again, and
 // false while the saved copy has not been read.
+// The chats each account cleared, and when it cleared them all. A clear can
+// come before the saved copy is read after a restart, and the read would then
+// bring the cleared replies back. The read skips these.
+const replacedGone = new Map();
+function goneOf(userId) {
+    const k = userKey(userId);
+    let g = replacedGone.get(k);
+    if (!g) {
+        g = { chats: new Set(), allAt: 0 };
+        replacedGone.set(k, g);
+    }
+    return g;
+}
 async function readReplaced(userId) {
     const k = userKey(userId);
     if (replacedRead.has(k))
@@ -268,14 +281,25 @@ async function readReplaced(userId) {
     if (!Array.isArray(got))
         return true;
     const list = replacedFor(userId);
+    const gone = goneOf(userId);
+    let skipped = false;
     for (const raw of got.slice(0, REPLACED_PER_USER)) {
         const r = cleanReplaced(raw);
-        if (r && !list.some((x) => x.chatId === r.chatId))
+        if (!r)
+            continue;
+        if (gone.chats.has(r.chatId) || r.at <= gone.allAt) {
+            skipped = true;
+            continue;
+        }
+        if (!list.some((x) => x.chatId === r.chatId))
             list.push(r);
     }
     list.sort((a, b) => a.at - b.at);
     while (list.length > REPLACED_PER_USER)
         list.shift();
+    // A reply cleared before this read is taken off the saved copy as well.
+    if (skipped && replacedSavedWas.get(k) === true)
+        saveReplaced(userId, true);
     return true;
 }
 // The reply a retry replaced in a chat that was deleted. There is no chat left
@@ -400,6 +424,15 @@ function nameConnection(userId, chatId, connectionId) {
             replyTo(userId, { type: 'wait_fit', chatId: chatId, from: 'interceptor', fit: fit });
     })
         .catch(() => { });
+}
+// Tells the panel a save reached the account. The panel keeps a change it
+// sent until this comes back, and sends it again if it does not: Lumiverse
+// drops a message to a backend that is restarting, or sent while the page has
+// lost its connection, and says nothing.
+function savedTo(userId, what, saveId) {
+    if (typeof saveId !== 'string' || !saveId)
+        return;
+    replyTo(userId, { type: 'account_saved', what: what, saveId: saveId });
 }
 // Replying without a userId broadcasts to every connected user on an
 // operator-scoped install, so every reply to a frontend message carries the id
@@ -1236,6 +1269,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             await inTurn(settingsWrites, userId, async () => {
                 try {
                     await writeUserJson(SETTINGS_FILE, payload.settings, userId);
+                    savedTo(userId, 'settings', payload.saveId);
                 }
                 catch (e) {
                     try {
@@ -1497,6 +1531,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             await inTurn(presetWrites, userId, async () => {
                 try {
                     await writeUserJson(PRESETS_FILE, payload.presets, userId);
+                    savedTo(userId, 'presets', payload.saveId);
                 }
                 catch (e) {
                     try {
@@ -1543,6 +1578,16 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
         }
         if (payload.type === 'forget_replaced') {
             const chatId = payload.chatId == null ? null : String(payload.chatId);
+            // Marked first, so a read of the saved copy that has not happened yet
+            // does not bring the cleared replies back.
+            const gone = goneOf(userId);
+            if (payload.all === true || chatId === null)
+                gone.allAt = Date.now();
+            else {
+                gone.chats.add(chatId);
+                while (gone.chats.size > 400)
+                    gone.chats.delete(gone.chats.values().next().value);
+            }
             replacedKept.set(userKey(userId), payload.all === true || chatId === null ? [] : replacedFor(userId).filter((x) => x.chatId !== chatId));
             // Everything forgotten with saving off is the switch being turned off,
             // so the saved copy is emptied too.
@@ -1565,6 +1610,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             await inTurn(stateWrites, userId, async () => {
                 try {
                     await writeUserJson(STATE_FILE, payload.state, userId);
+                    savedTo(userId, 'state', payload.saveId);
                 }
                 catch (e) {
                     try {

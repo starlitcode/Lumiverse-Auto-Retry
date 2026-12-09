@@ -29,6 +29,13 @@ _2026-12-08_
   - the note that a permission is not granted, when a setting that needs it is turned on or off, or the note is put away;
   - the line that says the notes have changed since loading a set;
   - the line in search results that says which switch a row needs.
+- **A change you make is no longer undone by an update.** Lumiverse drops a message to Auto Retry's server side without saying so in three cases: while the page has lost its connection, while the server side restarts for an update, and in a tab that is not the active one. A change sent then was saved in this browser only. At the next load the older copy on your account replaced it, so a setting went back to what it was. Now:
+  - each save to your account is answered once it is written;
+  - a save with no answer is sent again, and after a minute a warning says it is saved in this browser only;
+  - at the next load, a change that never reached your account is sent up, unless another device has saved since.
+
+  This covers settings, presets, the chats switched off, and the marks for notices already read.
+- **A reply you cleared no longer comes back after an update.** With **Keep it through an update** on, a replaced reply cleared just after an update, before Auto Retry had read its saved copy back in, was read back in and shown again.
 - **A second tab tells Auto Refine and Auto Foley that a retry is coming.** With Lumiverse open in two tabs, one tab retries a failed reply and the other waits for it. The tab that waited did not say a retry was coming. So Auto Foley in that tab could voice the failed reply, and Auto Refine could start on it, just before it was replaced. Now both tabs say so. When the other tab stops or gives up, the tab that waited says the retry is off.
 
 ---
