@@ -293,10 +293,14 @@ const CONFIG = {
     showFloatingToggle: false,
     floatingToggleSize: 44,
     showExtrasToggle: false,
+    // A button in the chat box's own row of icons that opens the settings. On
+    // by default, since it is the way into the settings. With it off, or on a
+    // Lumiverse that leaves no place for it, Auto Retry settings goes in the
+    // Extras menu instead.
+    showChatButton: true,
     // Retry with a note, and Open the panel while the panel is in the drawer,
     // in the Extras menu. Off until asked for: nothing is added to the chat's
-    // menus unasked. Auto Retry settings is always there, since it is the way
-    // into the settings while the floating button is off.
+    // menus unasked.
     showExtrasActions: false,
     // How a note typed with Retry with a note is sent: its role, and its place
     // in the prompt. The place is its own setting, apart from the refusal
@@ -767,6 +771,10 @@ const RUNS = {
         title: "How far it looks",
         note: "What the check is allowed to read. A long reply is real writing rather than a refusal, and the model's own reasoning is not the reply, so neither is treated as one by default.",
     },
+    buttons: {
+        title: "Buttons",
+        note: "Where Auto Retry has buttons of its own. The settings button by the chat box is on by default. The two on/off buttons are off by default.",
+    },
     noteRetry: {
         title: "Retry with a note",
         note: "Retries the newest reply once, with a note you type. The first two rows below set how your note is sent, and the switch under them adds it to the Extras menu. The button at the end opens the box for your note, which has the same two choices. The floating button's menu opens it too.",
@@ -806,13 +814,22 @@ const SCHEMA = [
                 hint: "When on, it tries again by itself whenever a reply fails or gets cut off. Turn it off and it does nothing.",
             },
             {
+                key: "showChatButton",
+                run: "buttons",
+                label: "Settings button by the chat box",
+                type: "bool",
+                hint: "On by default. An Auto Retry button in the chat box's row of icons that opens these settings. Off, the settings are in the Extras menu.",
+            },
+            {
                 key: "showFloatingToggle",
+                run: "buttons",
                 label: "Floating on/off button",
                 type: "bool",
                 hint: "Off by default. A round button over the chat. Tap it to turn Auto Retry on or off, drag it to move it, or hold it for a menu with the settings and the panel.",
             },
             {
                 key: "floatingToggleSize",
+                run: "buttons",
                 needs: ["showFloatingToggle"],
                 label: "How big it is",
                 type: "num",
@@ -824,6 +841,7 @@ const SCHEMA = [
             },
             {
                 key: "showExtrasToggle",
+                run: "buttons",
                 label: "On/off button in the Extras menu",
                 type: "bool",
                 hint: "Off by default. Adds an on/off button to the Extras menu by the chat box. It is hidden while the floating button is on.",
@@ -6152,6 +6170,167 @@ export function setup(ctx, opts) {
         }
         catch (_) { }
     }
+    // ---- the settings button in the chat box's row of icons ----
+    // Lumiverse leaves a place for extensions in that row, chat_input_tools_left,
+    // next to its own attach button. ctx.ui.mount gives one root for it, which
+    // Lumiverse moves back into the row each time the chat is drawn again. The
+    // root stays for as long as the extension runs, so switching the button off
+    // empties it rather than giving it back.
+    const CHAT_ROW_POINT = "chat_input_tools_left";
+    let chatRowRoot = null;
+    let chatRowBtn = null;
+    let chatRowFailSaid = false;
+    // Whether the button has taken its look from Lumiverse's own button yet. The
+    // root is only in the row while a chat is open, so it can be made before
+    // there is anything beside it to copy from.
+    let chatRowDressed = false;
+    let chatRowOff = null;
+    function chatRowMountable() {
+        return !!(ctx && ctx.ui && typeof ctx.ui.mount === "function");
+    }
+    function chatButtonWanted() {
+        return !!cfg.showChatButton && chatRowMountable() && !chatRowFailSaid;
+    }
+    // The look of the first of Lumiverse's own buttons in the row: its class,
+    // and its icon's size and line width. Copied from the live page because the
+    // class names change with each Lumiverse build, and because a theme or the
+    // reader's own CSS written for those buttons then reaches this one too.
+    function dressChatButton() {
+        if (!chatRowRoot || !chatRowBtn)
+            return false;
+        const slot = chatRowRoot.parentElement;
+        const row = slot && slot.parentElement;
+        if (!slot || !row)
+            return false;
+        // Placed inside another extension's own chat, it stays hidden there: that
+        // part of the page is not Auto Retry's.
+        if (slot.closest(OTHER_UI)) {
+            chatRowBtn.style.display = "none";
+            return false;
+        }
+        chatRowBtn.style.display = "";
+        let host = null;
+        for (const kid of Array.from(row.children)) {
+            if (kid.tagName === "BUTTON" && !kid.closest(OTHER_UI)) {
+                host = kid;
+                break;
+            }
+        }
+        if (!host) {
+            // A layout with no button of Lumiverse's in the row. Drawn plainly in
+            // the theme's colors, at the size the row's buttons have in Lumiverse.
+            chatRowBtn.removeAttribute("class");
+            chatRowBtn.style.cssText =
+                "display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;padding:0;" +
+                    "border:none;border-radius:var(--lcs-radius,14px);background:transparent;cursor:pointer;" +
+                    "color:var(--lumiverse-text-dim,rgba(230,230,240,.4))";
+            return true;
+        }
+        chatRowBtn.style.cssText = "";
+        const cls = host.getAttribute("class");
+        if (cls)
+            chatRowBtn.setAttribute("class", cls);
+        else
+            chatRowBtn.removeAttribute("class");
+        const theirs = host.querySelector("svg");
+        const mine = chatRowBtn.querySelector("svg");
+        if (theirs && mine) {
+            for (const a of ["width", "height", "stroke-width"]) {
+                const v = theirs.getAttribute(a);
+                if (v)
+                    mine.setAttribute(a, v);
+            }
+        }
+        return true;
+    }
+    // Checked a few times a second only until the button has its look. The
+    // root is put in the row by Lumiverse when a chat opens, which can be long
+    // after this runs.
+    const dressTick = () => {
+        if (chatRowDressed || !chatRowBtn) {
+            removeTicker(dressTick);
+            return;
+        }
+        if (dressChatButton()) {
+            chatRowDressed = true;
+            removeTicker(dressTick);
+        }
+    };
+    function paintChatButton() {
+        if (!chatRowBtn)
+            return;
+        const off = cfg.enabled === false;
+        if (off === chatRowOff)
+            return;
+        chatRowOff = off;
+        // The mark with a line through it while Auto Retry is off, the same as
+        // the floating button. Its size is kept from the icon it replaces.
+        const was = chatRowBtn.querySelector("svg");
+        const size = was ? [was.getAttribute("width"), was.getAttribute("height"), was.getAttribute("stroke-width")] : null;
+        chatRowBtn.innerHTML = markSvg(off, 16);
+        const now = chatRowBtn.querySelector("svg");
+        if (size && now) {
+            if (size[0])
+                now.setAttribute("width", size[0]);
+            if (size[1])
+                now.setAttribute("height", size[1]);
+            if (size[2])
+                now.setAttribute("stroke-width", size[2]);
+        }
+        const label = off ? "Auto Retry settings. Auto Retry is off." : "Auto Retry settings";
+        chatRowBtn.title = label;
+        chatRowBtn.setAttribute("aria-label", label);
+    }
+    function dropChatButton() {
+        removeTicker(dressTick);
+        if (chatRowBtn) {
+            try {
+                chatRowBtn.remove();
+            }
+            catch (_) { }
+        }
+        chatRowBtn = null;
+        chatRowDressed = false;
+        chatRowOff = null;
+        if (chatRowRoot)
+            chatRowRoot.style.display = "none";
+    }
+    function syncChatButton() {
+        if (tornDown)
+            return;
+        if (!chatButtonWanted()) {
+            dropChatButton();
+            return;
+        }
+        try {
+            if (!chatRowRoot)
+                chatRowRoot = ctx.ui.mount(CHAT_ROW_POINT);
+            if (!chatRowRoot)
+                throw new Error("Lumiverse gave no place for it");
+            // Its children sit in the row as though the root were not there.
+            chatRowRoot.style.display = "contents";
+            if (!chatRowBtn) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.setAttribute("data-ar-chat-button", "1");
+                b.addEventListener("click", () => openSettings());
+                chatRowBtn = b;
+                chatRowOff = null;
+                paintChatButton();
+                chatRowRoot.appendChild(b);
+                chatRowDressed = dressChatButton();
+                if (!chatRowDressed)
+                    addTicker(dressTick);
+            }
+            paintChatButton();
+        }
+        catch (e) {
+            // Said once. The Extras menu takes the settings entry from here on.
+            chatRowFailSaid = true;
+            dropChatButton();
+            log("problem", "could not add the settings button by the chat box, so it is in the Extras menu", (e && e.message) || String(e));
+        }
+    }
     function dropBarEntry(key) {
         const held = barEntries[key];
         if (!held)
@@ -6192,6 +6371,7 @@ export function setup(ctx, opts) {
         if (tornDown)
             return;
         syncToggleAction();
+        syncChatButton();
         try {
             const canReg = !!(ctx && ctx.ui && typeof ctx.ui.registerInputBarAction === "function");
             // Each of these is in one place at a time. When the floating button is on
@@ -6215,6 +6395,10 @@ export function setup(ctx, opts) {
             // holds this instead, like the entry above. It carries Auto Retry's
             // mark, as every entry here does.
             syncBarEntry("noteRetry", asked && inExtras, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: markSvg(false) }, openNoteRetry);
+            // The way into the settings when the chat box has no button for them:
+            // switched off, or a Lumiverse with no place for it. One of the two is
+            // always there, whatever else is switched on.
+            syncBarEntry("settings", canReg && !chatButtonWanted(), { id: "auto-retry-settings", label: "Auto Retry settings", iconSvg: markSvg(false) }, openSettings);
         }
         catch (e) {
             // Said once, not on every save: the menu is synced each time settings
@@ -9337,6 +9521,7 @@ export function setup(ctx, opts) {
                 "showFloatingToggle",
                 "floatingToggleSize",
                 "showExtrasToggle",
+                "showChatButton",
                 "showExtrasActions",
                 "maxRetries",
                 "tryAtOnce",
@@ -20431,29 +20616,10 @@ export function setup(ctx, opts) {
             notify("Auto Retry could not open its settings window: " + String((e && e.message) || e || "no reason given"), "error");
         }
     }
-    // entry point: a button in the chat input "Extras" popover
-    try {
-        if (ctx?.ui?.registerInputBarAction) {
-            const action = ctx.ui.registerInputBarAction({
-                id: "auto-retry-settings",
-                label: "Auto Retry settings",
-                iconSvg: markSvg(false),
-            });
-            disposers.push(action.onClick(() => openSettings()));
-            disposers.push(() => {
-                try {
-                    action.destroy();
-                }
-                catch (_) { }
-            });
-        }
-        else {
-            log("problem", "this version of Lumiverse cannot add buttons to the Extras menu");
-        }
-    }
-    catch (e) {
-        log("problem", "could not add the settings button to the Extras menu", e);
-    }
+    // The Extras menu's Auto Retry settings entry is added by
+    // syncInputBarActions, only while the chat box has no settings button.
+    if (!ctx?.ui?.registerInputBarAction && !(cfg.showChatButton && chatRowMountable()))
+        log("problem", "this version of Lumiverse cannot add buttons to the Extras menu");
     // backup stop-press catcher (see onDocClick and onDocKey)
     if (typeof document !== "undefined") {
         document.addEventListener("click", onDocClick, true);
@@ -20722,6 +20888,7 @@ export function setup(ctx, opts) {
     // and survive a reload, piling up a duplicate each time.
     disposers.push(() => stopChatUrlWatch());
     disposers.push(() => dropBarEntries());
+    disposers.push(() => dropChatButton());
     disposers.push(() => dropToggleAction());
     askForPermissions();
     askForBackendVersion();

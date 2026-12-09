@@ -2845,6 +2845,141 @@ console.log("\nsearch clear button");
 // Retrying means clicking a real button in the host's DOM, so it cannot be
 // checked without one. This drives the generation events the way Lumiverse
 // would and counts the clicks that land on a stand-in regenerate button.
+// ---- the settings button by the chat box ----
+// Lumiverse leaves a place in the chat box's row of icons, next to its attach
+// button. The stand-in row below copies that row's layout from Lumiverse's
+// InputArea styles, with class names that carry a hash the way a build does.
+console.log("\nsettings button by the chat box");
+{
+  const ROW_CSS =
+    ".ia_row_k3x{display:flex;align-items:flex-end;gap:8px;min-width:0;padding:8px;box-sizing:border-box;width:100%}" +
+    ".ia_slot_p2q{display:flex;align-items:flex-end;flex:0 1 auto;min-width:0;max-width:28%;overflow:hidden}" +
+    ".ia_slot_p2q:empty{display:none}" +
+    ".ia_attach_z7w{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:none;" +
+    "border-radius:14px;background:transparent;color:rgb(120,118,130);cursor:pointer;flex-shrink:0;padding:0}" +
+    ".ia_wrap_m1n{flex:1 1 auto;display:flex;min-width:0}.ia_wrap_m1n textarea{width:100%;min-width:0}";
+  const ROW =
+    '<div class="ia_row_k3x" id=row><span data-spindle-mount="chat_input_tools_left" class="ia_slot_p2q"></span>' +
+    '<button type=button class="ia_attach_z7w" title="Attach file"><svg width="17" height="17" stroke-width="1.75" viewBox="0 0 24 24"></svg></button>' +
+    '<div class="ia_wrap_m1n"><textarea rows=1></textarea></div>' +
+    '<button type=button class="ia_send_q8r" style="width:40px;height:40px">S</button></div>';
+  for (const [where, vp] of [
+    ["phone", { viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true }],
+    ["laptop", { viewport: { width: 1280, height: 800 } }],
+  ]) {
+    // How many shapes the mark has while Auto Retry is on. Off, it has a
+    // line through it, which is one more.
+    let marksOn = -1;
+    for (const mode of ["row there at the start", "row drawn after the extension starts", "switched off", "Auto Retry off", "no place for it"]) {
+      const name = where + ", " + mode;
+      const page = await browser.newPage(vp);
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const later = mode === "row drawn after the extension starts";
+      await stage(page, "<div id=modal></div><div id=chat>" + (later ? "" : ROW) + "</div>");
+      await page.addStyleTag({ content: THEME + ROW_CSS });
+      await page.addScriptTag({ content: SOURCE, type: "module" });
+      await page.waitForFunction(() => !!window.__setup);
+      const out = await page.evaluate(async ({ mode, ROW }) => {
+        window.__acts = {};
+        let modals = 0;
+        const roots = {};
+        // Lumiverse's mount: one root per point, put in the first element with
+        // that name, and put back there whenever the page changes.
+        const attach = () => {
+          for (const p of Object.keys(roots)) {
+            const t = document.querySelector('[data-spindle-mount="' + p + '"]');
+            if (t && roots[p].parentElement !== t) t.appendChild(roots[p]);
+          }
+        };
+        const ui = {
+          showModal: () => { modals++; return { root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }; },
+          registerInputBarAction: (o) => { const a = { onClick: (cb) => { a.cb = cb; return () => {}; }, destroy: () => { delete window.__acts[o.id]; } }; window.__acts[o.id] = a; return a; },
+        };
+        if (mode !== "no place for it")
+          ui.mount = (p) => {
+            if (!roots[p]) {
+              roots[p] = document.createElement("div");
+              roots[p].setAttribute("data-spindle-extension-root", "x");
+            }
+            attach();
+            return roots[p];
+          };
+        const over = { toast: false };
+        if (mode === "switched off") over.showChatButton = false;
+        if (mode === "Auto Retry off") over.enabled = false;
+        window.__setup({ events: { on: () => () => {} }, ui }, over);
+        if (mode === "row drawn after the extension starts") {
+          await new Promise((r) => setTimeout(r, 300));
+          document.getElementById("chat").innerHTML = ROW;
+          attach();
+          await new Promise((r) => setTimeout(r, 700));
+        }
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const b = document.querySelector("[data-ar-chat-button]");
+        const host = document.querySelector(".ia_attach_z7w");
+        const row = document.getElementById("row");
+        const res = {
+          there: !!b,
+          inSlot: !!b && !!b.closest('[data-spindle-mount="chat_input_tools_left"]'),
+          extras: !!window.__acts["auto-retry-settings"],
+        };
+        if (b && host) {
+          const hs = host.querySelector("svg"), ms = b.querySelector("svg");
+          res.cls = b.getAttribute("class");
+          res.hostCls = host.getAttribute("class");
+          res.svg = ["width", "height", "stroke-width"].map((a) => ms.getAttribute(a)).join(",");
+          res.hostSvg = ["width", "height", "stroke-width"].map((a) => hs.getAttribute(a)).join(",");
+          const r = b.getBoundingClientRect(), rr = row.getBoundingClientRect(), hr = host.getBoundingClientRect();
+          res.h = Math.round(r.height);
+          res.sameRow = Math.abs(r.bottom - hr.bottom) < 1;
+          res.inside = r.left >= rr.left - 0.5 && r.right <= rr.right + 0.5;
+          res.overflow = row.scrollWidth > row.clientWidth;
+          res.pageOverflow = document.documentElement.scrollWidth > window.innerWidth;
+          res.title = b.title;
+          res.slash = b.innerHTML.length > 0 && b.querySelectorAll("svg > *").length;
+          // A rule written against Lumiverse's own button, as a reader's custom
+          // CSS would be, reaches this one too.
+          const st = document.createElement("style");
+          st.textContent = ".ia_attach_z7w{color:rgb(10,200,30)}";
+          document.head.appendChild(st);
+          res.userCss = getComputedStyle(b).color;
+          b.click();
+          await new Promise((r) => setTimeout(r, 50));
+          res.modals = modals;
+        }
+        return res;
+      }, { mode, ROW });
+      await page.close();
+      if (mode === "switched off") {
+        check(name + ": no button by the chat box", !out.there, out);
+        check(name + ": Auto Retry settings is in the Extras menu", out.extras, out);
+      } else if (mode === "no place for it") {
+        check(name + ": no button by the chat box", !out.there, out);
+        check(name + ": Auto Retry settings is in the Extras menu", out.extras, out);
+      } else {
+        check(name + ": the button is in the place Lumiverse leaves for it", out.there && out.inSlot, out);
+        check(name + ": Auto Retry settings is not also in the Extras menu", !out.extras, out);
+        check(name + ": it wears the class of Lumiverse's own button", out.cls === out.hostCls, out);
+        check(name + ": its icon is the size of the icon beside it", out.svg === out.hostSvg, out);
+        check(name + ": a reader's CSS for Lumiverse's button reaches it", out.userCss === "rgb(10, 200, 30)", out.userCss);
+        check(name + ": it sits in the row, on the same line as the attach button", out.sameRow && out.inside, out);
+        check(name + ": nothing runs off the side", !out.overflow && !out.pageOverflow, out);
+        check(name + ": it is at least 32 pixels tall", out.h >= 32, out.h);
+        check(name + ": a tap opens the settings", out.modals === 1, out.modals);
+        if (mode === "Auto Retry off") {
+          check(name + ": its label says Auto Retry is off", /is off/.test(out.title), out.title);
+          check(name + ": its mark has the line through it", marksOn > 0 && out.slash > marksOn, [marksOn, out.slash]);
+        } else {
+          check(name + ": its label names the settings", out.title === "Auto Retry settings", out.title);
+          marksOn = out.slash;
+        }
+      }
+      check(name + ": no console errors", errors.length === 0, errors);
+    }
+  }
+}
+
 console.log("\nretrying");
 {
   const page = await browser.newPage();
