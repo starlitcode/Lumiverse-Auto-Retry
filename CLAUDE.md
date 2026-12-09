@@ -360,6 +360,12 @@ Replies to the owner are plain, and never contradict themselves.
   hidden: every built-in prompt, check and instruction can be read in the panel
   and changed there, with a way back to the built-in version.
 
+- Auto Retry's settings are a small pop-up over the chat, as the owner wants
+  them. Do not move them into the drawer. The way in is the settings button
+  in the chat box's row of icons (`showChatButton`). **Auto Retry settings**
+  is in the Extras menu only while that button is off or Lumiverse has no
+  place for it, so one of the two is always there.
+
 - Never merge, approve or push to a pull request opened by anyone else,
   whether a user or another AI agent, unless the owner says to merge that
   pull request. This holds even when it looks safe. Instead:
