@@ -15962,8 +15962,8 @@ export function setup(ctx: Ctx, opts?: any) {
       const syncDrift = () => {
         const name = select.value;
         const moved = changedSince(name);
-        // At once, with no fold, as the same line in Auto Refine does.
-        drift.hidden = !moved;
+        // It opens and closes the way a row does, as the same line in Auto
+        // Refine does. Going away, it keeps its words while it closes.
         if (moved)
           drift.textContent = isBuiltIn(name)
             ? "You have changed these since loading " +
@@ -15972,6 +15972,7 @@ export function setup(ctx: Ctx, opts?: any) {
             : "You have changed these since loading " +
               name +
               ". Press Update selected to keep it, or Save as new for a second copy.";
+        showLine(drift, moved);
       };
       select.addEventListener("change", () => {
         // Picking loads it, so what is set is always the preset the picker
@@ -16499,16 +16500,20 @@ export function setup(ctx: Ctx, opts?: any) {
       for (const d of depNotes) {
         const unmet = d.groups.filter((g) => !g.some(depMet));
         const show = searching && unmet.length > 0 && rowShown(d.row);
-        d.note.style.display = show ? "block" : "none";
         // Rebuilt each time: which switch is the one still missing changes as
-        // the others are turned on.
-        d.note.textContent = show
-          ? unmet.every((g) => g.every((k) => k.indexOf("=") < 0))
-            ? "Needs " +
-              unmet.map((g) => g.map((k) => '"' + nameOf(k) + '"').join(" or ")).join(" and ") +
-              " switched on."
-            : "Needs " + unmet.map((g) => g.map(depSaid).join(" or ")).join(" and ") + "."
-          : "";
+        // the others are turned on. A note going away keeps its words while
+        // it closes.
+        showNote(
+          d.note,
+          show,
+          show
+            ? unmet.every((g) => g.every((k) => k.indexOf("=") < 0))
+              ? "Needs " +
+                unmet.map((g) => g.map((k) => '"' + nameOf(k) + '"').join(" or ")).join(" and ") +
+                " switched on."
+              : "Needs " + unmet.map((g) => g.map(depSaid).join(" or ")).join(" and ") + "."
+            : d.note.textContent,
+        );
 
       }
     };
@@ -17478,20 +17483,32 @@ export function setup(ctx: Ctx, opts?: any) {
   function buildPermissionNotice(): HTMLElement {
     const box = document.createElement("div");
     box.setAttribute("data-ar-perms", "1");
+    // The names in the note as it was last drawn.
+    let drawn = "";
     const paint = () => {
-      box.replaceChildren();
       // A permission only one setting uses is only missing while that setting
       // is on.
       const missing = permList.filter(
         (p) => permIs(p.name) === false && !permIsHidden(p.name) && (!p.onlyFor || !!cfg[p.onlyFor]),
       );
+      // Going away, the note keeps its lines while it closes.
       if (!missing.length) {
+        drawn = "";
         showLine(box, false);
         return;
       }
-      showLine(box, true);
+      const names = missing.map((p) => p.name).join(",");
+      const shown = !box.hidden && (box as any)._arLineWant !== false;
+      if (shown && names === drawn) return;
+      // A note already showing whose lines change moves to its new height
+      // rather than jumping to it.
+      const held = shown && drawn && !noMotion() ? box.getBoundingClientRect().height : 0;
+      // UI Scale zooms what is read, not what is written.
+      const zoom = held ? held / Math.max(1, box.offsetHeight) || 1 : 1;
+      drawn = names;
+      box.replaceChildren();
       box.style.cssText +=
-        ";margin:0 0 10px;padding:8px 10px;font-size:12px;line-height:1.45;" +
+        ";box-sizing:border-box;margin:0 0 10px;padding:8px 10px;font-size:12px;line-height:1.45;" +
         "border-radius:var(--lumiverse-radius-sm,5px);" +
         "border-left:3px solid var(--lumiverse-primary,rgba(147,112,219,.9));" +
         "background:var(--lumiverse-primary-020,rgba(147,112,219,.2));" +
@@ -17543,6 +17560,24 @@ export function setup(ctx: Ctx, opts?: any) {
         "These are approved in Lumiverse's own extension settings. Some are privileged, which means an admin has to grant them. If you turned one off on purpose, press the \u00d7 to hide its note until you reload the page.";
       box.appendChild(how);
       try { ensureReadableTree(box, 2.6); } catch (_) {}
+      // Drawn in full before it opens, so the opening measures every line.
+      showLine(box, true);
+      if (held) {
+        const to = box.getBoundingClientRect().height;
+        if (Math.abs(to - held) > 1) {
+          box.style.transition = "none";
+          box.style.overflow = "hidden";
+          box.style.height = held / zoom + "px";
+          void box.offsetWidth;
+          box.style.transition = "height 240ms cubic-bezier(.2,.8,.28,1)";
+          box.style.height = to / zoom + "px";
+          setTimeout(() => {
+            box.style.transition = "";
+            box.style.overflow = "";
+            box.style.height = "";
+          }, 280);
+        }
+      }
     };
     paint();
     permPaint = paint;

@@ -13229,7 +13229,8 @@ console.log("\na missing permission is said out loud");
       const cross = box().querySelector("button");
       out.hasCross = !!cross;
       cross.click();
-      await wait(20);
+      // The note folds away rather than going between two frames.
+      await wait(400);
       out.afterHiding = shown();
       // Reopening is where a note that was not really put away comes back, so
       // that is what is checked rather than the click alone.
@@ -15033,9 +15034,16 @@ console.log("\nwhat a hidden row is waiting on");
       const sw = document.querySelector('[data-ar-row="refusalNote"]');
       const reachable = !!sw && sw.style.display !== "none";
       sw.querySelector("input[type=checkbox]").click();
-      await frame();
+      // The line folds shut over several frames, then is gone.
+      const line = [...document.querySelector('[data-ar-row="refusalNotePlacement"]').querySelectorAll("div")].find((d) => /^Needs /.test(d.textContent || ""));
+      const heights = [];
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        heights.push(line && line.style.display !== "none" ? Math.round(line.getBoundingClientRect().height) : 0);
+      }
+      await new Promise((r) => setTimeout(r, 300));
       const afterFlip = waitingOn("refusalNotePlacement");
-      return { noteRow, inSection, onceOn, afterClearing, beforeFlip, afterFlip, reachable };
+      return { noteRow, inSection, onceOn, afterClearing, beforeFlip, afterFlip, reachable, heights };
     }),
   );
   check("a row found while its own switch is off names that switch",
@@ -15047,8 +15055,10 @@ console.log("\nwhat a hidden row is waiting on");
   check("the switch a row names is reachable from the same search", out.reachable === true, out);
   check("the row is waiting on it before it is turned on",
     /^Needs "/.test(out.beforeFlip || ""), out);
-  check("and stops saying so the moment it is, without clearing the search",
+  check("and stops saying so once it is, without clearing the search",
     out.afterFlip === "", out);
+  check("the line folds shut rather than going between two frames",
+    (out.heights || []).filter((h) => h > 1 && h < Math.max(...out.heights) - 1).length >= 3, out);
   check("no console errors", errors.length === 0, errors);
 
   // The panel-wide contrast sweep runs once, while this line is still empty,
@@ -17668,17 +17678,22 @@ console.log("\nwhen the notes stop matching the set named in the picker");
         await new Promise((r) => setTimeout(r, 400));
         const n = document.querySelector("#modal [data-lvr-presetdrift]");
         const said = n && !n.hidden ? n.textContent.trim() : null;
-        // Saving them as a set of your own makes the line go. It goes at
-        // once, with no fold, the same as the status line beside it changes:
-        // on the very next frame it is already gone.
+        // Saving them as a set of your own makes the line go. It folds shut
+        // over several frames, the way a row does, then is gone.
         const name = [...document.querySelectorAll("#modal input[type=text]")].find((i) => i.placeholder === "A name for this preset");
         const save = [...document.querySelectorAll("#modal button")].find((b) => b.textContent.trim() === "Save as new");
         if (!said || !name || !save) return { said, still: false };
         name.value = "Mine, with one line more";
         name.dispatchEvent(new Event("input", { bubbles: true }));
         save.click();
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        return { said, still: n.hidden && !n.style.transition && n.getAnimations().length === 0 };
+        const heights = [];
+        for (let i = 0; i < 20; i++) {
+          await new Promise((r) => requestAnimationFrame(r));
+          heights.push(n.hidden ? 0 : Math.round(n.getBoundingClientRect().height));
+        }
+        await new Promise((r) => setTimeout(r, 300));
+        const top = Math.max(...heights);
+        return { said, heights, still: n.hidden && heights.filter((h) => h > 1 && h < top - 1).length >= 3 };
       });
       return { opened, loaded, afterLoading, edited: !!edited, still: !!(edited && edited.still), afterEditing: edited ? edited.said : null };
     },
@@ -17691,7 +17706,7 @@ console.log("\nwhen the notes stop matching the set named in the picker");
   check("a freshly loaded set says nothing", out.afterLoading === null, String(out.afterLoading));
   check("there was a note to edit", out.edited, JSON.stringify(out.edited));
   check("editing one says the notes have changed", !!out.afterEditing, String(out.afterEditing));
-  check("saving them as a set of your own takes the line away at once, with no fold", out.still, JSON.stringify(out));
+  check("saving them as a set of your own folds the line away", out.still, JSON.stringify(out));
   check(
     "and names Save as new, since a set that comes with it cannot be written over",
     /Save as new/.test(out.afterEditing || ""),
@@ -18076,17 +18091,34 @@ console.log("\na permission notice follows its setting while the panel is open")
       };
       const box = () => document.querySelector('[data-ar-row="tryAtOnce"] input[type="checkbox"]');
       const off = shown();
+      // The notice's height over the frames after a press.
+      const heights = async () => {
+        const n = document.querySelector("[data-ar-perms]");
+        const out = [];
+        for (let i = 0; i < 20; i++) {
+          await new Promise((r) => requestAnimationFrame(r));
+          out.push(n.hidden || getComputedStyle(n).display === "none" ? 0 : Math.round(n.getBoundingClientRect().height));
+        }
+        return out;
+      };
+      const moved = (hs) => hs.filter((h) => h > 1 && h < Math.max(...hs) - 1).length >= 3;
       box().click();
-      await wait(100);
+      const opening = await heights();
+      await wait(300);
       const on = shown();
       box().click();
-      await wait(100);
+      // Its words stay while it folds, rather than going first.
+      const kept = /chat_mutation/.test(document.querySelector("[data-ar-perms]").textContent);
+      const closing = await heights();
+      await wait(300);
       const offAgain = shown();
-      return { off, on, offAgain };
+      return { off, on, offAgain, opened: moved(opening), closed: moved(closing) && kept, kept, opening, closing };
     }));
   check("with the setting off, no notice", out.off === false, out);
   check("switching the setting on shows the notice at once", out.on === true, out);
   check("and switching it off takes the notice away", out.offAgain === false, out);
+  check("the notice opens over several frames, with every line in it", out.opened && Math.max(...out.opening) >= 40, out);
+  check("and closes the same way, keeping its words while it folds", out.closed, out);
   check("no console errors", errors.length === 0, errors);
 }
 
