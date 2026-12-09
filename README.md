@@ -42,7 +42,7 @@ Also:
    https://github.com/starlitcode/Lumiverse-Auto-Retry
    ```
 
-3. To see its settings, open the chat input bar, tap **Extras**, and choose **Auto Retry settings**.
+3. To see its settings, tap the Auto Retry button in the chat box's row of icons, next to the attach button. If you turned that button off, open **Extras** by the chat box and choose **Auto Retry settings**.
 
 It works with no setup. Everything else is optional.
 
