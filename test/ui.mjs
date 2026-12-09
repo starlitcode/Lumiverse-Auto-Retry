@@ -2980,6 +2980,51 @@ console.log("\nsettings button by the chat box");
   }
 }
 
+// ---- every Extras entry has a mark of its own ----
+// Auto Retry and Auto Refine put entries in the same Extras menu. Each entry
+// has its own mark, so none is taken for another, and only Auto Retry settings
+// carries Auto Retry's own mark.
+console.log("\nevery Extras entry has a mark of its own");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, "<div id=modal></div><div id=drawer></div>");
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const boot = (over) => {
+      const icons = {};
+      let main = "";
+      window.__setup(
+        { events: { on: () => () => {} },
+          ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+                registerDrawerTab: (o) => { main = o.iconSvg; const root = document.createElement("div"); document.getElementById("drawer").appendChild(root); return { root, setBadge: () => {}, activate: () => {}, destroy: () => {} }; },
+                registerInputBarAction: (o) => { icons[o.id] = o.iconSvg; return { onClick: () => () => {}, destroy: () => { delete icons[o.id]; } }; } } },
+        Object.assign({ toast: false, showFloatingToggle: false, showExtrasToggle: true, showExtrasActions: true,
+          showChatButton: false, liveLog: true, panelHome: "drawer" }, over),
+      );
+      return { icons, main };
+    };
+    const on = boot({ enabled: true });
+    const off = boot({ enabled: false });
+    await new Promise((r) => setTimeout(r, 50));
+    return { on: on.icons, off: off.icons, main: on.main };
+  });
+  await page.close();
+  const ids = Object.keys(out.on);
+  check("the entries to compare are all there", ["auto-retry-toggle", "auto-retry-note", "auto-retry-open-panel", "auto-retry-settings"].every((id) => ids.includes(id)), ids);
+  const marks = ids.map((id) => out.on[id]);
+  check("no two entries share a mark", new Set(marks).size === marks.length, ids);
+  check("only Auto Retry settings carries Auto Retry's own mark",
+    ids.filter((id) => out.on[id] === out.main).join() === "auto-retry-settings", ids.filter((id) => out.on[id] === out.main));
+  check("the on/off entry looks different while Auto Retry is off",
+    !!out.off["auto-retry-toggle"] && out.off["auto-retry-toggle"] !== out.on["auto-retry-toggle"] && out.off["auto-retry-toggle"] !== out.main,
+    out.off["auto-retry-toggle"]);
+  check("no console errors", errors.length === 0, errors);
+}
+
 console.log("\nretrying");
 {
   const page = await browser.newPage();

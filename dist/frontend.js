@@ -5514,6 +5514,13 @@ function iconSvg(body) {
 }
 const OPEN_PANEL_ICON = iconSvg('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/>');
 const NOTE_RETRY_LABEL = "Retry with a note";
+// Each Extras entry has a mark of its own, so it can be told apart from the
+// others in the same menu, Auto Refine's among them. Auto Retry settings is
+// the one that carries Auto Retry's own mark.
+// Retry with a note: a turning arrow round two lines of writing.
+const NOTE_RETRY_ICON = iconSvg('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/><path d="M9 10.5h6"/><path d="M9 14h4"/>');
+// The on/off entry: the usual power sign, with a line through it while off.
+const POWER_BODY = '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>';
 export function setup(ctx, opts) {
     // cfg is mutable so the settings modal can change it live. Order: code
     // defaults, then GitHub opts, then whatever the user saved in the UI.
@@ -6100,8 +6107,8 @@ export function setup(ctx, opts) {
     // The Extras-menu on/off entry. Its label and icon carry the current state,
     // and the host offers no way to relabel an action once it is registered, so a
     // state change registers it again rather than editing it in place.
-    const TOGGLE_ICON_ON = markSvg(false);
-    const TOGGLE_ICON_OFF = markSvg(true);
+    const TOGGLE_ICON_ON = iconSvg(POWER_BODY);
+    const TOGGLE_ICON_OFF = iconSvg(POWER_BODY + '<path d="M4 4l16 16"/>');
     // The state the registered entry was last labeled for, so it is only rebuilt
     // when the label would actually change. Both switches, because the entry says
     // whether Auto Retry is on and the answer in a chat you switched off is no.
@@ -6392,9 +6399,9 @@ export function setup(ctx, opts) {
             // keyboard without any code here.
             syncBarEntry("openPanel", asked && inExtras && canOpenPanel(), { id: "auto-retry-open-panel", label: OPEN_PANEL_LABEL, iconSvg: OPEN_PANEL_ICON }, openDrawerPanel);
             // Retry with a note. While the floating button is on screen, its menu
-            // holds this instead, like the entry above. It carries Auto Retry's
-            // mark, as every entry here does.
-            syncBarEntry("noteRetry", asked && inExtras, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: markSvg(false) }, openNoteRetry);
+            // holds this instead, like the entry above. Its mark is its own, so it
+            // is not mistaken for Auto Refine's entry beside it.
+            syncBarEntry("noteRetry", asked && inExtras, { id: "auto-retry-note", label: NOTE_RETRY_LABEL, iconSvg: NOTE_RETRY_ICON }, openNoteRetry);
             // The way into the settings when the chat box has no button for them:
             // switched off, or a Lumiverse with no place for it. One of the two is
             // always there, whatever else is switched on.

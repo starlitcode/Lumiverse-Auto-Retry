@@ -103,6 +103,7 @@ On by default. An Auto Retry button in the chat box's row of icons, in the place
 A button in the chat input's Extras menu. It takes up no room on screen.
 
 - Its label says whether Auto Retry is on or off.
+- Its mark is a power sign, with a line through it while Auto Retry is off.
 - In a chat you switched off, the label says so.
 - Tapping it always switches Auto Retry on or off everywhere.
 - It is hidden while the floating button is on, because the two do the same job. Turn the floating button off and this one comes back.
@@ -124,7 +125,7 @@ The box has the same two choices. A choice changed in the box is saved straight 
 
 Off by default. On, it adds two entries to the chat input's Extras menu:
 
-- **Retry with a note**, which opens the box for your note. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
+- **Retry with a note**, which opens the box for your note. Its mark is a turning arrow round two lines of writing, so it is not mistaken for Auto Refine's entries. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
 - **Open the Auto Retry panel**, while the panel is set to live in the sidebar.
 
 Both are hidden while the floating button is on, because its menu holds them. With this switch off, Auto Retry adds nothing to the Extras menu, unless the [settings button by the chat box](#settings-button-by-the-chat-box) is off.
