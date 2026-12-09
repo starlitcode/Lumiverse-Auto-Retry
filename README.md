@@ -60,6 +60,7 @@ It works with no setup. Everything else is optional.
 - [All settings](docs/settings.md): every option with its default, the settings panel, and turning it off
 - [When it retries](docs/detection.md): every check that starts a retry, such as errors, blank replies, cut-off replies, repeats and refusals
 - [The on-screen panel](docs/settings.md#the-on-screen-panel): the log, the prompt viewer and the stats
+- [What costs money](docs/costs.md): what is free, what asks for a new reply, and how to spend less
 
 **Going further**
 

@@ -15,6 +15,7 @@ _2026-12-08_
 ### Added
 
 - **Retry with a note is in the floating button's menu.** Choose it to open the box for your note. Auto Refine has its own box there, **Refine with an instruction**. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
+- **A page on what costs money.** It says what is free, what asks your model for a new reply, the most one message can cost, and how to spend less. See [What costs money](docs/costs.md).
 - **Retry with a note in the Extras menu**, a switch in **Basics** under the **Retry with a note** heading, off by default. On, it adds **Retry with a note** to the Extras menu by the chat box, while the floating button is off. See [Retry with a note in the Extras menu](docs/settings.md#retry-with-a-note-in-the-extras-menu).
 
 ### Changed
