@@ -1,9 +1,10 @@
 # Working on Auto Retry
 
-Auto Retry is a Lumiverse extension built on Spindle. Its sister extension is
-[Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine), and the two are
-kept in step: a fix to something they share, such as how a switch or a field row
-behaves, goes into both. Treat them as twins: the same thing has the same name,
+Auto Retry is a Lumiverse extension built on Spindle. Its sister extensions are
+[Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) and
+[Auto Foley](https://github.com/starlitcode/Lumiverse-Auto-Foley), and the three
+are kept in step: a fix to something they share, such as how a switch or a
+field row behaves, goes into all of them. Auto Refine is the closest twin. Treat them as twins: the same thing has the same name,
 the same wording and the same behavior in both, such as **Extra thinking tag
 names**, the thinking formats, the put-back and replaced-reply storage, and the
 motion of bulk buttons.
@@ -112,6 +113,18 @@ Two skills are available. Load them before starting work.
 - A failed read of the account is not the same as nothing saved. A read that
   fails never leads to a write. A list or setting counts as read only after a
   read that worked. The panel warns once and tries the read again.
+- Lumiverse can drop a message from the panel to the backend with no error:
+  while the backend restarts for an update, while the page has no
+  connection, and in a tab that is not the active one. So:
+  - a save or a removal carries an id, and the backend answers once it is
+    kept;
+  - until then the panel keeps it in the browser and sends it again;
+  - at the next load, a change that never reached the account is sent up,
+    unless another device saved since;
+  - a request the panel waits on has a time limit, and says when it gives up.
+- Never swap `dist` for an old copy while a long suite runs on it. The suite
+  reads `dist` as it goes, and reports the old copy's failures as real. Run
+  a failure from a full run again on its own before treating it as a bug.
 
 ## Thinking formats
 
