@@ -25,6 +25,10 @@ _2026-12-08_
 
 ### Fixed
 
+- **Notes in the settings open and close smoothly.** Three notes appeared and went between two frames, so the rows under them jumped. They now open and close the way a row under a switch does:
+  - the note that a permission is not granted, when a setting that needs it is turned on or off, or the note is put away;
+  - the line that says the notes have changed since loading a set;
+  - the line in search results that says which switch a row needs.
 - **A second tab tells Auto Refine and Auto Foley that a retry is coming.** With Lumiverse open in two tabs, one tab retries a failed reply and the other waits for it. The tab that waited did not say a retry was coming. So Auto Foley in that tab could voice the failed reply, and Auto Refine could start on it, just before it was replaced. Now both tabs say so. When the other tab stops or gives up, the tab that waited says the retry is off.
 
 ---
