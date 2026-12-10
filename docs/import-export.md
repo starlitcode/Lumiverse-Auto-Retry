@@ -31,10 +31,16 @@ Together these cover every setting, so an export is a full backup. A setting tha
 
 To share a refusal setup, tick only **Refusals and notes**. Button selectors in particular depend on one person's version of Lumiverse.
 
+## What exporting does
+
+- A preset goes into the file as it was last saved. If your settings have changes that are not saved to the preset a picker names, the panel names that preset after the export. Press **Update selected** first to put the changes in the file.
+- With only **All presets** ticked and no presets saved, nothing is exported, and the panel says so.
+
 ## What importing does
 
 - Imported settings are filled into the window but not saved yet. Press **Save** to keep them, or close the window to throw them away.
 - Imported presets are the exception. They are saved straight away. A preset with the same name as one of yours replaces it. New ones are added.
+- If a file replaces the preset a picker names, its new version is filled into the window, the same as picking it. Press **Save** to keep it. If the file also carries its own settings for that preset, those are used instead.
 - Every imported value is checked the same way your normal settings are. A file can only set known options to safe values. Anything it does not recognize is ignored.
 
 ---

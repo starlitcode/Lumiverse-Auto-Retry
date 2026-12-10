@@ -8,6 +8,21 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.33.0
+
+_2026-12-10_
+
+### Changed
+
+- **An export names a preset with changes not saved to it.** A preset goes into the file as it was last saved. If your settings have changes that are not saved to the preset a picker names, the line after **Export to file** now names that preset, so you can press **Update selected** first. See [What exporting does](docs/import-export.md#what-exporting-does).
+
+### Fixed
+
+- **Importing a preset you are using fills in the new version.** When a file replaced the preset a picker named, the window kept the old settings and the picker let go of the preset, so the file's version was not the one in use. The new version is now filled in, the same as picking it, and the picker keeps its name. Press **Save** to keep it. If the file also carries its own settings for that preset, those are used.
+- **An export of presets alone, with none saved, is refused.** It used to save a file holding nothing and say it was saved. It now says there is nothing saved in what you chose, the same as Auto Refine.
+
+---
+
 ## 5.32.0
 
 _2026-12-09_
