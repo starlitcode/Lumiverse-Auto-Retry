@@ -258,7 +258,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.32.0";
+const VERSION = "5.33.0";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -9499,6 +9499,9 @@ export function setup(ctx: Ctx, opts?: any) {
   // Rebuild-free refreshers for the preset dropdowns, so an import that adds
   // presets can update them without rebuilding the panel.
   let presetBarRefreshers: Array<() => void> = [];
+  // What each preset bar's picker names right now, by kind, for an import to
+  // read. Written again whenever a bar is built.
+  const presetPickNow: Record<string, () => string> = {};
   // Titles of collapsible sections the user has opened, kept so a rebuild
   // (import) doesn't collapse everything back. Every section can be closed.
   // The ones not marked collapsed start open, so the panel reads the same
@@ -9932,8 +9935,11 @@ export function setup(ctx: Ctx, opts?: any) {
   // added. One identical to the preset already held is counted apart, since
   // nothing changed for it. Returns the three counts, or null if saving
   // failed. A file with none is harmless. Auto Refine counts the same way.
-  function importPresets(data: any): { added: number; replaced: number; same: number } | null {
-    const counts = { added: 0, replaced: 0, same: 0 };
+  // replacedNames lists, for each kind, the presets the file replaced.
+  function importPresets(
+    data: any,
+  ): { added: number; replaced: number; same: number; replacedNames: Record<string, string[]> } | null {
+    const counts = { added: 0, replaced: 0, same: 0, replacedNames: {} as Record<string, string[]> };
     const incoming = data && data.presets ? data.presets : null;
     if (!incoming || typeof incoming !== "object") return counts;
     const stored = loadPresets();
@@ -9951,6 +9957,7 @@ export function setup(ctx: Ctx, opts?: any) {
         } else {
           stored[kind][i] = { name: p.name, values: p.values };
           counts.replaced++;
+          (counts.replacedNames[kind] = counts.replacedNames[kind] || []).push(p.name);
         }
       }
     }
@@ -16450,6 +16457,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // from the account when the panel opens run this too, and a rebuild that
       // named nothing let go of a set that comes with the extension, which
       // unlocked its notes.
+      presetPickNow[kind] = () => select.value;
       presetBarRefreshers.push(() => {
         const fresh = loadPresets();
         presets[kind] = fresh[kind] || [];
@@ -17476,9 +17484,40 @@ export function setup(ctx: Ctx, opts?: any) {
           tell("Tick at least one part under What goes in the file.");
           return;
         }
+        const stored = loadPresets();
+        const anyPreset = Object.keys(stored).some((kind) => stored[kind].length > 0);
+        // Presets alone, with none saved, would write a file holding nothing.
+        // Auto Refine refuses the same way.
+        if (!anyPreset && ids.every((id) => id === "presets")) {
+          tell("Nothing you chose has anything saved in it yet.");
+          return;
+        }
         const ok = downloadText("auto-retry-settings.json", buildExport(ids));
-        if (ok) tell("Saved a file with the ticked parts.", true);
-        else tell("Could not save a file here.");
+        if (!ok) {
+          tell("Could not save a file here.");
+          return;
+        }
+        // A preset goes in as it was last saved. One the settings have moved
+        // away from since it was picked is named, so the file is not taken to
+        // hold the changes in use.
+        const behind: string[] = [];
+        if (ids.indexOf("presets") >= 0)
+          for (const kind of Object.keys(stored)) {
+            const pick = (presetPickNow[kind] && presetPickNow[kind]()) || readPick(kind);
+            const p = stored[kind].find((x) => x.name === pick);
+            if (!p || !p.values || behind.indexOf(pick) >= 0) continue;
+            const now: Record<string, any> = cfg as any;
+            if (!Object.keys(p.values).every((k) => settledJson(now[k]) === settledJson(p.values[k]))) behind.push(pick);
+          }
+        if (!behind.length) tell("Saved a file with the ticked parts.", true);
+        else
+          tell(
+            "Saved a file with the ticked parts. " + behind.join(" and ") +
+              (behind.length === 1
+                ? " has changes in use that are not saved to it, so the file holds it as last saved."
+                : " have changes in use that are not saved to them, so the file holds them as last saved.") +
+              " Press Update selected first to include the changes.",
+          );
       });
 
       const fileInput = document.createElement("input");
@@ -17506,6 +17545,11 @@ export function setup(ctx: Ctx, opts?: any) {
           // same setting the last one is what stands.
           const parts: string[] = [];
           const presetCount = { added: 0, replaced: 0, same: 0 };
+          // Each kind's settings before the files, so a kind the files set
+          // themselves can be told apart from one only a preset changed.
+          const kindsBefore: Record<string, string> = {};
+          for (const kind of Object.keys(PRESET_KINDS)) kindsBefore[kind] = settledJson(snapshotKind(kind));
+          const replacedNames: Record<string, string[]> = {};
           let ran = 0;
           for (let i = 0; i < texts.length; i++) {
             const text = texts[i];
@@ -17533,8 +17577,28 @@ export function setup(ctx: Ctx, opts?: any) {
               presetCount.added += got.added;
               presetCount.replaced += got.replaced;
               presetCount.same += got.same;
+              for (const kind of Object.keys(got.replacedNames))
+                replacedNames[kind] = (replacedNames[kind] || []).concat(got.replacedNames[kind]);
             }
             ran++;
+          }
+          // A replaced preset that a picker names is filled in, as a pick
+          // would. Left out, the settings stay the old preset and the picker
+          // lets go of it, so the file's version is not what is in use. A kind
+          // the file's own settings set is left as the file set it.
+          const inUse: string[] = [];
+          for (const kind of Object.keys(replacedNames)) {
+            const pick = (presetPickNow[kind] && presetPickNow[kind]()) || readPick(kind);
+            if (!pick || replacedNames[kind].indexOf(pick) < 0) continue;
+            if (settledJson(snapshotKind(kind)) !== kindsBefore[kind]) continue;
+            const p = loadPresets()[kind].find((x) => x.name === pick);
+            if (!p || !applyPresetValues(kind, p.values)) continue;
+            for (const k of keysForKind(kind)) {
+              const fld = fieldByKey[k];
+              if (fld && fld.type === "num") cfg[k] = clampField(fld, cfg[k]);
+            }
+            cfgChanged();
+            if (inUse.indexOf(pick) < 0) inUse.push(pick);
           }
           const presetsChanged = presetCount.added + presetCount.replaced;
           if (presetsChanged > 0) for (const r of presetBarRefreshers) r();
@@ -17567,6 +17631,11 @@ export function setup(ctx: Ctx, opts?: any) {
             );
           if (presetWords.length)
             msg += (msg ? " " : "") + "Presets: " + presetWords.join(", ") + ", saved already.";
+          if (inUse.length)
+            msg +=
+              " " + inUse.join(" and ") + (inUse.length === 1 ? " was" : " were") +
+              " in use, so the new version is filled in." +
+              (parts.length ? "" : " Press Save to keep it.");
           if (presetCount.same)
             msg +=
               " " + presetCount.same + (presetCount.same === 1 ? " preset was" : " presets were") +

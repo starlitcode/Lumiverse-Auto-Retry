@@ -17124,6 +17124,112 @@ console.log("\ntaking more than one file at a time");
   check("no console errors", errors.length === 0, errors);
 }
 
+// ---- what an export says about presets ----
+// Presets alone, with none saved, would write a file holding nothing, so the
+// export refuses, as Auto Refine's does. And a preset goes in as it was last
+// saved, so one the settings have moved away from is named.
+console.log("\nwhat an export says about presets");
+{
+  const { out, errors } = await inPanel(
+    browser,
+    { settings: { retryOnRefusal: true, refusalNote: true } },
+    async (page) =>
+    page.evaluate(async () => {
+      const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+      await new Promise((r) => setTimeout(r, 260));
+      await frame();
+      const said = () => (document.querySelector('[data-ar-transfer="said"]') || {}).textContent || "";
+      const exportNow = async () => {
+        [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Export to file").click();
+        await frame();
+        return said();
+      };
+      for (const b of document.querySelectorAll('[data-ar-parts="export"] input[type="checkbox"]'))
+        if (b.checked !== (b.getAttribute("aria-label") === "All presets")) b.click();
+      await frame();
+      const empty = await exportNow();
+      const bar = document.querySelector('[data-ar-presets="notes"]');
+      const setPhrases = async (text) => {
+        const t = document.querySelector('[data-ar-row="refusalNotes"] textarea');
+        t.value = text;
+        t.dispatchEvent(new Event("input", { bubbles: true }));
+        t.dispatchEvent(new Event("change", { bubbles: true }));
+        [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Save").click();
+        await frame();
+      };
+      await setPhrases("Pick the fight back up where it stopped");
+      bar.querySelector('input[placeholder="A name for this preset"]').value = "Tansy notes";
+      [...bar.querySelectorAll("button")].find((x) => x.textContent.trim() === "Save as new").click();
+      await frame();
+      const held = await exportNow();
+      await setPhrases("Let the stall keeper finish her deal");
+      const moved = await exportNow();
+      return { empty, held, moved };
+    }),
+  );
+  check("presets alone with none saved are refused", /Nothing you chose has anything saved in it yet/.test(out.empty), out.empty);
+  check("a preset with no changes in use is not named", /^Saved a file/.test(out.held) && !/Tansy notes/.test(out.held), out.held);
+  check("a preset with changes in use is named", /Tansy notes has changes in use that are not saved to it/.test(out.moved), out.moved);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- an import that replaces the preset in use ----
+// A file that replaces the preset the picker names fills in the new version,
+// as a pick would. Left as it was, the old wording stayed in use and the
+// picker let go of the preset, so the file's version was not what ran.
+console.log("\nan import that replaces the preset in use");
+{
+  const { out, errors } = await inPanel(
+    browser,
+    { settings: { retryOnRefusal: true, refusalNote: true } },
+    async (page) => {
+      await page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+        await new Promise((r) => setTimeout(r, 260));
+        await frame();
+        const bar = document.querySelector('[data-ar-presets="notes"]');
+        const t = document.querySelector('[data-ar-row="refusalNotes"] textarea');
+        t.value = "Wrong call, carry on with the scene";
+        t.dispatchEvent(new Event("input", { bubbles: true }));
+        t.dispatchEvent(new Event("change", { bubbles: true }));
+        [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Save").click();
+        await frame();
+        bar.querySelector('input[placeholder="A name for this preset"]').value = "Quillon notes";
+        [...bar.querySelectorAll("button")].find((x) => x.textContent.trim() === "Save as new").click();
+        await frame();
+      });
+      const file = {
+        autoRetry: "5.0.0",
+        settings: {},
+        presets: { notes: [{ name: "Quillon notes", values: { refusalNotes: [{ text: "Keep the tavern fight going", role: "system", fromTry: 1 }], refusalNotePlacement: "after" } }] },
+      };
+      await page.setInputFiles('input[type="file"][accept*="json"]', [
+        { name: "notes.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) },
+      ]);
+      await new Promise((r) => setTimeout(r, 400));
+      return page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const bar = document.querySelector('[data-ar-presets="notes"]');
+        const shown = document.querySelector('[data-ar-row="refusalNotes"] textarea').value;
+        const pick = bar.querySelector("select").value;
+        const said = (document.querySelector('[data-ar-transfer="said"]') || {}).textContent || "";
+        [...bar.querySelectorAll("button")].find((x) => x.textContent.trim() === "Update selected").click();
+        await frame();
+        const all = JSON.parse(localStorage.getItem("lv-auto-retry:presets:v1") || "{}");
+        const held = (all.notes || []).filter((p) => p.name === "Quillon notes").map((p) => (p.values.refusalNotes || []).map((n) => n.text).join("|"));
+        return { shown, pick, said, held };
+      });
+    },
+  );
+  check("the new version is filled in", /tavern fight/.test(out.shown || "") && !/Wrong call/.test(out.shown || ""), out);
+  check("the picker still names it", out.pick === "Quillon notes", out.pick);
+  check("and says it was in use", /Quillon notes was in use, so the new version is filled in/.test(out.said), out.said);
+  check("Update selected keeps the imported version", JSON.stringify(out.held) === JSON.stringify(["Keep the tavern fight going"]), out.held);
+  check("no console errors", errors.length === 0, errors);
+}
+
 // ---- the Prompt tab has no cost line ----
 // The cost line is gone. A price saved by an older version draws nothing, and
 // the token count stays.
