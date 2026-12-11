@@ -29,13 +29,33 @@ function boot(stored: Record<string, any> = {}, connections: any[] = [], failRea
       write: async () => {},
     },
     userStorage: {
+      // As in Lumiverse: with a fallback, any failed read answers the
+      // fallback, so a busy disk looks like nothing saved.
       getJson: async (file: string, o: any) => {
         if (failReads[file] > 0) {
           failReads[file]--;
+          if (o && "fallback" in o) return o.fallback;
           throw new Error("storage is busy");
         }
         const k = String((o && o.userId) || "") + ":" + file;
         return k in stored ? stored[k] : null;
+      },
+      // Storage that is down fails a look as much as a read.
+      exists: async (file: string, userId?: string) => {
+        if (failReads[file] > 0) {
+          failReads[file]--;
+          throw new Error("storage is busy");
+        }
+        return (String(userId || "") + ":" + file) in stored;
+      },
+      read: async (file: string, userId?: string) => {
+        if (failReads[file] > 0) {
+          failReads[file]--;
+          throw new Error("storage is busy");
+        }
+        const k = String(userId || "") + ":" + file;
+        if (!(k in stored)) throw new Error("File not found");
+        return JSON.stringify(stored[k]);
       },
       setJson: async (file: string, value: any, o: any) => {
         stored[String((o && o.userId) || "") + ":" + file] = value;

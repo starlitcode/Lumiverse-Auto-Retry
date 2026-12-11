@@ -10,7 +10,7 @@ How to report a security problem in Auto Retry. For what the extension touches a
 
 **A permission being used for more than [Privacy](docs/privacy.md) says: an advisory or Discord.** That page states what each permission is for and what the extension does not do with it. If you find it doing something that page does not describe, that is a security report, not a bug report, whether or not it looks harmful.
 
-Not sure which? Use an advisory. If it turns out to be nothing sensitive, you can open an issue afterwards and nothing is lost. If you open an issue first and it was sensitive, deleting it does not undo anything: GitHub has already emailed it to everyone watching the repo, and search engines may have it.
+Not sure which? Use an advisory. If it turns out to be nothing sensitive, you can open an issue afterward and nothing is lost. If you open an issue first and it was sensitive, deleting it does not undo anything: GitHub has already emailed it to everyone watching the repo, and search engines may have it.
 
 ## What to include
 

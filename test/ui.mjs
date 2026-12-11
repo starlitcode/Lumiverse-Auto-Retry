@@ -137,7 +137,7 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
   await page.addStyleTag({ content: THEME + css });
   // Written before the panel comes up, for the things it keeps in this browser
   // rather than in its settings. Reading one of those is the first thing some of
-  // them do, so seeding it afterwards would be seeding it too late.
+  // them do, so seeding it afterward would be seeding it too late.
   if (seed)
     await page.evaluate((pairs) => {
       for (const k of Object.keys(pairs)) localStorage.setItem(k, pairs[k]);
@@ -1566,8 +1566,8 @@ console.log("\nthe picker and the input box");
 // ---- what each part of a row answers to ----
 {
   // Only the switch flips the switch. The words beside it name it for a screen
-  // reader but do not answer a press, because a stray tap on a setting's name
-  // used to change the setting. The "?" opens the description and does nothing
+  // reader but do not answer a press, so a stray tap on a setting's name
+  // changes nothing. The "?" opens the description and does nothing
   // else. Both are pressed here, not only read.
   const { out, errors } = await inPanel(
     browser,
@@ -1742,9 +1742,8 @@ for (const [label, css, viewport] of [
   // broken. 360 is a small phone and 1.5 is the top of Lumiverse's slider.
   ["small phone at UI Scale 1.5", "body{zoom:1.5}", { width: 360, height: 800 }],
   // A panel narrower than the screen, which is what the settings modal is on a
-  // phone. The cap used to be room on the screen, so a description came out
-  // wider than the panel holding it and hung off the side: on screen, and
-  // nowhere near the setting it belonged to.
+  // phone. A description is held to the panel's width, not the screen's, so it
+  // stays inside the panel and next to its setting.
   ["narrow panel on a phone", "#modal{width:270px;margin:0 auto;padding:0 12px}", { width: 393, height: 852 }],
 ]) {
   const { out, errors } = await inPanel(
@@ -3627,6 +3626,223 @@ console.log("\nretry with a note, where it opens");
     check(name + ": no sideways scroll", out.noSideways, out);
     check(name + ": no console errors", errors.length === 0, errors);
   }
+}
+
+// ---- a retry after you moved to another chat ----
+// The buttons a retry presses are the open chat's. Moved to another chat while
+// it waits, it presses nothing and says so. Staying, it presses as usual.
+console.log("\na retry after you moved to another chat");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>' +
+    '<button aria-label="Stop generation" data-testid="stop">Stop</button>' +
+    '<button aria-label="Stop playback" data-testid="playback">Stop playback</button>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const h = {};
+    let pressed = 0;
+    let stops = 0;
+    document.querySelector("[data-testid=regenerate]").addEventListener("click", () => pressed++);
+    document.querySelector("[data-testid=stop]").addEventListener("click", () => stops++);
+    window.__setup(
+      {
+        events: { on: (n, fn) => { h[n] = fn; return () => {}; } },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 400, backoffFactor: 1, maxDelayMs: 400, jitter: false, maxRetries: 2,
+        toast: false, stuckTimeoutMs: 300, idleTimeoutMs: 0, pauseWhenFailing: false, waitFit: false },
+    );
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(100);
+    h.CHAT_CHANGED({ chatId: "ch-a" });
+    h.GENERATION_STARTED({ chatId: "ch-a", generationId: "a1" });
+    h.GENERATION_ENDED({ chatId: "ch-a", generationId: "a1", content: "" });
+    await wait(100);
+    h.CHAT_CHANGED({ chatId: "ch-b" });
+    await wait(700);
+    const moved = pressed;
+    h.GENERATION_STARTED({ chatId: "ch-b", generationId: "b1" });
+    h.GENERATION_ENDED({ chatId: "ch-b", generationId: "b1", content: "" });
+    await wait(800);
+    // A reply that started here, then you moved on while it was written. Its
+    // words do not reach this tab, so the quiet is not a stuck reply, and the
+    // Stop on screen belongs to the chat that is open.
+    const before = pressed;
+    h.CHAT_CHANGED({ chatId: "ch-c" });
+    h.GENERATION_STARTED({ chatId: "ch-c", generationId: "c1" });
+    h.CHAT_CHANGED({ chatId: "ch-d" });
+    await wait(900);
+    const stuck = { stops, pressed: pressed - before };
+    // Stop playback, for Lumiverse's own speech, while a retry waits. It
+    // stops no reply, so the retry goes ahead.
+    const beforePlay = pressed;
+    h.CHAT_CHANGED({ chatId: "ch-f" });
+    h.GENERATION_STARTED({ chatId: "ch-f", generationId: "f1" });
+    h.GENERATION_ENDED({ chatId: "ch-f", generationId: "f1", content: "" });
+    await wait(100);
+    document.querySelector("[data-testid=playback]").click();
+    await wait(700);
+    return { moved, stayed: before - moved, stuck, playback: pressed - beforePlay, log: document.body.innerText };
+  });
+  await page.close();
+  check("moved to another chat, the retry presses nothing", out.moved === 0, out.moved);
+  check("a reply in a chat you left is not stopped as stuck", out.stuck.stops === 0 && out.stuck.pressed === 0, out.stuck);
+  check("Stop playback does not call off a waiting retry", out.playback === 1, out.playback);
+  check("staying in the chat, it presses as usual", out.stayed === 1, out.stayed);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- a stalled reply in a tab that missed its start ----
+// A tab loaded while a reply was written hears its words but not its start.
+// When the reply stalls, the Stop this tab presses is its own, so the retry
+// goes ahead.
+console.log("\na stalled reply in a tab that missed its start");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>' +
+    '<button aria-label="Stop generation" data-testid="stop">Stop</button>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const h = {};
+    let pressed = 0;
+    document.querySelector("[data-testid=regenerate]").addEventListener("click", () => pressed++);
+    // Lumiverse says the reply stopped once Stop is pressed.
+    document.querySelector("[data-testid=stop]").addEventListener("click", () =>
+      setTimeout(() => h.GENERATION_STOPPED({ chatId: "ch-e", generationId: "e1", content: "The lamp" }), 10));
+    window.__setup(
+      {
+        events: { on: (n, fn) => { h[n] = fn; return () => {}; } },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 50, backoffFactor: 1, maxDelayMs: 50, jitter: false, maxRetries: 2,
+        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 300, pauseWhenFailing: false, waitFit: false },
+    );
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(100);
+    h.CHAT_CHANGED({ chatId: "ch-e" });
+    h.STREAM_TOKEN_RECEIVED({ chatId: "ch-e", generationId: "e1", token: "The lamp", type: "content" });
+    await wait(1200);
+    return { pressed };
+  });
+  await page.close();
+  check("the stalled reply is retried, not taken as your own Stop", out.pressed === 1, out.pressed);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- unloaded while a retry waits ----
+// Lumiverse unloads the extension for an update. A retry still waiting for
+// the regenerate button to come back presses nothing once it is unloaded.
+console.log("\nunloaded while a retry waits");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const h = {};
+    let pressed = 0;
+    const off = window.__setup(
+      {
+        events: { on: (n, fn) => { h[n] = fn; return () => {}; } },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 50, backoffFactor: 1, maxDelayMs: 50, jitter: false, maxRetries: 2,
+        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false },
+    );
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(100);
+    h.GENERATION_STARTED({ chatId: "ch-u", generationId: "u1" });
+    h.GENERATION_ENDED({ chatId: "ch-u", generationId: "u1", content: "" });
+    // The retry fires and looks for the button, which is not there yet.
+    await wait(400);
+    if (typeof off === "function") off();
+    const b = document.createElement("button");
+    b.title = "Regenerate";
+    b.setAttribute("data-testid", "regenerate");
+    b.addEventListener("click", () => pressed++);
+    document.body.appendChild(b);
+    await wait(2800);
+    return { pressed, unloaded: typeof off === "function" };
+  });
+  await page.close();
+  check("once unloaded, a waiting retry presses nothing", out.unloaded && out.pressed === 0, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- retry with a note in a group chat ----
+// The last reply was Tobin's and Lumiverse removed it. Regenerate would write
+// as the group's first character, so Tobin's button in the member bar is
+// pressed, the same as an automatic retry.
+console.log("\nretry with a note in a group chat");
+{
+  const { out, errors } = await inPanel(
+    browser,
+    {
+      viewport: { width: 1280, height: 800 },
+      body: '<div id=modal></div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span>' +
+        '<div class="_bar_x1_2"><button class="_member_x1_3" title="Mira" id=mira>M</button>' +
+        '<button class="_member_x1_3" title="Tobin" id=tobin>T</button></div>',
+      settings: { liveLog: true, toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, showExtrasActions: true },
+    },
+    async (page) => page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const load = window.__sent.filter((m) => m.type === "load_settings").pop();
+      window.__fromBackend({ type: "loaded_settings", requestId: load.requestId, settings: null, failed: false });
+      const h = window.__handlers;
+      const pressed = [];
+      for (const id of ["regen", "mira", "tobin"]) document.getElementById(id).addEventListener("click", () => pressed.push(id));
+      const answered = new Set();
+      const answer = setInterval(() => {
+        for (const m of window.__sent) {
+          if (!m.requestId || answered.has(m.requestId)) continue;
+          if (m.type === "arm_refusal_note") {
+            answered.add(m.requestId);
+            window.__fromBackend({ type: "note_armed", requestId: m.requestId, armed: m.notes.length > 0 });
+          }
+          if (m.type === "get_backend_version") {
+            answered.add(m.requestId);
+            window.__fromBackend({ type: "backend_version", requestId: m.requestId, version: "test" });
+          }
+          if (m.type === "newest_reply") {
+            answered.add(m.requestId);
+            window.__fromBackend({ type: "newest_is", requestId: m.requestId, ok: true, role: "user", characterId: "", messageId: "m4", name: "Tobin" });
+          }
+        }
+      }, 20);
+      await wait(150);
+      h.GENERATION_STARTED({ chatId: "grp", generationId: "g1", characterId: "char-t", characterName: "Tobin", targetMessageId: "m5" });
+      h.GENERATION_ENDED({ chatId: "grp", generationId: "g1", content: "Tobin tied the boat to the second post and climbed up." });
+      await wait(150);
+      pressed.length = 0;
+      window.__acts["auto-retry-note"].cb();
+      await wait(300);
+      const dlg = document.getElementById("__lvRetryNoteDialog");
+      const ta = dlg.querySelector("textarea");
+      ta.value = "Tobin is soaked from the rain and in no mood to talk.";
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      [...dlg.querySelectorAll("button")].find((b) => b.textContent.trim() === "Retry with this note").click();
+      await wait(500);
+      clearInterval(answer);
+      return { pressed: pressed.slice() };
+    }),
+  );
+  check("the removed reply's character is pressed in the group bar, not Regenerate",
+    out.pressed.length === 1 && out.pressed[0] === "tobin", out.pressed);
+  check("no console errors", errors.length === 0, errors);
 }
 
 // ---- a stop Lumiverse made, and a group chat's speaker ----
@@ -5841,6 +6057,18 @@ console.log("\nregeneration feedback");
     };
     mine.remove();
 
+    // Another extension's pop-up that opens just after the click is not the
+    // host's box: nothing in it is pressed, and it is never hidden.
+    pressed.length = 0;
+    let theirs = null;
+    raise = () => { theirs = openDialog({ role: "dialog", "data-spindle-modal": "other_ext" }, ["OK"]); };
+    await retryOnce(500);
+    const otherExt = {
+      pressed: pressed.slice(),
+      visible: !!theirs && getComputedStyle(theirs).opacity === "1" && getComputedStyle(theirs).pointerEvents !== "none",
+    };
+    if (theirs) theirs.remove();
+
     // Found by the component name alone, with no dialog role and no telltale
     // class, which is how the real box identifies itself.
     pressed.length = 0;
@@ -5866,7 +6094,7 @@ console.log("\nregeneration feedback");
     await wait(400);
     const afterGood = pressed.slice();
 
-    return { feedback, refused, preexisting, byComponent, afterRerender, afterGood };
+    return { feedback, refused, preexisting, otherExt, byComponent, afterRerender, afterGood };
   });
   await page.close();
   check("the feedback box is skipped, never canceled",
@@ -5875,11 +6103,14 @@ console.log("\nregeneration feedback");
     out.feedback.regenClicks === 1, out.feedback.regenClicks);
   check("a box with nothing safe to press is left alone",
     out.refused.pressed.length === 0, out.refused.pressed);
-  check("and is put back on screen afterwards",
+  check("and is put back on screen afterward",
     out.refused.visible && out.refused.clickable, out.refused);
   check("a box the user already had open is untouched",
     out.preexisting.pressed.length === 0, out.preexisting.pressed);
   check("and is never hidden", out.preexisting.visible, out.preexisting);
+  check("another extension's pop-up is not pressed",
+    out.otherExt.pressed.length === 0, out.otherExt.pressed);
+  check("and is never hidden", out.otherExt.visible, out.otherExt);
   check("the box is found by its component name alone",
     out.byComponent.length === 1 && out.byComponent[0] === "Skip", out.byComponent);
   check("a rebuilt toolbar button is not mistaken for the box",
@@ -6308,9 +6539,9 @@ console.log("\nfloat button menu");
     out.capturedTap && !out.capturedTap.menu, JSON.stringify(out.capturedTap));
   check("a hold opens the menu", out.openedByHold);
 
-  // The ring that fills while the button is held. Nothing on screen used to say
-  // a hold was under way, so the half second before the menu opened read as a
-  // tap that did nothing.
+  // The ring that fills while the button is held. It shows a hold is under way,
+  // so the half second before the menu opens does not read as a tap that did
+  // nothing.
   check("there is a ring on the button", !!out.ringMid, JSON.stringify(out.ringMid));
   check("it is out of sight until something is held",
     out.ringIdle && out.ringIdle.shown === 0, JSON.stringify(out.ringIdle));
@@ -8254,7 +8485,7 @@ console.log("\npicking a preset loads it, so a save cannot land on the wrong one
       await forceLoad("Alpha");
       const onAlpha = phrases().value;
 
-      // The move that used to destroy a preset: Alpha's settings on screen,
+      // The move that must not change a preset: Alpha's settings on screen,
       // pick Beta, save.
       await pick("Beta");
       const afterPick = phrases().value;
@@ -9225,7 +9456,7 @@ console.log("\nrefusal note");
       // generation off the click itself. When there is no control to click
       // there is no generation to attach one to, so nothing is armed at all.
       // Arming and then taking it back is also correct, but it spends the whole
-      // acknowledgement wait getting there, and for that long the backend holds
+      // acknowledgment wait getting there, and for that long the backend holds
       // a note for a generation that never comes. Runs last, since it takes the
       // button off the page.
       // Each note carries its own first try, so a list can escalate: a gentle
@@ -9688,6 +9919,65 @@ console.log("\na change made while the account's answer is on the way is not wri
   check("and nothing about the replaced reply is sent either", out.whileWaiting.replaced === 0, out);
   check("once it has answered, Save writes the settings", out.after > out.before, out);
   check("and tells the backend about the replaced reply", out.replacedAfter > 0, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- an ask for the account's copy that is never answered ----
+// It is asked again, and after a few the reader is told once.
+console.log("\nan ask for the settings that is never answered is asked again");
+{
+  const { out, errors } = await inPanel(browser, {}, (page) =>
+    page.evaluate(async () => {
+      document.hasFocus = () => true;
+      const real = window.setTimeout;
+      window.setTimeout = (fn, ms, ...rest) => real(fn, ms === 15000 ? 5 : ms, ...rest);
+      window.__sent.length = 0;
+      window.__fromBackend({ type: "backend_ready" });
+      await new Promise((r) => real(r, 600));
+      window.setTimeout = real;
+      return {
+        asks: window.__sent.filter((m) => m.type === "load_settings").length,
+        told: window.__sent.filter((m) => m.type === "notify").map((m) => m.text),
+        listeners: window.__backs.length,
+      };
+    }),
+  );
+  check("an ask for the settings with no answer is asked again", out.asks > 2, out);
+  check("and after a few the reader is told once", out.told.filter((t) => /no answer about your settings/.test(t)).length === 1, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- a save the backend never answers ----
+// It is sent again a few times, then the reader is told it did not reach
+// the account.
+console.log("\na save the backend never answers ends in a warning");
+{
+  const { out, errors } = await inPanel(browser, {}, (page) =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.hasFocus = () => true;
+      const id = window.__sent.filter((m) => m.type === "load_settings").pop().requestId;
+      window.__fromBackend({ type: "loaded_settings", requestId: id, settings: { maxRetries: 4 }, failed: false });
+      await wait(40);
+      for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+      await wait(300);
+      const real = window.setTimeout;
+      window.setTimeout = (fn, ms, ...rest) => real(fn, ms === 10000 ? 5 : ms, ...rest);
+      window.__sent.length = 0;
+      const el = document.querySelector('[data-ar-row="maxRetries"] input');
+      el.value = "6";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save").click();
+      await new Promise((r) => real(r, 1500));
+      window.setTimeout = real;
+      return {
+        sends: window.__sent.filter((m) => m.type === "save_settings").length,
+        told: window.__sent.filter((m) => m.type === "notify").map((m) => m.text),
+      };
+    }),
+  );
+  check("a save with no answer is sent again a few times, then no more", out.sends > 1 && out.sends <= 8, out);
+  check("and the reader is told it did not reach the account", out.told.some((t) => /did not reach your account/.test(t)), out);
   check("no console errors", errors.length === 0, errors);
 }
 
@@ -10237,7 +10527,7 @@ console.log("\nretries are tallied per chat, not per label");
     handlers.GENERATION_ENDED({ chatId: "c1", content: "" });
     await wait(250);
 
-    // The name arrives afterwards, answering the question asked when the chat
+    // The name arrives afterward, answering the question asked when the chat
     // was first seen.
     const q = asked.find((m) => m.chatId === "c1") || asked[asked.length - 1];
     if (q) for (const cb of backendCbs)
@@ -10511,7 +10801,7 @@ async function page2NoChat(browser, REPLY, errors) {
 // can hold "off" for a reader who never chose it. Left alone, they would go on
 // regenerating, which is the retry that can take a good reply away.
 //
-// Turned on once, and once only: turning it back off afterwards has to stick.
+// Turned on once, and once only: turning it back off afterward has to stick.
 // Read off which button a retry actually clicks, because the switch is applied
 // to the settings in memory and the stored copy only changes when Save is
 // pressed, so reading storage back would prove nothing either way.
@@ -11570,7 +11860,7 @@ console.log("\na reply that arrived with none of its events");
         document.body.appendChild(part);
       } else if (landed) {
         // The reply lands. No token event, no ending: the tab was not there to
-        // be told, and nothing repeats it afterwards.
+        // be told, and nothing repeats it afterward.
         const el = document.createElement("div");
         el.setAttribute("data-component", "MessageContent");
         el.textContent = landed === "placeholder"
@@ -15987,8 +16277,8 @@ for (const [label, w, h, touch, scale] of [
 }
 
 // The line that answers Save floats above the buttons. A message that wraps
-// onto two or three lines on a phone used to make the button row taller, and
-// the row and the Save button jumped up.
+// onto two or three lines on a phone must not make the button row taller, or
+// the row and the Save button jump up.
 console.log("\nSave's message does not move the buttons");
 for (const [label, w, h, touch] of [["small phone", 360, 640, true], ["phone", 390, 844, true], ["laptop", 1280, 900, false]]) {
   const body =
@@ -16026,7 +16316,7 @@ for (const [label, w, h, touch] of [["small phone", 360, 640, true], ["phone", 3
   check(label + ": the Save button does not move", Math.abs(after.saveTop - before.saveTop) < 0.5, out);
   check(label + ": the message shows in full above the buttons, inside the window",
     /already saved/.test(after.text) && after.shown && after.noteInside && !after.sideways, out);
-  check(label + ": and goes away afterwards", !later.shown && later.text === "", out);
+  check(label + ": and goes away afterward", !later.shown && later.text === "", out);
   check(label + ": no console errors", errors.length === 0, errors);
 }
 
@@ -16103,7 +16393,7 @@ for (const [label, w, h, touch] of [["phone", 390, 844, true], ["laptop", 1280, 
 // that is only as tall as what it holds. The settings measure the space that
 // window can give them. A keyboard that opens and closes, or a search that
 // shows a few rows and is then cleared, makes the body short for a moment, and
-// the settings have to grow back afterwards rather than keep the short height.
+// the settings have to grow back afterward rather than keep the short height.
 console.log("\nthe settings grow back after the screen or the list is short");
 for (const [label, viewport, touch] of [
   ["phone", { width: 390, height: 844 }, true],
@@ -16369,7 +16659,7 @@ console.log("\nreset picker");
   check("a part that was changed says how many settings moved",
     /1 setting changed/.test(row("buttons").note), row("buttons").note);
   // Nothing to press is the honest state for a part still at its defaults, and
-  // a tickable box that reports "nothing changed" afterwards is not that.
+  // a tickable box that reports "nothing changed" afterward is not that.
   check("a part still at its defaults cannot be ticked",
     row("notifications").disabled === true && /already default/.test(row("notifications").note),
     row("notifications"));
@@ -17298,7 +17588,7 @@ console.log("\na prompt that could not be matched to this tab");
       window.__fromBackend({ type: "prompt_unclaimed", watchers: 3, named: false });
       await wait();
       const unnamed = said();
-      // A real prompt afterwards clears it.
+      // A real prompt afterward clears it.
       window.__fromBackend({
         type: "prompt_snapshot",
         at: Date.now(),
@@ -17364,7 +17654,7 @@ console.log("\nteardown");
         retryDelayMs: 12000, backoffFactor: 1, maxDelayMs: 12000, jitter: false, stuckTimeoutMs: 0, idleTimeoutMs: 0 },
     );
     const registered = [...live.keys()];
-    // Open a hint first, or "the popover is gone afterwards" passes because one
+    // Open a hint first, or "the popover is gone afterward" passes because one
     // was never there. Same for the toast, which only exists once shown.
     window.__acts = { settings: live.get("auto-retry-settings") };
     live.get("auto-retry-settings").cb();
@@ -18004,7 +18294,7 @@ console.log("\na note set that comes with it cannot be added to or taken from");
 console.log("\nwhen the notes stop matching the set named in the picker");
 {
   // Loading a set puts its name in the picker and nothing cleared it, so
-  // changing a note afterwards left the picker naming a set the panel no longer
+  // changing a note afterward left the picker naming a set the panel no longer
   // held.
   //
   // A set that comes with the extension cannot be typed in, but the notes
@@ -18802,7 +19092,7 @@ console.log("\nan ending this tab did not hear is asked for before a reply is ca
 }
 
 // A reply you stopped is not retried, whatever Lumiverse reports for it
-// afterwards. The press itself is remembered: the stop button, or Escape,
+// afterward. The press itself is remembered: the stop button, or Escape,
 // which Lumiverse also stops a reply on. A reply that ends reading as a stop
 // is not an error either.
 console.log("\na reply you stopped is not retried as an error");

@@ -1,7 +1,7 @@
 // Detection, against replies written the way a card actually writes them.
 //
 // The other detection checks are shaped one per branch, which is what you want
-// while writing a branch and not what you want afterwards: a reply is not one
+// while writing a branch and not what you want afterward: a reply is not one
 // shape, it is dialogue and an action run and a stat line and a code block all
 // at once, and the ways this goes wrong are the ways those interact. A false
 // positive here costs a reader the reply they were reading and a call to get a

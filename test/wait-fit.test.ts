@@ -92,7 +92,7 @@ function boot(connections: any[], meta: any = {}) {
   const sent: Array<{ msg: any; userId: any }> = [];
   const spindle: any = {
     storage: { read: async () => { throw new Error("empty"); }, write: async () => {} },
-    userStorage: { getJson: async () => null, setJson: async () => {} },
+    userStorage: { exists: async () => false, read: async () => { throw new Error("File not found"); }, setJson: async () => {} },
     onFrontendMessage: (fn: any) => { onFrontend = fn; },
     sendToFrontend: (msg: any, userId?: any) => sent.push({ msg, userId }),
     on: () => {},

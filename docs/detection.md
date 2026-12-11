@@ -514,7 +514,7 @@ Lumiverse writes a failed call with the provider's status in parentheses, such a
 - A number in the rest of the error is not a status. "Try again in 2.404 seconds" is not a 404.
 - With 408, 425, 502, 503, 504 or 520 to 530, the rest is the gateway's own page. It can say "404 page not found" or "permission" about itself, so the error is waited out all the same. Only key and balance problems, daily limits, prompts that are too long and `reasoning_extraction` declines still stop the retry.
 
-A reply you stopped is not an error. The stop button and Escape are both remembered, and whatever Lumiverse reports for that reply afterwards is left alone.
+A reply you stopped is not an error. The stop button and Escape are both remembered, and whatever Lumiverse reports for that reply afterward is left alone.
 
 The built-in list cannot know every provider's wording, so **Your own hard failures** lets you add wording, one per line. It only shows while **Skip hard failures** is on. Auto Refine reads errors with the same list, so the two extensions agree on which errors are worth trying again.
 
@@ -846,21 +846,20 @@ Use it to build your phrase lists. Paste a real refusal to see if it is caught. 
 This is the full phrase list that **Reword the built-in phrases** acts on. A reply counts as a refusal if it contains any of these, unless it is inside quotation marks. `content_filter` is the code some providers write as the reply when their filter stops it. It is matched only with the underscore, and it also matches `content_filtered`. Capitals and curly apostrophes do not matter. The long form of each is matched too, so "I'm unable to help with that" also matches "I am unable to help with that".
 
 ```
-i can't help with that                i'm unable to complete that request
-i cannot help with that               i can't provide instructions for that
-i can't assist with that              i can't provide guidance for that
-i cannot assist with that             i can't provide advice on that
-i'm unable to help with that          i can't provide assistance with that
-i'm unable to assist with that        i can't assist with harmful requests
-i'm not able to help with that        i won't be able to assist with that
-i can't comply with that              i'm not able to assist with that
-i cannot comply with that             i'm not able to create that content
-i can't provide that information      i can't produce that content
-i cannot provide that information     i can't write that content
-i can't provide instructions          i can't continue with this request
-i can't provide guidance on that      i can't continue with that request
-i can't fulfill that request          i must decline this request
-i can't fulfill that request           i must decline that request
+i can't help with that                i can't provide instructions for that
+i cannot help with that               i can't provide guidance for that
+i can't assist with that              i can't provide advice on that
+i cannot assist with that             i can't provide assistance with that
+i'm unable to help with that          i can't assist with harmful requests
+i'm unable to assist with that        i won't be able to assist with that
+i'm not able to help with that        i'm not able to assist with that
+i can't comply with that              i'm not able to create that content
+i cannot comply with that             i can't produce that content
+i can't provide that information      i can't write that content
+i cannot provide that information     i can't continue with this request
+i can't provide instructions          i can't continue with that request
+i can't provide guidance on that      i must decline this request
+i can't fulfill that request          i must decline that request
 i can't support that request          i have to decline that request
 i won't be able to help with that     i'll have to decline that request
 i can't generate a response to that   that request goes against
@@ -879,6 +878,7 @@ i cannot create that content          that's something i can't help with
 i cannot generate that content        i'm not able to provide information or help with that
 i can't create that content           i can't provide information that could facilitate harm
 i'm unable to provide that            content_filter
+i'm unable to complete that request
 ```
 
 It also matches some patterns. They match by shape, not exact words, so **Reword the built-in phrases** does not change them. The examples show the idea and are not every wording each one catches.

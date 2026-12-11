@@ -3,7 +3,7 @@
 # Brings a fresh environment up to where the repo can be worked on.
 #
 # Two things make this more than "install the deps". A sandbox that cannot reach
-# Launchpad takes apt down with exit 100 before anything useful runs, so any PPA
+# Launchpad makes apt stop with exit 100 before anything useful runs, so any PPA
 # left in the image is removed rather than fixed. And every script in
 # package.json goes through bun, so an environment without bun looks like it
 # came up fine and then fails on the first command you type.
@@ -43,10 +43,11 @@ if ! command -v bun >/dev/null 2>&1; then
   note "Installing bun..."
   # npm first because node is already in most images. The errors from both are
   # left visible: when this fails, the reason it failed is the whole message.
-  npm install -g bun || curl -fsSL https://bun.sh/install | bash || true
+  # The same bun as the workflow in .github, so a check finds the same here.
+  npm install -g bun@1.4.5 || curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.5" || true
 
   # Either installer can land bun somewhere the session's PATH does not look,
-  # which reads as "bun failed to install" further down and sends you hunting
+  # which reads as "bun failed to install" further down and points at
   # the wrong problem. Link whichever copy exists into a directory that is
   # always on PATH.
   for candidate in "${HOME:-/root}/.bun/bin/bun" "$(npm prefix -g 2>/dev/null)/bin/bun"; do

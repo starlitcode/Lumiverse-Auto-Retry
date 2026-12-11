@@ -61,7 +61,11 @@ function boot(opts?: {
       write: async () => {},
     },
     userStorage: {
-      getJson: async (file: string) => (file === "settings.json" ? account : null),
+      exists: async (file: string) => file === "settings.json" && account != null,
+      read: async (file: string) => {
+        if (file !== "settings.json" || account == null) throw new Error("File not found");
+        return JSON.stringify(account);
+      },
       setJson: async () => {},
     },
     onFrontendMessage: (fn: any) => { onFrontend = fn; },

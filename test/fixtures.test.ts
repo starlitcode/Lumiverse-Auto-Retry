@@ -9,7 +9,7 @@ import { join } from "node:path";
 //
 // There are no pasted fixtures here yet. This is in place for the first one,
 // because the sister extension got a real chat id and a real connection name in
-// exactly that way and nobody looked until afterwards.
+// exactly that way and nobody looked until afterward.
 describe("a pasted fixture carries nothing real", () => {
   const dir = join(import.meta.dir);
   const files = readdirSync(dir).filter((f) => f.endsWith(".html"));

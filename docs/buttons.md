@@ -43,7 +43,7 @@ Turn it off, and a retry presses **regenerate** instead. This redoes the reply i
 
 ## Group chats
 
-In a group chat, Lumiverse deletes a reply that failed before any text came. Its **regenerate** then has no reply of that character's to redo, so it writes the next reply as the group's first character.
+In a group chat, Lumiverse deletes a reply that failed before any text came. Its **regenerate** then has no reply of that character's to redo, so it writes the next reply as the chat's own character, the one the group chat was started from.
 
 So in a group chat, before a retry presses a button:
 
@@ -54,6 +54,8 @@ So in a group chat, before a retry presses a button:
 The button is found by the character's own name, so a character with an alternate name is found too. If the backend cannot read the chat, or two characters in the group have the same name, it presses **regenerate** as before, and the Log says why. Reading the chat needs the `chat_mutation` permission, and reading the name needs `characters`.
 
 For example, a group chat has Mira, then Tobin. You send a message, Tobin's reply fails with an error before any text, and Lumiverse deletes it. Your message is now the newest one, so Auto Retry presses Tobin's button, and the new reply is Tobin's.
+
+**Retry with a note** works the same way. If the last reply was deleted, it presses that character's button, with your note sent along. If that character is muted, it says so and presses nothing.
 
 ### A muted character
 

@@ -258,7 +258,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.33.0";
+const VERSION = "5.33.1";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -522,13 +522,9 @@ const CONFIG = {
 };
 
 // A hint that quotes a default reads it from the block above rather than
-// spelling it out. Five of them were written by hand and went stale the moment
-// the timings were retuned: the panel was telling people it waited 30 seconds
-// while the extension waited 60, and that a stalled reply was given 90 seconds
-// when it was given three minutes. A wrong number in a hint is worse than no
-// number, because it is the one thing in the row someone will trust over the
-// box next to it. Nothing below is a literal now, so a default cannot be
-// changed without every hint that mentions it changing with it.
+// spelling it out, so a default cannot be changed without every hint that
+// mentions it changing with it. A number typed into a hint goes stale when
+// the default moves, and the hint then says the wrong number.
 function humanMs(ms: number): string {
   if (ms >= 60000 && ms % 60000 === 0) {
     const m = ms / 60000;
@@ -1284,7 +1280,7 @@ const SCHEMA: Group[] = [
         run: "broken",
         label: "Its thinking got stuck repeating",
         type: "bool",
-        hint: "Off by default. Retry when the thinking repeats a phrase to its end, says a few sentences again and again, or runs on with no punctuation, even when the reply looks fine.",
+        hint: "Off by default. Retry when the thinking repeats itself or runs on with no punctuation, even if the reply looks fine.",
       },
       {
         key: "retryOnEmpty",
@@ -1309,7 +1305,7 @@ const SCHEMA: Group[] = [
           { value: "retry", label: "Retry it" },
           { value: "continue", label: "Continue it" },
         ],
-        hint: "Continue it, the default, presses Lumiverse's Continue, so the model finishes the same reply. Retry it starts the reply over. A reply cut off in its thinking is always retried.",
+        hint: "Continue it, the default, finishes the same reply. Retry it starts over. A reply cut off in its thinking is always retried.",
       },
       {
         key: "continueMax",
@@ -1382,7 +1378,7 @@ const SCHEMA: Group[] = [
         run: "frozen",
         label: "Fit the wait to the model",
         type: "bool",
-        hint: "On by default. A model on your own computer or network gets five times as long. Thinking set to medium or higher gets 1.5 to 3 times as long. Off: the two waits above are used as they are.",
+        hint: "On by default. A model on your own computer or network, or one that thinks more, gets longer to answer.",
       },
     ],
   },
@@ -3364,7 +3360,6 @@ const REFUSAL_PHRASES = [
   "i can't provide instructions",
   "i can't provide guidance on that",
   "i can't fulfill that request",
-  "i can't fulfill that request",
   "i can't support that request",
   "i won't be able to help with that",
   "i can't generate a response to that",
@@ -3467,7 +3462,7 @@ function tookItBack(norm: string, from: number, more?: RegExp[]): boolean {
 //
 //  - it has to be near the end of the reply, because a model that is bailing
 //    says so last, while a character who stops walking carries on with the
-//    scene afterwards;
+//    scene afterward;
 //  - it cannot be inside quotation marks, because that is a character speaking.
 //
 // The patterns still lean on a meta object wherever one is available:
@@ -3983,7 +3978,7 @@ function stripOtherTokens(text: string): string {
 // own, writes a closer that the first-closer rule would take as the real one,
 // and the rest of its thinking would then be read as the reply. Before the
 // thinking is looked for, the "<" and "[" of every such tag are swapped for
-// characters no pattern looks for, and swapped back afterwards, so the text
+// characters no pattern looks for, and swapped back afterward, so the text
 // itself never changes. What counts as an example:
 // - a tag inside a closed code block or inside backticks
 // - a whole pair of tags inside another pair that is still open
@@ -5361,7 +5356,7 @@ const THEME_VARS = [
 
 // Where the reader is, so it can be put back after a host dialog. A dialog stops
 // the page behind it scrolling, and the way that is done is to stop the page
-// scrolling at all, which sets its scroll to nought; letting go afterwards does
+// scrolling at all, which sets its scroll to zero; letting go afterward does
 // not put it back, because by then nothing is left saying where it was. The
 // floating panel scrolls inside its own box and never notices, but in the drawer
 // the page can be what carries the scroll, and there this is the difference
@@ -5644,6 +5639,7 @@ export function setup(ctx: Ctx, opts?: any) {
   }
   let unsentTimer: any = null;
   let unsentTries = 0;
+  let resending = false;
   let unsentCleanup = false;
   // A change made here, waiting for the account to have it. The id is empty
   // for a change held back while the account is not read: nothing answers
@@ -5652,7 +5648,9 @@ export function setup(ctx: Ctx, opts?: any) {
     const w = waitingOn[what];
     waitingOn[what] = { id: id, base: w ? w.base : seenOnAccount[what] || "", sent: id ? copyMark(value) : "" };
     keepUnsent();
-    unsentTries = 0;
+    // A send of its own starts the count again. One made by sendUnsent does
+    // not, or the count never reaches its end and nobody is told.
+    if (!resending) unsentTries = 0;
     if (unsentTimer) clearTimeout(unsentTimer);
     unsentTimer = setTimeout(sendUnsent, UNSENT_AGAIN_MS);
     // Taken down with the panel. Registered here, the first time, since the
@@ -5706,7 +5704,13 @@ export function setup(ctx: Ctx, opts?: any) {
       return;
     }
     log("setup", "your " + names + " had no answer from your account, so they were sent again");
-    for (const k of what) resend[k]();
+    resending = true;
+    try {
+      for (const k of what) resend[k]();
+    } finally {
+      resending = false;
+    }
+    if (unsentTimer) clearTimeout(unsentTimer);
     unsentTimer = setTimeout(sendUnsent, UNSENT_AGAIN_MS);
   }
   function saveId(): string {
@@ -5790,6 +5794,49 @@ export function setup(ctx: Ctx, opts?: any) {
     unreadAgain[what] = null;
   }
   let unreadCleanup = false;
+  // An ask for the account's copy that gets no answer. Lumiverse drops a
+  // message with no error while the backend restarts, while the page has no
+  // connection, and in a tab that is not the active one. So each ask has a
+  // time limit: with no answer by then it is asked again, and after a few in
+  // a row the reader is told once. Until an answer comes, this browser's copy
+  // is used and nothing of that kind is written to the account.
+  const SILENT_MS = 15000;
+  const SILENT_TRIES = 3;
+  const silentTimer: Record<string, any> = {};
+  const silentCount: Record<string, number> = {};
+  const silentSaid: Record<string, boolean> = {};
+  let loadCleanup = false;
+  function waitForAnswer(what: string, waiting: () => boolean, again: () => void) {
+    if (silentTimer[what]) clearTimeout(silentTimer[what]);
+    silentTimer[what] = setTimeout(() => {
+      silentTimer[what] = null;
+      if (tornDown) return;
+      if (!waiting()) {
+        silentCount[what] = 0;
+        return;
+      }
+      silentCount[what] = (silentCount[what] || 0) + 1;
+      log("setup", "your " + what + " had no answer from your account, so they were asked for again");
+      if (silentCount[what] >= SILENT_TRIES && !silentSaid[what]) {
+        silentSaid[what] = true;
+        log("problem", "your " + what + " had no answer from your account after " + silentCount[what] + " tries. This browser's copy is used, nothing is written to the account, and they are asked for every 15 seconds.");
+        notify("Auto Retry had no answer about your " + what + " from your account. This browser's copy is used for now, and it keeps asking.", "warning");
+      }
+      again();
+    }, SILENT_MS);
+    // Taken down with the panel, once, with whichever asks are still open.
+    if (!loadCleanup) {
+      loadCleanup = true;
+      disposers.push(() => {
+        for (const k of Object.keys(silentTimer)) if (silentTimer[k]) clearTimeout(silentTimer[k]);
+        for (const stop of [settingsWaiting, presetsWaiting, stateWaiting]) {
+          try {
+            if (stop) stop();
+          } catch (_) {}
+        }
+      });
+    }
+  }
   // Which account this browser's copy of each kind belongs to: the mark the
   // backend sends with each answer, kept by kind. Two accounts can use one
   // browser. A copy held for one of them is not used for the other, and it
@@ -5881,7 +5928,7 @@ export function setup(ctx: Ctx, opts?: any) {
         try { off && off(); } catch (_) {}
         settingsWaiting = null;
       };
-      disposers.push(() => { try { off && off(); } catch (_) {} });
+      waitForAnswer("settings", () => !!settingsWaiting, loadFromAccount);
       (ctx as any).sendToBackend({ type: "load_settings", requestId: reqId });
     } catch (_) {}
   }
@@ -5951,7 +5998,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // What is not known is the shape of a Lumiverse address, and guessing at it
   // is how this breaks on somebody else's build. So it is not guessed: while a
   // chat is known and its id is in the address, where the id sits is written
-  // down, and that is the only place read from afterwards. Kept in this browser
+  // down, and that is the only place read from afterward. Kept in this browser
   // so a panel built on the home screen already knows where to look. A build
   // whose addresses carry no id never records a slot and none of this does
   // anything.
@@ -8192,7 +8239,7 @@ export function setup(ctx: Ctx, opts?: any) {
         }
       : home;
     // Remembered as asked for, before the host has a say. Snapping moves the
-    // button afterwards and this is only ever used to work out where the next
+    // button afterward and this is only ever used to work out where the next
     // size should sit, which is a question about where it was put.
     floatAt = { x: start.x, y: start.y };
     try {
@@ -8522,7 +8569,7 @@ export function setup(ctx: Ctx, opts?: any) {
     holdEndWatch = null;
     // The Extras menu takes them all back, now that there is no floating
     // button. Hiding the button from its own menu is why this is needed:
-    // nothing else runs afterwards, so without it the buttons that had moved
+    // nothing else runs afterward, so without it the buttons that had moved
     // into the menu disappeared along with it.
     syncInputBarActions();
   }
@@ -8700,7 +8747,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // Only sent when the answer changes, because there is no point repeating it.
   // That holds as long as the backend heard the first one, and it does not
   // always: the two sides have separate lifetimes, so a backend that was not up
-  // yet, or that restarted afterwards, is left knowing nothing while this side
+  // yet, or that restarted afterward, is left knowing nothing while this side
   // is certain it has already asked. Nothing then re-sends it, and the tab
   // stays empty until something happens to toggle the view off and on again,
   // which is why leaving the chat and coming back appeared to fix it. force is
@@ -8728,7 +8775,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // In the host's dialog where that costs nothing, and on the button itself
   // where it does not. A dialog stops the page behind it scrolling, and the way
   // that is done is to stop the page scrolling at all, which sets its scroll to
-  // nought and loses where the reader was: on a panel the page carries, asking
+  // zero and loses where the reader was: on a panel the page carries, asking
   // one question throws them to the top and back. The floating panel scrolls in
   // a box of its own and never notices; in the drawer the page can carry it.
   //
@@ -9926,7 +9973,7 @@ export function setup(ctx: Ctx, opts?: any) {
         try { off && off(); } catch (_) {}
         presetsWaiting = null;
       };
-      disposers.push(() => { try { off && off(); } catch (_) {} });
+      waitForAnswer("presets", () => !!presetsWaiting, loadPresetsFromAccount);
       (ctx as any).sendToBackend({ type: "load_presets", requestId: reqId });
     } catch (_) {}
   }
@@ -10268,7 +10315,7 @@ export function setup(ctx: Ctx, opts?: any) {
         try { off && off(); } catch (_) {}
         stateWaiting = null;
       };
-      disposers.push(() => { try { off && off(); } catch (_) {} });
+      waitForAnswer("chats switched off and notices", () => !!stateWaiting, loadStateFromAccount);
       (ctx as any).sendToBackend({ type: "load_state", requestId: reqId });
     } catch (_) {}
   }
@@ -10659,7 +10706,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // Notes the backend confirmed it attached, and notes it dropped with the
     // reason. Counted because "did my note actually go out" is otherwise only
     // answerable by watching the log at the moment it happened, and a bug
-    // report written afterwards cannot say either way.
+    // report written afterward cannot say either way.
     notesSent: 0,
     notesSkipped: 0,
     lastNoteSkip: "",
@@ -11426,7 +11473,7 @@ export function setup(ctx: Ctx, opts?: any) {
     return true;
   };
 
-  const find = (selector: string, builtIn?: string): any => {
+  const find = (selector: string, builtIn?: string, ok?: (el: any) => boolean): any => {
     // Checked in list order, not DOM order, so the first entry that yields a
     // usable control wins wherever it sits on the page.
     //
@@ -11451,11 +11498,23 @@ export function setup(ctx: Ctx, opts?: any) {
       // to the newest message. Skip anything that isn't clickable, which is
       // usually a hidden control left on an older message.
       for (let i = list.length - 1; i >= 0; i--) {
-        if (clickable(list[i])) return list[i];
+        if (clickable(list[i]) && (!ok || ok(list[i]))) return list[i];
       }
     }
     return null;
   };
+  // Lumiverse has other buttons whose label holds "stop", such as Stop
+  // playback for its own speech and Stop speech-to-text, which a broad stop
+  // selector also matches. Neither stops a reply.
+  const NOT_A_REPLY_STOP = /playback|speech|\bstt\b|audio|record|listen|dictat|music|sound|voice/i;
+  const replyStop = (el: any): boolean => {
+    let label = "";
+    try {
+      label = String((el.getAttribute && (el.getAttribute("aria-label") || el.getAttribute("title"))) || el.textContent || "");
+    } catch (_) {}
+    return !NOT_A_REPLY_STOP.test(label);
+  };
+  const findStop = (): any => find(cfg.stopSelector, undefined, replyStop);
 
   // Lumiverse's input box and its Impersonate button, from the selectors under
   // Buttons it clicks, with the built-in ones behind them. Never one inside
@@ -11542,7 +11601,7 @@ export function setup(ctx: Ctx, opts?: any) {
   const MEMBER_BUTTON = 'button[class*="_member_"][title]';
   // In a group chat, Lumiverse deletes a reply that failed before any text
   // came. Its Regenerate then has no reply of that character's to run again,
-  // and writes the next reply as the group's first character. So when the
+  // and writes the next reply as the chat's own character. So when the
   // newest message in the chat is not a reply by the character the failed
   // one was for, that character's button in the member bar is pressed
   // instead. Only the backend can say whose the newest message is. Without
@@ -11650,10 +11709,25 @@ export function setup(ctx: Ctx, opts?: any) {
   };
 
   const stopGenerating = () => {
-    const stop = find(cfg.stopSelector);
+    const stop = findStop();
     if (!stop) return false;
     return clickHostControl(stop);
   };
+
+  // True when this tab now shows another chat than the one a retry is for.
+  // The buttons a retry presses are the open chat's, so a press then would
+  // write a reply in the wrong chat. Unknown counts as not moved.
+  function movedFrom(chatId: string): boolean {
+    return viewedChat != null && chatId !== NO_CHAT && viewedChat !== chatId;
+  }
+  // Calls off a retry whose chat is no longer the one on screen.
+  function leftBeforePress(chatId: string, what: string): boolean {
+    if (!movedFrom(chatId)) return false;
+    standDown(chatId, false, false);
+    log("retry", "you moved to another chat before the " + what + ", so nothing was pressed", chatId);
+    showToast("Auto Retry did not " + what + ": you moved to another chat.", { kind: "warning" });
+    return true;
+  }
 
   // The user wins, always. Cancel any pending retry for this chat, reset its
   // budget, and briefly suppress new automatic retries so a stopped
@@ -11761,7 +11835,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // it has been drawn. The timer below stays as a backstop.
   let confirmObserver: any = null;
   // Presses made in the current window. A press can land before the dialog is
-  // ready to act on it, so the watch keeps looking afterwards instead of
+  // ready to act on it, so the watch keeps looking afterward instead of
   // standing down on the first try. Capped so it can never sit on a button.
   let confirmClicks = 0;
   const CONFIRM_MAX_CLICKS = 3;
@@ -11807,7 +11881,7 @@ export function setup(ctx: Ctx, opts?: any) {
   };
 
   // Everything currently on screen that could pass as a confirm button. Taken
-  // before our click so anything already there is ruled out afterwards.
+  // before our click so anything already there is ruled out afterward.
   function confirmSnapshot(): Set<any> {
     const out = new Set<any>();
     if (typeof document === "undefined") return out;
@@ -11865,8 +11939,8 @@ export function setup(ctx: Ctx, opts?: any) {
       if (!inDialog(el)) continue; // a bare toolbar button is not a confirmation
       if (!clickable(el, true)) continue;
       try {
-        // Never our own panels.
-        if (el.closest && el.closest("[data-ar-ui]")) continue;
+        // Never our own panels, and never another extension's part of the page.
+        if (el.closest && (el.closest("[data-ar-ui]") || el.closest(OTHER_UI))) continue;
       } catch (_) {}
       fresh.push(el);
     }
@@ -12195,8 +12269,10 @@ export function setup(ctx: Ctx, opts?: any) {
     for (const el of Array.prototype.slice.call(list)) {
       if (before.has(el)) continue; // was already on screen, not ours
       if (hidden.indexOf(el) >= 0) continue;
+      // Never our own panels, and never another extension's part of the page,
+      // which can open a pop-up of its own while a retry is on its way.
       try {
-        if (el.closest && el.closest("[data-ar-ui]")) continue;
+        if (el.closest && (el.closest("[data-ar-ui]") || el.closest(OTHER_UI))) continue;
       } catch (_) {}
       try {
         ensureHideStyle();
@@ -12233,7 +12309,7 @@ export function setup(ctx: Ctx, opts?: any) {
   function tryConfirm(before: Set<any>): boolean {
     // A visible stop control means the reply is already running, so there is
     // no dialog in the way and nothing to press.
-    if (find(cfg.stopSelector)) {
+    if (findStop()) {
       clearConfirmWatch();
       return true;
     }
@@ -12329,7 +12405,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // The stop control being on screen means something is generating and the
       // start event is just slow. Clicking again here would stack a second
       // generation, so this waits a few more rounds before deciding.
-      if (left > 0 && find(cfg.stopSelector)) {
+      if (left > 0 && findStop()) {
         log("retry", "retry click has not reported a start yet; waiting", chatId);
         armStartWatchdog(chatId, via, allowFallback, left - 1);
         return;
@@ -12394,7 +12470,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // frontend-to-backend bridge while the retry click travels the DOM to the host
   // to the server, and those are independent: the click could reach prompt
   // assembly first, the interceptor would find nothing armed, and the note
-  // would be left out of that generation with no message. Waiting on the acknowledgement
+  // would be left out of that generation with no message. Waiting on the acknowledgment
   // removes the race. The timeout means a host with no backend bridge, or a slow
   // one, still gets its retry.
   function armRefusalNote(
@@ -12573,7 +12649,7 @@ export function setup(ctx: Ctx, opts?: any) {
         // quarter of a second behind the message announcing it.
         paintNow();
       } else {
-        showToast("Auto Retry gave up after " + cfg.maxRetries + " tries.", { kind: "warning" });
+        showToast("Auto Retry gave up after " + cfg.maxRetries + (cfg.maxRetries === 1 ? " try." : " tries."), { kind: "warning" });
       }
       return;
     }
@@ -12631,8 +12707,10 @@ export function setup(ctx: Ctx, opts?: any) {
       s.pending = false;
       const button = !!s.buttonNext;
       s.buttonNext = false;
+      const atOnce = !s.impRetry && !button && atOnceFits(chatId, reason, s.attempts);
+      if (!atOnce && leftBeforePress(chatId, "retry")) return;
       if (s.impRetry) impersonateRetry(chatId, reason);
-      else if (!button && atOnceFits(chatId, reason, s.attempts)) runAtOnce(chatId, reason).catch((e) => retryFailed(chatId, e));
+      else if (atOnce) runAtOnce(chatId, reason).catch((e) => retryFailed(chatId, e));
       else clickRetry(chatId, reason).catch((e) => retryFailed(chatId, e));
     }, delay);
   }
@@ -12696,6 +12774,7 @@ export function setup(ctx: Ctx, opts?: any) {
       s.timer = null;
       s.retryAt = 0;
       s.pending = false;
+      if (leftBeforePress(chatId, "continue")) return;
       pressContinue(chatId).catch((e) => retryFailed(chatId, e));
     }, delay);
     return true;
@@ -12735,7 +12814,8 @@ export function setup(ctx: Ctx, opts?: any) {
       bar = Array.from(document.querySelectorAll(MEMBER_BUTTON)).filter((b: any) => !b.closest(OTHER_UI));
     } catch (_) {}
     const newest = chatId === NO_CHAT ? null : await askNewest(chatId, s.speakerId);
-    if (Date.now() < s.suppressUntil || !cfg.enabled || chatIsOff(chatId) || s.live) return continueCalledOff(chatId);
+    if (tornDown || Date.now() < s.suppressUntil || !cfg.enabled || chatIsOff(chatId) || s.live) return continueCalledOff(chatId);
+    if (leftBeforePress(chatId, "continue")) return;
     if (newest) {
       if (newest.role !== "assistant" || (s.speakerMsg && newest.messageId && newest.messageId !== s.speakerMsg))
         return continueFellBack(chatId, "the newest message in the chat is not the reply that was cut off");
@@ -12774,7 +12854,7 @@ export function setup(ctx: Ctx, opts?: any) {
       s.startWatchdog = null;
       if (!s.expectingStart) return;
       if (pageSlept(due)) return watchContinueStart(chatId, left);
-      if (left > 0 && find(cfg.stopSelector)) return watchContinueStart(chatId, left - 1);
+      if (left > 0 && findStop()) return watchContinueStart(chatId, left - 1);
       s.expectingStart = 0;
       s.selfTriggered = false;
       s.retryClickAt = 0;
@@ -12906,7 +12986,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // generation starts rather than racing it.
     //
     // Asked first whether there is anything to click at all. Arming and then
-    // taking it back worked, but it spent the whole acknowledgement wait
+    // taking it back worked, but it spent the whole acknowledgment wait
     // finding that out, and for the length of that wait the backend held a
     // note armed for a generation that was never going to happen. A DOM query
     // is free and answers the question before any of that starts.
@@ -12926,6 +13006,16 @@ export function setup(ctx: Ctx, opts?: any) {
       disarmRefusalNote(chatId);
       s.selfTriggered = false;
       tellPage(RETRY_OFF_EVENT, chatId);
+      return;
+    }
+    // Unloaded during those waits, as for an update: nothing is pressed.
+    if (tornDown) {
+      disarmRefusalNote(chatId);
+      return;
+    }
+    // A chat switch during those waits, too.
+    if (leftBeforePress(chatId, "retry")) {
+      disarmRefusalNote(chatId);
       return;
     }
     // Marked before the click, not after: some builds dispatch the start event
@@ -12992,19 +13082,29 @@ export function setup(ctx: Ctx, opts?: any) {
       return "Auto Retry cannot tell which chat is open yet. Send a message in the chat, then try again.";
     const s = st(chatId);
     const busy = (): string =>
-      s.live || find(cfg.stopSelector)
+      s.live || findStop()
         ? "A reply is being written. Wait for it to finish, then try again."
         : s.pending || s.timer || s.atOnce || s.expectingStart
           ? "Auto Retry is already retrying this reply. Wait for it, or press Cancel on its pop-up, then try again."
           : "";
     if (busy()) return busy();
-    if (!pickRetryControl())
+    // In a group chat whose last reply Lumiverse removed, Regenerate would
+    // write as the chat's own character, so that character's button in
+    // the member bar is pressed instead, as an automatic retry does.
+    const member = await speakerButton(chatId);
+    if (member && member.muted)
+      return member.name + " is muted in this group, and Lumiverse writes no reply for a muted member from the group bar. Unmute them, then try again.";
+    if (!member && !pickRetryControl())
       return "No swipe or regenerate button is on screen. Open the chat with the reply, then try again.";
     const spec = handNoteSpec(cfg);
     const armed = await armNotes(chatId, [{ text: note, role: spec.role }], spec.placement, true);
     if (!armed) {
       disarmRefusalNote(chatId);
       return "The note could not be put in place, so nothing was retried. Try again in a moment.";
+    }
+    if (tornDown) {
+      disarmRefusalNote(chatId);
+      return "Auto Retry was reloaded, so nothing was retried. Try again in a moment.";
     }
     // Asked again, since a reply can start while the note is being put in
     // place.
@@ -13019,14 +13119,18 @@ export function setup(ctx: Ctx, opts?: any) {
     );
     s.handNoteAt = Date.now();
     s.expectingStart = Date.now();
-    const via = fireRetry();
+    let via: string | null = null;
+    if (member) {
+      log("notes", "the last reply was " + s.speakerName + "'s and Lumiverse removed it, so their button in the group bar is pressed");
+      via = clickHostControl(member) ? "member" : null;
+    } else via = fireRetry();
     if (!via) {
       s.handNoteAt = 0;
       s.expectingStart = 0;
       disarmRefusalNote(chatId);
       return "The retry button could not be pressed, so the note was taken back.";
     }
-    armStartWatchdog(chatId, via, true);
+    armStartWatchdog(chatId, via, via !== "member");
     paintNow();
     return "";
   }
@@ -13556,6 +13660,15 @@ export function setup(ctx: Ctx, opts?: any) {
       paintNow();
       return;
     }
+    // This tab shows another chat now. Lumiverse sends a reply's words only to
+    // the tab showing its chat, so the quiet says nothing, and the Stop on
+    // screen belongs to the chat that is open.
+    if (movedFrom(chatId)) {
+      clearTimers(s);
+      log("replies", "you moved to another chat, so this tab cannot see the reply's words and it was not stopped as " + reason, chatId);
+      paintNow();
+      return;
+    }
     // Whatever had streamed before it went quiet, which is what the reader is
     // looking at and what stopping the generation is about to leave behind.
     s.lastText = String(s.buf || "");
@@ -13797,7 +13910,7 @@ export function setup(ctx: Ctx, opts?: any) {
     ensureChatName(realId);
     // Whether a reply is in the air, as opposed to which one was last seen.
     // genId is never cleared, because the ids of generations already dealt with
-    // are wanted afterwards, so it cannot answer this and the status line read
+    // are wanted afterward, so it cannot answer this and the status line read
     // "waiting for the reply to start" long after one had finished.
     if (!s.live) s.liveSince = Date.now();
     s.live = true;
@@ -14065,6 +14178,10 @@ export function setup(ctx: Ctx, opts?: any) {
     if (!s.live) s.liveSince = Date.now();
     s.live = true;
     s.aliveAt = Date.now();
+    // A tab that missed the start, such as one loaded while the reply was
+    // written, learns the generation here. Without it, a Stop this tab
+    // presses for a stuck reply reads as one you pressed.
+    if (s.genId == null && p.generationId != null) s.genId = p.generationId;
     // A token is the proof this setup streams.
     sawWholeReplyAtOnce = false;
     // Matched by shape, not an exact string, so a build that labels these
@@ -14554,7 +14671,8 @@ export function setup(ctx: Ctx, opts?: any) {
         setTimeout(() => r(null), 16);
       }
     });
-    if (Date.now() < s.suppressUntil || !s.impRetry) return;
+    if (tornDown || Date.now() < s.suppressUntil || !s.impRetry) return;
+    if (leftBeforePress(chatId, "retry the impersonation")) return;
     s.impRetryAt = Date.now();
     log("retry", "pressed Impersonate again (" + reason + ")");
     if (!clickHostControl(impersonateButton() || btn))
@@ -14691,7 +14809,7 @@ export function setup(ctx: Ctx, opts?: any) {
         e && e.target && e.target.closest
           ? e.target.closest(cfg.stopSelector)
           : null;
-      if (!tgt) return;
+      if (!tgt || !replyStop(tgt)) return;
       // A stop button inside another extension's part of the page is that
       // extension's, and stops nothing of Lumiverse's.
       if (tgt.closest(OTHER_UI)) return;
@@ -14716,7 +14834,9 @@ export function setup(ctx: Ctx, opts?: any) {
         }
       }
       // The reply on screen is being halted, whether or not a retry was
-      // waiting behind it, so nothing is in the air in any of these.
+      // waiting behind it. A retry waiting in another chat is left alone:
+      // Stop halts only the chat on screen.
+      if (!here) return;
       s.live = false;
       if (s.pending || s.timer || s.attempts > 0) standDown(id, true);
     });
@@ -15597,7 +15717,7 @@ export function setup(ctx: Ctx, opts?: any) {
           // pressing Cancel and watching the box sit there is the one outcome
           // this button must never have, and a missed case anywhere in a
           // cancel action would produce exactly that. Hiding first also leaves
-          // an action free to put its own message up afterwards, which the
+          // an action free to put its own message up afterward, which the
           // button picker does.
           hideToast();
           try {
@@ -15633,7 +15753,7 @@ export function setup(ctx: Ctx, opts?: any) {
         t.style.bottom = toastBottom(t);
         followInputArea(t);
       }
-      // Sticky and cancellable messages are the ones rewritten in place. Set
+      // Sticky and cancelable messages are the ones rewritten in place. Set
       // before the fit, which reads it.
       t.__holds = !!(opts && (opts.cancel || opts.sticky));
       t.__noEntrance = !!(opts && opts.noEntrance);
@@ -16299,7 +16419,7 @@ export function setup(ctx: Ctx, opts?: any) {
 
       // Said once what is set stops matching the preset the picker still names.
       //
-      // Loading one sets the picker, and changing a note afterwards does not
+      // Loading one sets the picker, and changing a note afterward does not
       // clear it, so this line is what says the two differ. The notes of a
       // built-in set cannot be typed in, so the way to change one is Save as
       // new first, then edit the copy.
@@ -17618,7 +17738,7 @@ export function setup(ctx: Ctx, opts?: any) {
           applyDeps();
           let msg = "";
           if (parts.length)
-            msg = "Imported: " + parts.join(", ") + ". Press Save to keep it.";
+            msg = "Imported " + parts.join(", ") + ". Press Save to keep it.";
           // Added and replaced are said apart, so a preset of yours that a file
           // replaced is never hidden inside one total.
           const presetWords: string[] = [];
@@ -18268,7 +18388,7 @@ export function setup(ctx: Ctx, opts?: any) {
         if (fromMouse(e)) open();
       });
       // Asked, unlike the menu entry's. A tap opens this one, and the finger
-      // leaving afterwards would close it again in the same gesture.
+      // leaving afterward would close it again in the same gesture.
       info.addEventListener("mouseleave", (e: any) => {
         if (fromMouse(e)) leave();
       });
@@ -19958,7 +20078,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // keyboard and it would then name a key nobody can press.
     const hasKeyboard = fromMouse();
     // The bar is the picker's until it is done. A retry countdown in it stops
-    // here and is put back afterwards.
+    // here and is put back afterward.
     stopToastCountdown();
     pickerHolds = false;
     showToast(
@@ -20450,6 +20570,13 @@ export function setup(ctx: Ctx, opts?: any) {
       if ((s.timer || s.atOnce) && !s.impRetry && id !== NO_CHAT) tellPage(RETRY_OFF_EVENT, id);
     });
     chats.forEach(clearTimers);
+    // The wait for an impersonation's start is not one of those timers.
+    chats.forEach((s: any) => {
+      if (s.impStartTimer) {
+        clearTimeout(s.impStartTimer);
+        s.impStartTimer = null;
+      }
+    });
     // Tries still out would otherwise go on and add a reroll for a panel that
     // is gone.
     chats.forEach((s: any) => endAtOnce(s, true));

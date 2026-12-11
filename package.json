@@ -1,6 +1,6 @@
 {
   "name": "lumiverse-auto-retry",
-  "version": "5.33.0",
+  "version": "5.33.1",
   "description": "Watches each reply as it comes in and retries it when something goes wrong: an error, an empty reply, a stream that stalls, or a refusal. A reply cut off mid-sentence is continued. Every check, phrase and retry note can be read and changed in its settings.",
   "author": "starlitcode",
   "license": "GPL-3.0-only",

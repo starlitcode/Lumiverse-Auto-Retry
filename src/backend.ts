@@ -36,7 +36,7 @@ declare const spindle: any;
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.33.0';
+const VERSION = '5.33.1';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
@@ -52,9 +52,36 @@ const PRESETS_FILE = 'presets.json';
 // single-user install the userId is inferred and this behaves exactly as before.
 function hasUserStorage(): boolean {
   try {
-    return !!(spindle.userStorage && typeof spindle.userStorage.getJson === 'function');
+    return !!(spindle.userStorage && typeof spindle.userStorage.read === 'function');
   } catch (_) {
     return false;
+  }
+}
+
+// Lumiverse's getJson answers its fallback for any read that fails, a busy
+// or broken disk as much as a missing file. So the file is looked for first
+// and then read, and a read that fails throws. Only a file that is not there
+// reads as nothing saved.
+async function readAccountJson(file: string, userId?: string): Promise<any> {
+  let raw: any = null;
+  try {
+    const canLook = typeof spindle.userStorage.exists === 'function';
+    if (canLook && !(await spindle.userStorage.exists(file, userId))) return null;
+    try {
+      raw = await spindle.userStorage.read(file, userId);
+    } catch (e: any) {
+      // A store with no exists() says a missing file this way.
+      if (!canLook && /not found|no such|enoent/i.test(String((e && e.message) || e))) return null;
+      throw e;
+    }
+  } catch (e: any) {
+    throw new Error((e && e.message) || 'no reason given');
+  }
+  if (raw == null || raw === '') return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    throw new Error(file + ' on the account is not valid JSON');
   }
 }
 
@@ -66,7 +93,7 @@ async function readUserJson(file: string, userId?: string): Promise<any> {
     // throws, so nothing is written over an account copy that was never read.
     let failed: any = null;
     try {
-      const v = await spindle.userStorage.getJson(file, { fallback: null, userId: userId });
+      const v = await readAccountJson(file, userId);
       if (v != null) return v;
     } catch (e: any) {
       failed = e;
@@ -515,8 +542,9 @@ function snapshotPrompt(messages: any[], context: any, userId?: string, noteAt?:
     //
     // Counts and whether the host named anybody, never the names themselves.
     // This goes to every panel on the instance, because the one thing known
-    // here is that nobody can be addressed.
-    if (promptWatchers.size) {
+    // here is that nobody can be addressed. A prompt that named an account
+    // with nobody of its own watching is another person's, and nobody is told.
+    if (promptWatchers.size && watcherKey(userId) === '') {
       try {
         replyTo(undefined, {
           type: 'prompt_unclaimed',
