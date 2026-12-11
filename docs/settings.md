@@ -217,6 +217,8 @@ The line reports:
 
 A retry in a chat you have since left is still shown, marked as being in another chat. The line and the retry pop-up read from the same place, so they always agree.
 
+When its wait ends and you are in another chat, the retry presses nothing. Lumiverse's buttons act on the chat on screen, so a press would retry the wrong chat. A warning says so, and the Log says which retry was called off. A reply in a chat you left is also not stopped as stuck, since this tab no longer sees its words.
+
 ### Log
 
 What the extension is doing as it happens: replies starting, retries and why, replies that came back fine, and notes being sent. It keeps the last forty lines.

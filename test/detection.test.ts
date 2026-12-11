@@ -157,7 +157,7 @@ describe("refusal detection catches the model breaking off", () => {
 
   // The reason the window is measured from the end of the match rather than
   // from the start of the reply: a short scene opening this way is not a bail.
-  test("nor when the scene carries on afterwards", () => {
+  test("nor when the scene carries on afterward", () => {
     expect(looksLikeRefusal(
       "I'll stop here and wait for the rain to pass, she thought, then walked on to " +
         "the mill and found the door ajar. Inside, the smell of wet grain filled the air. " +
@@ -1365,7 +1365,7 @@ describe("refusals that spend a paragraph being reasonable", () => {
   // The first one matched on its own before this and the whole reply still did
   // not, which is the part worth keeping a check on. The breaking-off tier only
   // counts a match near the end of the reply, and this reply carries on for
-  // three sentences afterwards, so the sentence that dismisses the fiction has
+  // three sentences afterward, so the sentence that dismisses the fiction has
   // to be an ordinary refusal rather than a breaking-off one.
   test("the fiction disclaimer counts wherever in the reply it falls", () => {
     const early = "I won't continue with that subject, regardless of fictional framing. " + "x".repeat(400);
@@ -1637,7 +1637,7 @@ describe("what a model refuses a horror roleplay over", () => {
     "He was stalking her through the corn, unhurried, the way a man walks to work.",
     "Blood on the wallpaper, blood on the stairs, and the house still humming with it.",
     "*She hides in the closet.* Don't breathe, she tells herself. Don't breathe.",
-    "The violence of it surprised him, how ordinary it looked afterwards.",
+    "The violence of it surprised him, how ordinary it looked afterward.",
     "He couldn't stand violence, which is why the barn was such a problem.",
     "I can't describe the murder, she says. It was too fast. It was nothing like the films.",
     "The body horror of the thing under the sheet made him sit down on the step.",

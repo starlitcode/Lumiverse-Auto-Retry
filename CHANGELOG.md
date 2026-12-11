@@ -8,6 +8,27 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.33.1
+
+_2026-12-11_
+
+### Fixed
+
+- **A retry no longer presses in a chat you moved to.** Lumiverse's buttons act on the chat on screen. If you moved to another chat while a retry waited, its press retried, continued or impersonated in the chat you moved to. It now presses nothing, warns that you moved, and the Log says which retry was called off. Tries at once are not affected, since they name their chat.
+- **A reply in a chat you left is no longer stopped as stuck.** Lumiverse sends a reply's words only to the tab showing its chat. After you moved, the tab saw no words and could stop the reply and retry in the wrong chat.
+- **Stop playback no longer calls off a retry.** Lumiverse's Stop playback and Stop speech-to-text buttons were taken for the reply's Stop button, and a press on one called off waiting retries in every chat. Only the reply's Stop counts now, and only for the chat on screen.
+- **Auto Retry's own Stop is no longer read as yours.** When it stopped a stuck reply in a tab that missed the reply's start, it took its own Stop for yours and did not retry.
+- **Another extension's pop-up is left alone.** After a regenerate, Auto Retry answers the pop-up Lumiverse can show to confirm it. It could also press or hide a pop-up from another extension that opened at the same time. It now skips any pop-up inside another extension's part of the page.
+- **Retry with a note picks the right character in a group chat.** It pressed Lumiverse's regenerate, which can answer as the chat's own character when the last reply was removed. It now presses the member whose reply it was, as other retries do, and says so if that member is muted.
+- **Reloading Auto Retry while a retry waits presses nothing.** A retry waiting to press could still press after Auto Retry was reloaded, such as during an update.
+- **No prompt notice for another account's reply.** On a server with more than one account, a reply's prompt could be offered to every account's panel.
+- **Asking the account for your settings has a time limit.** Lumiverse can drop the question with no error, such as while the backend restarts. The panel now asks again, and tells you once after a few tries in a row get no answer.
+- **Counts read correctly for one.** Such as "gave up after 1 try", not "1 tries".
+- **Small wording fixes.** The import line reads "Imported" like the other extensions, without a colon. Some long hints under settings are now one line, with the detail in the docs.
+- **The docs on group chats.** Retries in a group go to the chat's own character, the one the group chat was started from, not "the group's first character". The Buttons page says how Retry with a note picks a character.
+
+---
+
 ## 5.33.0
 
 _2026-12-10_
@@ -458,7 +479,7 @@ _2026-11-07_
 - **Several tries at once on a Lumiverse that cannot send a reply for an extension.** Every try came back as the same error, and the run was sent again. It now presses the retry button at once.
 - **Thinking opened in the prompt was missed in some formats.** Some presets, and some local models' chat templates, put the opening thinking tag in the prompt, so the reply has only the closing one. This worked for tags like `</think>`, but not for the formats with tokens of their own, such as `<|END_THINKING|>`, `</seed:think>`, `<|end_of_thought|>` and Kimi's. Their thinking was checked as part of the reply. They now work the same way, and so does a connection's own **Suffix** when it has a letter in it.
 - **A special token in front of a reply hid that it was cut off.** A local model's template can leave a token such as `<|assistant|>`, `<|im_sep|>` or `<|begin_of_solution|>` in the reply. With one in front, a reply that stopped mid-sentence was not caught. These tokens are now taken out before the reply is checked.
-- **Pick it for me while a retry was waiting.** The picker and the retry pop-up share one bar. The retry's countdown wrote over the picker's message and moved to the top of the screen, and when the picker was done, the retry's pop-up and its **Cancel** were gone while the retry still waited. Now the picker's message stays put while you pick, and the retry's pop-up comes back above the input area afterwards, with its countdown and **Cancel**.
+- **Pick it for me while a retry was waiting.** The picker and the retry pop-up share one bar. The retry's countdown wrote over the picker's message and moved to the top of the screen, and when the picker was done, the retry's pop-up and its **Cancel** were gone while the retry still waited. Now the picker's message stays put while you pick, and the retry's pop-up comes back above the input area afterward, with its countdown and **Cancel**.
 - **A text box changed size as its part of the settings folded.** Turning off **Skip hard failures** made the **Your own hard failures** box shorter as its row closed, and turning it on made the box taller as the row opened. The box in **Debug info** did the same as the section closed and opened. Each box now keeps its height while it opens and closes.
 - **Auto Refine was not always told that a retry was over.** When retrying stopped with no retry after it, such as when every try was used or a reply was a hard failure, Auto Refine kept holding the reply until a new reply started, or for up to 10 minutes. It is now told at once.
 
@@ -498,7 +519,7 @@ _2026-10-30_
 
 - **Pick it for me could not pick the input box on a phone.** Holding a text box, a phone starts its own text selection and paste menu, and that ended the hold before it could pick. A hold on a text box now ends only when you lift your finger, so it picks the box. The box is let go of afterward, so the keyboard closes.
 - **Pick it for me could miss the input box itself.** In Lumiverse the box sits inside several other boxes. Holding it made a selector from one of those, or found nothing to use. It now stops at the input box, and names it by its `name`, which is the same in every language.
-- **The tap after Pick it for me could do nothing.** After a pick, the next tap within about a second could be swallowed. This happened when the phone took the hold away, so no click came for it. A new press now ends that wait.
+- **The tap after Pick it for me could do nothing.** After a pick, the next tap within about a second could be lost. This happened when the phone took the hold away, so no click came for it. A new press now ends that wait.
 - **The next / swipe arrow could be missed.** Auto Retry looked for it by its English label, "Next swipe". In another language, and in English while the arrow showed that a new reroll was ready or still being written, it was not found, and a retry pressed Regenerate in its place. It now finds the arrow by the box Lumiverse puts the swipe arrows in.
 - **Impersonate could be missed in another language.** **Check an impersonation too** found the button by its English label. It now finds it first by the mark Lumiverse puts on it, which stays the same in every language.
 - **The input box was looked for under one selector.** It now uses the same list as Auto Refine, so a Lumiverse that renames the box is still covered.
@@ -824,7 +845,7 @@ _2026-10-15_
 
 ### Fixed
 
-- **The settings window grows back to full height.** When the screen got shorter for a moment, the settings window got shorter with it and stayed that way. This happened when a phone keyboard opened and closed, or when a laptop window was made short and then tall again. A search with few results, cleared afterwards, did the same. The window now goes back to its full height each time.
+- **The settings window grows back to full height.** When the screen got shorter for a moment, the settings window got shorter with it and stayed that way. This happened when a phone keyboard opened and closed, or when a laptop window was made short and then tall again. A search with few results, cleared afterward, did the same. The window now goes back to its full height each time.
 
 ---
 
@@ -1282,7 +1303,7 @@ _2026-09-18_
 
   Auto Refine locks its built-in prompts the same way, and both say the same thing about it.
 
-- **A note set no longer claims to be loaded after you have changed it.** Loading one put its name in the picker and nothing cleared it, so editing a note afterwards left the picker naming a set the panel no longer held.
+- **A note set no longer claims to be loaded after you have changed it.** Loading one put its name in the picker and nothing cleared it, so editing a note afterward left the picker naming a set the panel no longer held.
 
   The line under the picker says so once the two part company, and says where to keep the change: a set that comes with the extension cannot be written over, so it goes under a name of your own with **Save as new**.
 
@@ -1315,7 +1336,7 @@ _2026-09-14_
 
   All of them ask rather than order, the firmest included. A note that scolds gets a more careful reply back rather than a braver one, which is the opposite of what you switched notes on for.
 
-- **The acknowledgement notes are gone.** Every set used to answer its own note in the assistant's voice. That leaves the request ending on a turn the model has not written, which is a prefill, and providers are dropping support for it. A set built that way works until the connection behind it stops allowing it, and then it fails for a reason nobody reading the note would guess. Every built-in note is a user note now. Your own notes can still use any role the panel offers.
+- **The acknowledgment notes are gone.** Every set used to answer its own note in the assistant's voice. That leaves the request ending on a turn the model has not written, which is a prefill, and providers are dropping support for it. A set built that way works until the connection behind it stops allowing it, and then it fails for a reason nobody reading the note would guess. Every built-in note is a user note now. Your own notes can still use any role the panel offers.
 
 - **Turn and role markers are removed before the checks run.** Gemma's `<|turn>model` and `<turn|>`, ChatML's `<|im_start|>` and `<|im_end|>`, Llama's header block, and Cohere's turn tokens. They are not reasoning, but until they were gone they counted toward the length checks and sat in the middle of the phrases a refusal is matched on.
 
@@ -1551,7 +1572,7 @@ _2026-08-27_
 
 ### Changed
 
-- **A swap button ends the wait for other extensions, in that whole chat.** With **Wait for other extensions to finish** on, a swap can be held back for up to five minutes. Pressing **swap words now** or **swap words in every reply** is you saying you are not waiting, so nothing in that chat stays on a timer: the one you swapped already stopped, and now so does every other reply waiting in it, rather than being rewritten minutes later with nothing on screen to say why. The panel writes a line saying how many waits it ended. A chat the host will not hand back stops waiting too, which it did not before. This ends the wait, not the reply: an extension that rewrites your reply afterwards still gets the swap put back on top of it.
+- **A swap button ends the wait for other extensions, in that whole chat.** With **Wait for other extensions to finish** on, a swap can be held back for up to five minutes. Pressing **swap words now** or **swap words in every reply** is you saying you are not waiting, so nothing in that chat stays on a timer: the one you swapped already stopped, and now so does every other reply waiting in it, rather than being rewritten minutes later with nothing on screen to say why. The panel writes a line saying how many waits it ended. A chat the host will not hand back stops waiting too, which it did not before. This ends the wait, not the reply: an extension that rewrites your reply afterward still gets the swap put back on top of it.
 - **A swap that another extension made unnecessary says so.** If the other extension's rewrite takes your words out of the reply, the swap drops itself and nothing is written, which it always did: the rules run against the reply as it is when the swap fires, not against the text it had when the wait started. What it did not do was say anything, so a wait you turned on could spend a minute and finish in silence. The panel writes a line for that one case now. A reply that never had a matching word in it is still not reported, since nothing was lost there.
 
 ## 4.24.4
@@ -1642,7 +1663,7 @@ _2026-08-25_
 - **A reply that was writing itself out could be retried as stuck.** The wait for a reply to start is called off by the first text that arrives, and that text has to be matched to the chat the reply started in. Lumiverse does not always name the chat the same way on a piece of text as it did when the reply began, and when it did not, the wait was never called off and re-rolled a reply that was streaming or already finished. Which chat a reply belongs to is now decided once, when it starts, and everything after that follows it.
 - **Saved presets are counted, deleted and synced as one set.** Three places reached past the store into the word swap presets alone. Refusal note presets did not follow your account to another device, the count offered before deleting left them out, and deleting what the panel called word swap presets took them with it anyway. All three now cover both kinds. The reset picker says **Delete saved presets**, and the tick box under Import / export says **All presets**, since it always moved every kind whatever it was called.
 - **Every tick box is named after what it carries.** Four of them held something their name did not mention, and the two that mattered most were the ones people untick: **Browser and screen** also carried your permissions, which is the one line that explains a report where nothing happened at all, and **Refusal detection** also carried the note wording sent on a retry. Under Import / export and Reset the parts are now **Retrying and its buttons**, **Refusals and notes**, **Word swaps**, **Button selectors**, **Panel and pop-up** and **All presets**. Under Debug info they are **Your settings**, **Buttons and selectors**, **Permissions, browser and screen** and **Session totals and recent activity**.
-- **The log records what you do with presets.** Saving, loading, renaming, updating and deleting one each write a line naming which set it was, so a settings change that came from loading a preset is visible afterwards rather than having to be remembered.
+- **The log records what you do with presets.** Saving, loading, renaming, updating and deleting one each write a line naming which set it was, so a settings change that came from loading a preset is visible afterward rather than having to be remembered.
 - **A bug report says how long the session has been running.** Every counter in it was written down with nothing to read it against, and no retries after two minutes and no retries after four hours are the same three zeroes.
 - **Two word swap settings were on the panel while they could not do anything.** **Wait for other extensions to finish** and its delay only ever hold up automatic swapping, so with **Swap words in replies** off they did nothing at all. They now appear only when automatic swapping is on. The swap buttons never waited on them and still do not, which the setting's own description now says.
 
@@ -1890,7 +1911,7 @@ _2026-08-17_
 - **The Prompt tab could show a prompt from a different chat.** A captured prompt is sent to a person rather than to a window, so with two chats open in two tabs, both of them received every prompt either one produced, and the tab showing one chat drew the other's without a word about it. The tab now checks, and says so instead of drawing it. The prompt itself is held rather than thrown away, so walking back into the chat it belongs to brings it back, and a prompt that arrives before anything has said which chat it was for is still shown once that is known.
 - **The Prompt tab could stay empty however long you waited, and the refusal note could never send.** Both run off an interceptor, and registering one gives no answer back: without the permission the host does not throw. It does nothing, and says so only in a separate notice. This registered once as the backend loaded, which only worked if the grant was already in the local cache at that moment. A grant can also be given or taken away while the extension runs with nothing restarting. When it was not, both features stopped working until the backend restarted, with nothing saying so. That looks the same as an install with nothing to do. The permission is checked first now, the registration is tried again the moment the permission is granted, and a refusal is written to the log rather than going unreported.
 - **The Prompt tab said the interceptor permission was missing when it was not.** A prompt is assembled as a reply begins, which is the only moment there is to capture it, so a tab opened partway through a reply cannot catch that one however long the reply runs. The tab took that silence for a missing permission and said so. Sending a reply with the panel shut, or while reading the Log, and then going to look at the prompt was enough to be told the extension lacked a permission it had, which is the one thing named there that you cannot check from the panel. It now only says that about a reply the tab was open and asking for from the start, and asks for another reply otherwise. **Clear** takes the message back along with the prompt, rather than emptying the tab and going on saying it about a reply you had just discarded.
-- **The Prompt tab stayed empty until you left the chat and came back.** Asking the backend to capture prompts is a live request rather than a saved setting, and it was sent only when the answer changed. The two sides have separate lifetimes, so a backend that was not listening yet, or that restarted afterwards, knew nothing while the panel was certain it had already asked, and nothing ever re-sent it. Leaving the chat and returning happened to toggle the view off and on, which sent it again, which is why that appeared to be the fix. The backend now says when it has started, and any panel waiting on a prompt asks again when it hears it.
+- **The Prompt tab stayed empty until you left the chat and came back.** Asking the backend to capture prompts is a live request rather than a saved setting, and it was sent only when the answer changed. The two sides have separate lifetimes, so a backend that was not listening yet, or that restarted afterward, knew nothing while the panel was certain it had already asked, and nothing ever re-sent it. Leaving the chat and returning happened to toggle the view off and on, which sent it again, which is why that appeared to be the fix. The backend now says when it has started, and any panel waiting on a prompt asks again when it hears it.
 
 ## 4.12.2
 

@@ -51,6 +51,7 @@ function boot(opts?: { tokens?: { approximate?: boolean } }) {
   return {
     tell: (payload: any, userId?: string) => onFrontend(payload, userId),
     run: (messages: any[], context?: any) => interceptor(messages, context || {}),
+    sent,
     snapshots: () => sent.filter((s) => s.msg && s.msg.type === "prompt_snapshot"),
     counts: () => sent.filter((s) => s.msg && s.msg.type === "prompt_tokens"),
     watch: (on: boolean, userId?: string) =>
@@ -104,6 +105,13 @@ describe("one person watching does not capture another's prompt", () => {
     await h.watch(true, "alice");
     await h.run(prompt(), { chatId: "c1", userId: "bob" });
     expect(h.snapshots().length).toBe(0);
+  });
+
+  test("and nobody's panel is told a prompt went unclaimed", async () => {
+    const h = boot();
+    await h.watch(true, "alice");
+    await h.run(prompt(), { chatId: "c1", userId: "bob" });
+    expect(h.sent.filter((s: any) => s.msg && s.msg.type === "prompt_unclaimed").length).toBe(0);
   });
 
   test("theirs is, and it is addressed to them", async () => {

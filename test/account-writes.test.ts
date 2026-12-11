@@ -28,9 +28,11 @@ function boot() {
       write: async () => {},
     },
     userStorage: {
-      getJson: async (file: string, o: any) => {
-        const k = String((o && o.userId) || "") + ":" + file;
-        return k in stored ? stored[k] : null;
+      exists: async (file: string, userId?: string) => (String(userId || "") + ":" + file) in stored,
+      read: async (file: string, userId?: string) => {
+        const k = String(userId || "") + ":" + file;
+        if (!(k in stored)) throw new Error("File not found");
+        return JSON.stringify(stored[k]);
       },
       setJson: async (file: string, value: any, o: any) => {
         const slow = delays.shift();
@@ -139,9 +141,11 @@ function bootShared() {
       },
     },
     userStorage: {
-      getJson: async (file: string, o: any) => {
-        const k = String((o && o.userId) || "") + ":" + file;
-        return k in stored ? stored[k] : null;
+      exists: async (file: string, userId?: string) => (String(userId || "") + ":" + file) in stored,
+      read: async (file: string, userId?: string) => {
+        const k = String(userId || "") + ":" + file;
+        if (!(k in stored)) throw new Error("File not found");
+        return JSON.stringify(stored[k]);
       },
       setJson: async (file: string, value: any, o: any) => {
         if (accountBroken) throw new Error("the disk is full");
