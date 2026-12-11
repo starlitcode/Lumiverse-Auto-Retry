@@ -227,6 +227,14 @@ It counts a reply as cut off when it has:
 
 A reply that ends on `...`, an action, or a closed quote is left alone.
 
+A reply that ends on a sign-off, as a letter or a note does, is left alone too, as long as the text before it ends on punctuation. The sign-off is at most four words:
+
+- a closing line that ends in a comma, such as `Love,` or `Yours always,`, then a name on the next line
+- a dash or `~`, then a name, each word with a capital, such as `- Captain Ferro`
+- `xo`, `xoxo`, `xx` or `hugs` on a line of its own
+
+A reply cut off in the sentence before the sign-off is still caught.
+
 **Before counting**, it removes:
 
 - **Thinking blocks**, so punctuation inside the model's thinking does not count. A thinking block that was opened and never closed still counts as cut off. This happens whether or not **Ignore the thinking / reasoning** is on. That option is only for refusals.

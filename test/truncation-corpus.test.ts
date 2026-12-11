@@ -126,6 +126,12 @@ const FINISHED: Array<[string, string]> = [
   ["one label line after a divider and an emoji", "Ivo shut the ledger and blew out the lamp.\n\n___\n\u{1F319} Moon Phase: waning"],
   ["a line of hashtags", "Ivo shut the ledger and blew out the lamp.\n\n#midnight-run #rivals"],
   ["one hashtag", "Ivo shut the ledger and blew out the lamp.\n\n#tidewatch"],
+  // A letter or a note, ending on a sign-off with no punctuation of its own.
+  ["letter signed with love", "I will be home before the frost comes, and I will bring the seeds you asked for.\n\nLove,\nTamsin"],
+  ["letter signed yours always", "Keep the lamp lit on the east window so I can find the house.\n\nYours always,\nOdo"],
+  ["note signed with a dash", "The key is under the blue pot. Do not let the goat in.\n— Ruth"],
+  ["note signed with a rank and name", "Report to the lower dock at first bell. Bring the charts.\n- Captain Ferro"],
+  ["note ending on xoxo", "See you at the fair tomorrow, and wear the green scarf!\n\nxoxo"],
 ];
 
 describe("a finished reply is never called cut off", () => {
@@ -189,6 +195,12 @@ const CUT: Array<[string, string]> = [
   ["a name and a long line of dialogue, cut", "Ivo shut the ledger.\n\nIvo: I was going to tell you about the ledger first"],
   // Close to a line of hashtags, and still cut.
   ["a hashtag inside a cut sentence", "She tagged the post #tidewatch and then she"],
+  // Close to a sign-off, and still cut off.
+  ["sign-off after a cut sentence", "I will be home before the frost comes, and I will bring the\n\nLove,\nTamsin"],
+  ["a short line after a comma line that is not a closing", "He paused,\nthen"],
+  ["a dash line that is dialogue", "She turned at the door.\n— Where are you"],
+  ["a closing with too many words after it", "Keep the lamp lit.\n\nYours always,\nOdo and the rest of the crew who"],
+  ["a dash name after a cut sentence", "The key is under the blue pot and the\n— Ruth"],
 ];
 
 describe("a reply that was cut off is still caught", () => {
