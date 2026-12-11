@@ -5797,7 +5797,6 @@ export function setup(ctx, opts) {
                 return;
             }
             silentCount[what] = (silentCount[what] || 0) + 1;
-            log("setup", "your " + what + " had no answer from your account, so they were asked for again");
             if (silentCount[what] >= SILENT_TRIES && !silentSaid[what]) {
                 silentSaid[what] = true;
                 log("problem", "your " + what + " had no answer from your account after " + silentCount[what] + " tries. This browser's copy is used, nothing is written to the account, and they are asked for every 15 seconds.");
