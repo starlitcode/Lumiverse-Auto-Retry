@@ -252,7 +252,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.33.1";
+const VERSION = "5.34.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -1928,6 +1928,53 @@ function endsOnPunctuation(t) {
         return /[.!?\u2026"'*)\]}\u201D~>\-\u2014:]/.test(last);
     }
 }
+// Does the reply end on a sign-off, as a letter or a note does? A last line
+// with no punctuation reads as cut off, so these are told apart, narrowly:
+//
+//   - a closing line ending in a comma, from a short list, then a name:
+//     "Love," then "Tamsin", or "Yours always," then "Odo"
+//   - a dash, then a name of up to four words, each with a capital: "- Ruth",
+//     "~ Captain Ferro"
+//   - a line of its own that is xo, xoxo, xx or hugs
+//
+// The sign-off is at most four words, and the text before it has to end on
+// punctuation, so a reply cut off in its last sentence is still caught.
+const SIGN_OFF_CLOSING = /^(?:(?:with |all (?:of )?)?(?:my )?love(?: always| you)?|yours(?: always| truly| ever| forever)?|forever yours|always(?: yours)?|sincerely(?: yours)?|cheers|best(?: wishes)?|warmly|(?:kind |warm |best )?regards|fondly|affectionately|your (?:friend|love)|xo(?:xo)*|thanks(?: again)?|thank you|take care|until (?:next time|tomorrow|then)|see you(?: soon| then)?|hugs)\s*,$/i;
+const SIGN_OFF_ALONE = /^(?:xo(?:xo)*|x{2,4}|hugs(?: and kisses)?)$/i;
+function endsOnSignOff(t) {
+    const lines = String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    if (lines.length < 2)
+        return false;
+    const last = lines[lines.length - 1];
+    const prev = lines[lines.length - 2];
+    if (last.length > 40 || last.split(/\s+/).length > 4)
+        return false;
+    let name;
+    try {
+        name = new RegExp("^[\\p{L}][\\p{L}\\p{M}'\u2019.-]*(?:\\s+[\\p{L}][\\p{L}\\p{M}'\u2019.-]*){0,3}$", "u");
+    }
+    catch (_) {
+        name = /^[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,3}$/;
+    }
+    // A closing line, then the name.
+    if (SIGN_OFF_CLOSING.test(prev) && name.test(last)) {
+        const body = lines[lines.length - 3];
+        return !body || endsOnPunctuation(body);
+    }
+    // A dash, then the name, each word with a capital.
+    const dashed = /^[-\u2013\u2014~]\s*(.+)$/.exec(last);
+    if (dashed && name.test(dashed[1])) {
+        let capitals = true;
+        for (const w of dashed[1].split(/\s+/))
+            if (w.charAt(0) === w.charAt(0).toLowerCase())
+                capitals = false;
+        if (capitals)
+            return endsOnPunctuation(prev);
+    }
+    if (SIGN_OFF_ALONE.test(last))
+        return endsOnPunctuation(prev);
+    return false;
+}
 // A thinking block opened in the reply and never closed, in any of the
 // formats the stripper knows: the tag names, the Harmony channel, the formats
 // that close on a token of their own, and a Prefix and Suffix read from the
@@ -2098,7 +2145,7 @@ function looksTruncated(text, retryOnNoPunct, cfg) {
     // nothing about the reply having stopped early.
     if ((prose.match(/\{/g) || []).length > (prose.match(/\}/g) || []).length)
         return true;
-    if (retryOnNoPunct && !endsOnPunctuation(t) && !endsOnABlock(shown, t))
+    if (retryOnNoPunct && !endsOnPunctuation(t) && !endsOnABlock(shown, t) && !endsOnSignOff(t))
         return true;
     return false;
 }

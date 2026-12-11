@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.34.0
+
+_2026-12-11_
+
+### Added
+
+- **A reply that ends on a sign-off is not taken as cut off.** With **It stops on a word, with nothing after it** on, the default, a letter or a note signed "Love," then a name, a dash then a name, or "xoxo" was retried as cut off. Now a short sign-off after a finished sentence counts as an ending. A reply cut off in the sentence before it is still caught.
+
+---
+
 ## 5.33.1
 
 _2026-12-11_
