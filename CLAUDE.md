@@ -96,6 +96,10 @@ Two skills are available. Load them before starting work.
   `data-spindle-ext` or `data-spindle-modal`, and `OTHER_UI` holds those
   marks. Another extension can draw its own chat, with its own input box and
   its own Regenerate button.
+- A file for the reader to save uses the page's own download, with a type
+  that matches its name, as Lumiverse saves its own exports.
+  `ctx.files.download` is not used: Lumiverse's Android app saves those files
+  as their id with `.bin`.
 - A new check has to be seen failing: break the rule it guards in `dist`, watch
   that check fail, then put `dist` back.
 - `test/host-calls.test.ts` needs a `try {` within 60 lines above every
