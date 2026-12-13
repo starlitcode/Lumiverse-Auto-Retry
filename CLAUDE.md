@@ -347,6 +347,12 @@ are the defaults. An effect the owner asks for overrides them.
   rules sit inside `@media (prefers-reduced-motion: no-preference)` and
   behind the Reduce motion attribute, so either setting keeps the edge and
   stops the movement. A menu entry, which is a row of a list, stays flat.
+  A tapped tab springs back up as it opens, even where the panel is drawn
+  again. The values live in one place in each extension: the `KEY_*`
+  constants, with Auto Retry's `[data-ar-btn]` rule beside them. A button
+  at the bottom edge of a box that clips needs 3 pixels under it, or its
+  edge is cut off while held. The check "no pressed button is cut off"
+  guards this.
 
 ## Notifications
 
