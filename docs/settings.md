@@ -140,6 +140,7 @@ Both are hidden while the floating button is on, because its menu holds them. Wi
 - With it off, a refusal note added with the **+** button opens the same way, and a note removed closes the same way. The notes already there stay still.
 - A device set to reduce motion gets the same, with the switch off.
 - With the switch off, the floating button shrinks a little when pressed, and the mark in a tick box springs in. With it on, the button keeps its size and the mark appears at once.
+- Buttons and the open tab in the Log have a raised edge along the bottom, like a key. With the switch off, a pressed button or tab goes down 2 pixels and comes back up when let go. With it on, the edge stays and a pressed button does not move.
 
 ## Turning it off in one chat
 

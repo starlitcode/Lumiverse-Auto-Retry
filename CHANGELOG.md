@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.35.0
+
+_2026-12-13_
+
+### Added
+
+- **Buttons and the open tab look like keys.** Each button in the settings and the Log has a raised edge along its bottom. Pressed, it goes down 2 pixels and the edge goes, and it comes back up with a small spring when let go. The open tab in the Log has a raised edge in the accent color, and a tab goes down the same way when pressed. **Reduce motion**, in the settings or on your device, keeps the edges and stops the movement.
+
+---
+
 ## 5.34.0
 
 _2026-12-11_

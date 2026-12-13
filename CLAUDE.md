@@ -70,6 +70,11 @@ Two skills are available. Load them before starting work.
   compare `HOST_CSS` with those two files.
 - A check of how something looks reads what is drawn, from a screenshot,
   not the value the code set. A slider's track and knob are the usual case.
+  To read an edge or a shadow, draw the element twice, once with that effect
+  turned off, and count what differs. A box at a fractional position puts
+  its border in a different row each time, so rows read by position mislead.
+  A check that presses a button moves the pointer off it before letting go,
+  so the press does nothing.
 - `test/lumiverse-themes.json` holds the colors Lumiverse's own theme engine
   writes, dark and light. `bun scripts/engine-themes.ts` writes it again from a
   Lumiverse clone, which `setup.sh` puts in `~/lumiverse-src`.
@@ -334,6 +339,14 @@ are the defaults. An effect the owner asks for overrides them.
   that would change size keeps its size, since a size change with no movement
   is a jump.
 - Move opacity and position where possible, which is cheap to draw.
+- Buttons and the open tab are raised like keys, the same in all three
+  extensions. A button has a 2 pixel edge along its bottom in its own text
+  color at 30%. The open tab has a 1 pixel accent edge and a 3 pixel bottom
+  edge in the accent's text color. Pressed, either goes down 2 pixels over
+  60 ms. Let go, it comes back over 180 ms with a small spring. The press
+  rules sit inside `@media (prefers-reduced-motion: no-preference)` and
+  behind the Reduce motion attribute, so either setting keeps the edge and
+  stops the movement. A menu entry, which is a row of a list, stays flat.
 
 ## Notifications
 
