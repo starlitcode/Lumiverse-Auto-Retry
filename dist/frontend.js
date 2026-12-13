@@ -252,7 +252,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.34.0";
+const VERSION = "5.35.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -7483,6 +7483,7 @@ export function setup(ctx, opts) {
             b.type = "button";
             b.textContent = label;
             b.setAttribute("role", "tab");
+            b.setAttribute("data-ar-tab", "1");
             b.id = "__lvRetryTab-" + id;
             b.setAttribute("aria-controls", "__lvRetryLogBody");
             b.style.cssText =
@@ -12550,7 +12551,24 @@ export function setup(ctx, opts) {
                     "[data-ar-check],[data-ar-check]::after{transition:none}}" +
                     // Ours, and not on one the extension focused itself: see focusQuietly.
                     "[data-ar-btn]:not([data-ar-quiet]):focus-visible" +
-                    "{box-shadow:" + FOCUS_RING + "}" +
+                    "{box-shadow:" + FOCUS_RING + "," + KEY_EDGE + "}" +
+                    // Every button is raised like a key, and the open tab too. Held, a
+                    // button or a tab goes down by the edge's height and the edge goes,
+                    // quickly. Important where the button sets its own transition inline.
+                    // Reduce motion, from the panel or the device, leaves the edge and
+                    // takes the movement away.
+                    "[data-ar-btn]{box-shadow:" + KEY_EDGE + "}" +
+                    '[data-ar-tab]{transition:background-color var(--lumiverse-transition-fast,150ms ease),' + KEY_UP + "}" +
+                    '[data-ar-tab][aria-selected="true"]{box-shadow:' + TAB_KEY + "}" +
+                    '[data-ar-tab][aria-selected="true"]:focus-visible{outline:none;box-shadow:' +
+                    "inset 0 0 0 2px var(--lumiverse-primary,rgba(147,112,219,.9)),inset 0 -3px 0 var(--lumiverse-primary-text,rgba(186,135,255,.95))}" +
+                    "@media (prefers-reduced-motion:no-preference){" +
+                    "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled)," +
+                    "html:not([data-ar-still]) [data-ar-tab]:active{transform:translateY(2px);" +
+                    "transition-duration:60ms!important;transition-timing-function:ease-out!important}" +
+                    "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled){box-shadow:" + KEY_PRESSED + "}" +
+                    "html:not([data-ar-still]) [data-ar-btn]:not([data-ar-quiet]):focus-visible:active:not(:disabled)" +
+                    "{box-shadow:" + FOCUS_RING + "," + KEY_PRESSED + "}}" +
                     // The "?" beside each setting. Its size is here rather than inline on
                     // the button because an inline style cannot be answered by a media
                     // query, and this needs one: 18px is comfortable under a mouse and
@@ -19527,6 +19545,18 @@ export function setup(ctx, opts) {
     // inside the field's own gap.
     const FOCUS_RING = "0 0 0 2px var(--lumiverse-primary-020,rgba(147,112,219,.2))," +
         "0 0 8px 0 var(--lumiverse-primary-020,rgba(147,112,219,.2))";
+    // A raised edge along the bottom of a button, like a key, in the button's
+    // own text color at a tint. It is lighter on a dark theme, darker on a light
+    // one, and follows a filled button's label color. Pressed, it goes.
+    const KEY_EDGE = "inset 0 -2px 0 color-mix(in srgb,currentColor 30%,transparent)";
+    const KEY_PRESSED = "inset 0 0 0 color-mix(in srgb,currentColor 30%,transparent)";
+    // Let go, a button comes back up with a small spring at the end. Pressed, it
+    // goes down quickly with none.
+    const KEY_UP = "box-shadow 180ms cubic-bezier(.3,1.5,.5,1),transform 180ms cubic-bezier(.3,1.5,.5,1)";
+    // The open tab: a thin edge in the accent, and a thicker one along the
+    // bottom in the accent's text color.
+    const TAB_KEY = "inset 0 0 0 1px var(--lumiverse-primary-050,rgba(147,112,219,.5))," +
+        "inset 0 -3px 0 var(--lumiverse-primary-text,rgba(186,135,255,.95))";
     // mark:false gives a field the panel's look without the pointer lift or the
     // focus ring. For the search box, which sits alone above the scroll area with
     // nothing to tell it apart from and answers every keystroke by filtering the
@@ -19600,8 +19630,7 @@ export function setup(ctx, opts) {
                 "font:13px var(--lumiverse-font-family,system-ui);" +
                 // Only the hover color. Nothing here sets filter, and animating it is
                 // what forces a button onto its own compositing layer for no benefit.
-                "transition:background-color var(--lumiverse-transition-fast,150ms ease)," +
-                "box-shadow var(--lumiverse-transition-fast,150ms ease);" +
+                "transition:background-color var(--lumiverse-transition-fast,150ms ease)," + KEY_UP + ";" +
                 (primary
                     ? // A filled button's label has to contrast with the fill, not with the
                         // panel. Lumiverse has no on-accent color to ask for, and the body

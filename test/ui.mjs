@@ -640,6 +640,91 @@ for (const [label, before, after] of [
 // Anything the panel adds is measured against the page once it is in it. Left to
 // the next frame, it is drawn once in the theme's own colors and once in the
 // repaired ones, so a row appears and then changes color under the reader.
+console.log("\nbuttons and the open tab are raised like keys");
+{
+  // A button has a raised edge along its bottom, read from what is drawn. Held
+  // down, it goes down 2 pixels and the edge goes. Let go, it comes back. The
+  // press is let go off the button, so it changes nothing. The open tab in the
+  // Log has its own raised edge and the other tabs have none. With Reduce motion
+  // on, from the panel or the device, a held button stays where it is. Read on
+  // Lumiverse's own dark and light theme colors, at a phone width and a laptop
+  // width.
+  const ENGINE = JSON.parse(readFileSync(join(root, "test", "lumiverse-themes.json"), "utf8"));
+  const same = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) <= 6;
+  // What its shadow draws, read from the page: the element is drawn once as it
+  // is and once with no shadow, and the rows that differ are counted in its
+  // middle half, away from its sides and corners. Rows in its lower half count
+  // as the bottom and the rest as the top.
+  const drawnEdge = async (page, loc) => {
+    const box = await loc.boundingBox();
+    const x0 = Math.floor(box.x), y0 = Math.floor(box.y);
+    const clip = { x: x0, y: y0, width: Math.ceil(box.x + box.width) - x0, height: Math.ceil(box.y + box.height) - y0 };
+    const a = await page.screenshot({ clip, scale: "css" });
+    await loc.evaluate((el) => {
+      el.style.setProperty("transition", "none", "important");
+      el.style.setProperty("box-shadow", "none", "important");
+    });
+    const b = await page.screenshot({ clip, scale: "css" });
+    await loc.evaluate((el) => {
+      el.style.removeProperty("box-shadow");
+      el.style.removeProperty("transition");
+    });
+    const pa = decodePixels(a), pb = decodePixels(b);
+    const w = a.readUInt32BE(16), h = a.readUInt32BE(20);
+    let top = 0, bottom = 0;
+    for (let y = 0; y < h; y++) {
+      let differs = false;
+      for (let x = Math.floor(w / 4); x < Math.ceil((w * 3) / 4); x++) if (!same(pa[y * w + x], pb[y * w + x])) differs = true;
+      if (differs) y >= h / 2 ? bottom++ : top++;
+    }
+    return { top, bottom };
+  };
+  for (const mode of ["dark", "light"]) {
+    for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+      for (const how of ["off", "panel", "device"]) {
+        if (mode === "light" && how !== "off") continue;
+        const where = mode + ", " + label + (how === "off" ? "" : ", Reduce motion from the " + how);
+        const { errors } = await inPanel(browser, { viewport, touch, css: ENGINE[mode], settings: { liveLog: true, reduceMotion: how === "panel" } }, async (page) => {
+          if (how === "device") await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.waitForTimeout(300);
+          const btn = page.locator("#modal button[data-ar-btn]").first();
+          await btn.scrollIntoViewIfNeeded();
+          await page.waitForTimeout(250);
+          const box = await btn.boundingBox();
+          if (how === "off") {
+            const edge = await drawnEdge(page, btn);
+            check(where + ": a button has a raised edge along its bottom, and none along its top", edge.bottom >= 2 && edge.top === 0, JSON.stringify(edge));
+          }
+          await page.mouse.move(box.x + 10, box.y + box.height / 2);
+          await page.mouse.down();
+          await page.waitForTimeout(220);
+          const held = await btn.boundingBox();
+          const moved = Math.round((held.y - box.y) * 10) / 10;
+          if (how === "off") {
+            check(where + ": held, the button goes down 2 pixels", moved === 2, "moved " + moved);
+            check(where + ": held, the edge is gone", (await drawnEdge(page, btn)).bottom === 0);
+          } else {
+            check(where + ": held, the button stays where it is", moved === 0, "moved " + moved);
+          }
+          await page.mouse.move(2, 2);
+          await page.mouse.up();
+          await page.waitForTimeout(400);
+          const back = await btn.boundingBox();
+          check(where + ": let go, it is back in its place", Math.abs(back.y - box.y) < 0.2, "off by " + (back.y - box.y));
+          if (how === "off") {
+            for (const [name, sel, raised] of [["the open tab", '[data-ar-tab][aria-selected="true"]', true], ["a closed tab", '[data-ar-tab][aria-selected="false"]', false]]) {
+              const tab = page.locator(sel).first();
+              await tab.scrollIntoViewIfNeeded();
+              check(where + ": " + name + (raised ? " is raised" : " is flat"), ((await drawnEdge(page, page.locator(sel).first())).bottom >= 2) === raised);
+            }
+          }
+        });
+        check(where + ": no console errors", errors.length === 0, errors);
+      }
+    }
+  }
+}
+
 console.log("\nrepainting on a press");
 {
   // A theme that has all but erased its own text, so there is a real repair to
