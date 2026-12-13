@@ -636,10 +636,52 @@ for (const [label, before, after] of [
   check(`${label}: no console errors`, errors.length === 0, errors);
 }
 
-// ---- a repair has to land on the frame the reader sees ----
-// Anything the panel adds is measured against the page once it is in it. Left to
-// the next frame, it is drawn once in the theme's own colors and once in the
-// repaired ones, so a row appears and then changes color under the reader.
+console.log("\nno pressed button is cut off");
+{
+  // A pressed button goes down 2 pixels. One at the bottom edge of a box
+  // that clips or scrolls loses its lower edge while it is held. Every
+  // button in the settings, with each section open, and in the Log, is
+  // checked at a phone width and a laptop width.
+  const cutOff = (sel) => {
+    // Each button is scrolled into view and moved down 2 pixels, as a press
+    // moves it. Its lower edge must still be drawn: every layer at a point
+    // just inside it is read, so a pop-up over it does not count.
+  const out = [];
+  const hits = (b, r) => {
+    const x = r.left + Math.min(10, r.width / 2), y = r.bottom - 1;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
+    return document.elementsFromPoint(x, y).some((at) => at === b || b.contains(at));
+  };
+  for (const b of document.querySelectorAll(sel)) {
+    if (!b.getClientRects().length || b.disabled) continue;
+    b.scrollIntoView({ block: "center" });
+    const before = hits(b, b.getBoundingClientRect());
+    if (before !== true) continue;
+    b.style.setProperty("transition", "none", "important");
+    b.style.setProperty("transform", "translateY(2px)", "important");
+    const after = hits(b, b.getBoundingClientRect());
+    b.style.removeProperty("transform");
+    b.style.removeProperty("transition");
+    if (after === false) out.push((b.textContent || b.getAttribute("aria-label") || "?").trim().slice(0, 40));
+  }
+  return out;
+};
+  for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+    await inPanel(browser, { viewport, touch, settings: { liveLog: false } }, async (page) => {
+      await page.evaluate(() => { for (const h of document.querySelectorAll("[data-ar-sechead]")) if (h.getAttribute("aria-expanded") === "false") h.click(); });
+      await page.waitForTimeout(600);
+      const bad = await page.evaluate(cutOff, "button[data-ar-btn],[data-ar-tab]");
+      check(label + ": no button in the settings is cut off when pressed", bad.length === 0, bad.join(" | "));
+    });
+    await inPanel(browser, { viewport, touch, settings: { liveLog: true } }, async (page) => {
+      await page.evaluate(() => window.__dismiss && window.__dismiss());
+      await page.waitForTimeout(400);
+      const bad = await page.evaluate(cutOff, "button[data-ar-btn],[data-ar-tab]");
+      check(label + ": no button or tab in the Log is cut off when pressed", bad.length === 0, bad.join(" | "));
+    });
+  }
+}
+
 console.log("\nbuttons and the open tab are raised like keys");
 {
   // A button has a raised edge along its bottom, read from what is drawn. Held
@@ -718,6 +760,28 @@ console.log("\nbuttons and the open tab are raised like keys");
               check(where + ": " + name + (raised ? " is raised" : " is flat"), ((await drawnEdge(page, page.locator(sel).first())).bottom >= 2) === raised);
             }
           }
+          if (mode === "dark") {
+            // A tapped tab goes down while held and springs back up as it
+            // opens, the same as a button. With Reduce motion it does not move.
+            const closed = page.locator('[data-ar-tab][aria-selected="false"]').first();
+            await closed.scrollIntoViewIfNeeded();
+            await page.waitForTimeout(250);
+            const name = (await closed.textContent()).trim();
+            const tb = await closed.boundingBox();
+            await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+            await page.mouse.down();
+            await page.waitForTimeout(120);
+            await page.mouse.up();
+            const tab = await page.evaluate((n) => {
+              const t = [...document.querySelectorAll("[data-ar-tab]")].find((e) => e.textContent.trim() === n);
+              const moves = !!t && t.getAnimations().some((a) => {
+                try { return a.effect.getKeyframes().some((k) => k.transform && k.transform !== "none"); } catch (_) { return false; }
+              });
+              return { open: !!t && t.getAttribute("aria-selected") === "true", moves };
+            }, name);
+            check(where + ": a tapped tab opens", tab.open, JSON.stringify(tab));
+            check(where + (how === "off" ? ": the tapped tab springs back up as it opens" : ": the tapped tab does not move"), tab.moves === (how === "off"), JSON.stringify(tab));
+          }
         });
         check(where + ": no console errors", errors.length === 0, errors);
       }
@@ -725,6 +789,10 @@ console.log("\nbuttons and the open tab are raised like keys");
   }
 }
 
+// ---- a repair has to land on the frame the reader sees ----
+// Anything the panel adds is measured against the page once it is in it. Left to
+// the next frame, it is drawn once in the theme's own colors and once in the
+// repaired ones, so a row appears and then changes color under the reader.
 console.log("\nrepainting on a press");
 {
   // A theme that has all but erased its own text, so there is a real repair to
@@ -13667,6 +13735,9 @@ console.log("\ntapping a button in the panel");
 console.log("\nwhen a button shows its focus");
 {
   const { out, errors } = await inPanel(browser, {}, async (page) => {
+    // The ring is the 2 pixel spread outside the button. Every button also
+    // has its raised edge, an inset shadow, so a shadow alone is not a ring.
+    const ringIn = (shadow) => /0px 0px 0px 2px(?! inset)/.test(String(shadow || ""));
     const ringOf = (label) => page.evaluate((s) => {
       const el = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === s);
       return el ? getComputedStyle(el).boxShadow : "no such button";
@@ -13690,7 +13761,7 @@ console.log("\nwhen a button shows its focus");
     // pointer. Nothing after this should be marked unless a key is pressed.
     res.pressed = await press("Save");
     await page.waitForTimeout(150);
-    res.pressedNoRing = (await ringOf("Save")) === "none";
+    res.pressedNoRing = !ringIn(await ringOf("Save"));
     // Now focus moved by code rather than by the person, which is what a dialog
     // does when it opens: the reset picker's second step focuses its safe
     // answer so a keyboard can act on it. Counted by hand this looked exactly
@@ -13702,7 +13773,7 @@ console.log("\nwhen a button shows its focus");
       return document.activeElement === el;
     });
     await page.waitForTimeout(200);
-    res.codeFocusNoRing = (await ringOf("Reset\u2026")) === "none";
+    res.codeFocusNoRing = !ringIn(await ringOf("Reset\u2026"));
     // And a real key press, which is the one case that should be marked.
     await page.keyboard.press("Tab");
     await page.waitForTimeout(250);
@@ -13738,6 +13809,8 @@ console.log("\nwhen a button shows its focus");
         ring: getComputedStyle(b).boxShadow,
       };
     });
+    res.tabbedHasRing = ringIn(res.tabbedRing);
+    res.goBackHasRing = !!res.onGoBack && ringIn(res.onGoBack.ring);
     return res;
   });
   check("a button was pressed for real", out.pressed, out);
@@ -13745,13 +13818,13 @@ console.log("\nwhen a button shows its focus");
   check("focus can be moved by code, the way a dialog does", out.movedByCode, out);
   check("and that button is not marked either", out.codeFocusNoRing, out);
   check("tabbing lands on a button", out.tabbedTo.length > 0, out);
-  check("and that one does wear the ring", out.tabbedRing !== "none", out);
+  check("and that one does wear the ring", out.tabbedHasRing, out);
   check("the reset picker reaches its second step from a key",
     out.opened && out.ticked && out.onGoBack && out.onGoBack.focused, out.onGoBack);
   check("the browser would have marked Go back",
     out.onGoBack && out.onGoBack.browserSaysShow === true, out.onGoBack);
   check("and it is not marked all the same",
-    out.onGoBack && out.onGoBack.ring === "none", out.onGoBack);
+    out.onGoBack && !out.goBackHasRing, out);
   check("no console errors", errors.length === 0, errors);
 }
 

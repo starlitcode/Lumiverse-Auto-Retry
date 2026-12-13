@@ -12215,12 +12215,18 @@ export function setup(ctx: Ctx, opts?: any) {
         // Ours, and not on one the extension focused itself: see focusQuietly.
         "[data-ar-btn]:not([data-ar-quiet]):focus-visible" +
         "{box-shadow:" + FOCUS_RING + "," + KEY_EDGE + "}" +
-        // Every button is raised like a key, and the open tab too. Held, a
-        // button or a tab goes down by the edge's height and the edge goes,
-        // quickly. Important where the button sets its own transition inline.
-        // Reduce motion, from the panel or the device, leaves the edge and
-        // takes the movement away.
-        "[data-ar-btn]{box-shadow:" + KEY_EDGE + "}" +
+        // The look of every button made by btn(), in one place: its size,
+        // shape, font and motion. Every button is raised like a key, and the
+        // open tab too. Held, a button or a tab goes down by the edge's height
+        // and the edge goes, quickly. Reduce motion, from the panel or the
+        // device, leaves the edge and takes the movement away. The colors are
+        // set on each button, where the contrast repairs can reach them.
+        // Only the hover color and the key motion move. Nothing here animates
+        // filter, which would put each button on its own compositing layer.
+        "button[data-ar-btn]{min-height:36px;padding:8px 14px;" +
+        "border-radius:var(--lumiverse-radius,8px);cursor:pointer;" +
+        "font:13px var(--lumiverse-font-family,system-ui);box-shadow:" + KEY_EDGE + ";" +
+        "transition:background-color var(--lumiverse-transition-fast,150ms ease)," + KEY_UP + "}" +
         '[data-ar-tab]{transition:background-color var(--lumiverse-transition-fast,150ms ease),' + KEY_UP + "}" +
         '[data-ar-tab][aria-selected="true"]{box-shadow:' + TAB_KEY + "}" +
         '[data-ar-tab][aria-selected="true"]:focus-visible{outline:none;box-shadow:' +
@@ -12228,7 +12234,7 @@ export function setup(ctx: Ctx, opts?: any) {
         "@media (prefers-reduced-motion:no-preference){" +
         "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled)," +
         "html:not([data-ar-still]) [data-ar-tab]:active{transform:translateY(2px);" +
-        "transition-duration:60ms!important;transition-timing-function:ease-out!important}" +
+        "transition-duration:60ms;transition-timing-function:ease-out}" +
         "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled){box-shadow:" + KEY_PRESSED + "}" +
         "html:not([data-ar-still]) [data-ar-btn]:not([data-ar-quiet]):focus-visible:active:not(:disabled)" +
         "{box-shadow:" + FOCUS_RING + "," + KEY_PRESSED + "}}" +
@@ -17029,9 +17035,10 @@ export function setup(ctx: Ctx, opts?: any) {
     scroller.setAttribute("data-ar-scroller", "");
     // Two pixels at each side hold the sections' -1px margin, with one pixel
     // spare for a width that is not a whole number, so they never reach past
-    // the edge and scroll sideways.
+    // the edge and scroll sideways. Three at the bottom leave room for a
+    // pressed button in the last section to go down 2 without being cut off.
     scroller.style.cssText =
-      "display:flex;flex-direction:column;gap:18px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 2px";
+      "display:flex;flex-direction:column;gap:18px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 2px 3px";
 
     // ---- search index ----
     // There are over fifty settings across eight sections, five of them shut,
@@ -17957,10 +17964,12 @@ export function setup(ctx: Ctx, opts?: any) {
     panel.appendChild(scroller);
 
     // footer: a plain bar below the scroll area, set off by a single hairline
-    // rule. flex-wrap lets the buttons stack on a narrow phone screen.
+    // rule. flex-wrap lets the buttons stack on a narrow phone screen. The
+    // panel clips at its bottom edge, so 3 pixels under the buttons leave room
+    // for a pressed button to go down 2 without its edge being cut off.
     const actions = document.createElement("div");
     actions.style.cssText =
-      "position:relative;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;flex:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--lumiverse-border,rgba(255,255,255,.08))";
+      "position:relative;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;flex:none;margin-top:14px;padding-top:14px;padding-bottom:3px;border-top:1px solid var(--lumiverse-border,rgba(255,255,255,.08))";
     // The line that answers Save and Reset. It floats just above the buttons
     // rather than sitting in their row, so a message that wraps onto two or
     // three lines on a phone never makes the row taller and moves the buttons.
@@ -18989,8 +18998,10 @@ export function setup(ctx: Ctx, opts?: any) {
   const FOCUS_RING =
     "0 0 0 2px var(--lumiverse-primary-020,rgba(147,112,219,.2))," +
     "0 0 8px 0 var(--lumiverse-primary-020,rgba(147,112,219,.2))";
-  // A raised edge along the bottom of a button, like a key, in the button's
-  // own text color at a tint. It is lighter on a dark theme, darker on a light
+  // The key look. Every button and tab takes it from these and from the
+  // [data-ar-btn] rule in the panel's stylesheet, so they are the place to
+  // change it. A raised edge along the bottom of a button, like a key, in the
+  // button's own text color at a tint. It is lighter on a dark theme, darker on a light
   // one, and follows a filled button's label color. Pressed, it goes.
   const KEY_EDGE = "inset 0 -2px 0 color-mix(in srgb,currentColor 30%,transparent)";
   const KEY_PRESSED = "inset 0 0 0 color-mix(in srgb,currentColor 30%,transparent)";
@@ -19071,14 +19082,15 @@ export function setup(ctx: Ctx, opts?: any) {
   }
 
   function btn(label: string, primary: boolean): HTMLButtonElement {
+    // Its look is in the panel's stylesheet, so the sheet is made with it.
+    ensurePanelStyle();
     const b = document.createElement("button");
     b.textContent = label;
+    // Its size, shape, font, edge and motion are one rule in the panel's
+    // stylesheet, [data-ar-btn], so the look of every button changes in one
+    // place. Only the colors are set here, since the contrast repairs read and
+    // rewrite them on the button itself.
     b.style.cssText =
-      "min-height:36px;padding:8px 14px;border-radius:var(--lumiverse-radius,8px);cursor:pointer;" +
-      "font:13px var(--lumiverse-font-family,system-ui);" +
-      // Only the hover color. Nothing here sets filter, and animating it is
-      // what forces a button onto its own compositing layer for no benefit.
-      "transition:background-color var(--lumiverse-transition-fast,150ms ease)," + KEY_UP + ";" +
       (primary
         ? // A filled button's label has to contrast with the fill, not with the
           // panel. Lumiverse has no on-accent color to ask for, and the body
