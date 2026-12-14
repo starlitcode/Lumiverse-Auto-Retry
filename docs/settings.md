@@ -42,6 +42,24 @@ Press **?** to read what an option does. The description opens in a small box ju
 - Only one shows at a time.
 - To close it, tap it, tap the **?** again, tap somewhere else, scroll the panel, or press Esc.
 
+## Show help
+
+**Show help** is in Basics, under **Reduce motion**. It is on by default. Turn it off once you know what each setting does.
+
+Off, it hides:
+
+- the **?** beside each setting, and its description;
+- the line under each section's heading that says what the section is for;
+- the lines that explain a part, such as **Try it on a reply**, and the same lines in the box for a note and the reset picker.
+
+It keeps:
+
+- warnings, such as a missing permission or a switch a setting needs;
+- status lines, such as what a test found or how many settings a reset would change;
+- the names of the buttons, read out by a screen reader.
+
+The lines close smoothly and the settings below move up with them. Each **?** fades out and keeps its place, so no row moves. With **Reduce motion** on, all of it changes at once. The help goes as soon as you turn the switch off. It is kept when you press **Save**, and closing without saving brings the help back.
+
 ## Rows that come and go
 
 A setting that does nothing until another one is switched on stays hidden until then.
@@ -371,6 +389,7 @@ These are the defaults for a new install. They are in the `CONFIG` block at the 
 | impersonateSelector | (see file) | Your Impersonate button, pressed to try an impersonation again. Shown only while `retryImpersonations` is on. |
 | inputSelector | (see file) | Your input box. What you had typed is put back here before an impersonation is tried again. Shown only while `retryImpersonations` is on. |
 | reduceMotion | false | Turn off every animation in Auto Retry: nothing moves or fades. A device set to reduce motion gets the same without this. |
+| showHelp | true | Show the **?** beside each setting and the lines that say what a part is for. Off hides them. Warnings and status lines still show. |
 | toast | true | Show the retry pop-up with its Cancel button. It counts down the wait and says what the retry is for and which try it is. It sits just above Lumiverse's input box, so it never covers where you type. With it off, most other notifications are left out too. Notifications about something you did, and a pause after failed runs, always show. |
 | liveLog | false | Show the on-screen panel. It has four tabs: Log (what it is doing), Prompt (what went to the model), Stats (what it retried for) and Replaced (the last reply a retry replaced). |
 | panelHome | float | Where that panel goes. `float` is a small box over the chat you can move and resize, and where you leave it is remembered. `drawer` puts it in Lumiverse's own side panel, which never covers the reply you are reading. A Lumiverse with no side panel for extensions gets the box, and the Log says so. Shown only while `liveLog` is on. |

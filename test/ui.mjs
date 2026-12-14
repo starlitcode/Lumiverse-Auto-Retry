@@ -636,6 +636,64 @@ for (const [label, before, after] of [
   check(`${label}: no console errors`, errors.length === 0, errors);
 }
 
+console.log("\nShow help hides every hint");
+{
+  // Off, no "?" and no line of help shows in the settings, with every
+  // section open. The lines close over several frames, or at once with
+  // Reduce motion. On again, they come back. At a phone width and a laptop
+  // width.
+  const seen = () => {
+    const shown = (n) => !!n.getClientRects().length && getComputedStyle(n).visibility !== "hidden" && n.getBoundingClientRect().height > 0.5;
+    return {
+      q: [...document.querySelectorAll("#modal button[data-ar-hint]")].filter(shown).length,
+      help: [...document.querySelectorAll("#modal [data-ar-help]")].filter(shown).length,
+    };
+  };
+  for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+    for (const still of [false, true]) {
+      const where = label + (still ? ", Reduce motion on" : "");
+      await inPanel(browser, { viewport, touch, settings: { liveLog: false, reduceMotion: still } }, async (page) => {
+        await page.evaluate(() => { for (const h of document.querySelectorAll("[data-ar-sechead]")) if (h.getAttribute("aria-expanded") === "false") h.click(); });
+        await page.waitForTimeout(600);
+        const before = await page.evaluate(seen);
+        check(where + ": with Show help on, there are \"?\" buttons and help lines to hide", before.q > 10 && before.help > 3, JSON.stringify(before));
+        const sw = page.locator('[data-ar-row="showHelp"] input[type="checkbox"]');
+        check(where + ": the switch is in the settings", (await sw.count()) === 1);
+        if (!(await sw.count())) return;
+        // One line of help that is drawn, watched frame by frame as it closes.
+        await page.evaluate(() => {
+          const one = [...document.querySelectorAll("#modal [data-ar-help]")].find((n) => n.getBoundingClientRect().height > 4);
+          if (one) { one.setAttribute("data-watch", "1"); one.scrollIntoView({ block: "center" }); }
+        });
+        const watch = page.locator("[data-watch]").evaluate((el) => {
+          const out = [];
+          const t0 = performance.now();
+          return new Promise((r) => {
+            const step = () => {
+              out.push(Math.round(el.getBoundingClientRect().height * 10) / 10);
+              if (performance.now() - t0 < 500) requestAnimationFrame(step);
+              else r(out);
+            };
+            requestAnimationFrame(step);
+          });
+        });
+        await sw.evaluate((el) => el.click());
+        const heights = await watch;
+        await page.waitForTimeout(400);
+        const between = heights.filter((h, i) => i > 0 && h > 0.5 && h < heights[0] - 0.5).length;
+        if (still) check(where + ": a line of help goes at once", between === 0, heights.join(","));
+        else check(where + ": a line of help closes over several frames", between >= 3, heights.join(","));
+        const after = await page.evaluate(seen);
+        check(where + ": with Show help off, no \"?\" and no help line shows", after.q === 0 && after.help === 0, JSON.stringify(after));
+        await sw.evaluate((el) => el.click());
+        await page.waitForTimeout(500);
+        const back = await page.evaluate(seen);
+        check(where + ": on again, they all come back", back.q === before.q && back.help === before.help, JSON.stringify({ before, back }));
+      });
+    }
+  }
+}
+
 console.log("\nno pressed button is cut off");
 {
   // A pressed button goes down 2 pixels. One at the bottom edge of a box

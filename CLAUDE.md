@@ -163,6 +163,11 @@ shown in Lumiverse.
   The one exception is `docs/safety.md` in Auto Retry, which uses them.
 - Comments describe the code as it is and why. They are not change notes.
 - A hint under a field is one line, two at most. Detail goes in `docs/`.
+- Text that only explains a part is help, and **Show help** hides it. It
+  goes through `helpNote` in Auto Refine, `sectionDesc` or a field's hint in
+  Auto Retry, and `hint` in Auto Foley. A warning, a status line or an empty
+  list is not help: it uses `note` in Auto Refine or `plainNote` in Auto
+  Foley, which always show.
 - Write plainly and literally, for readers with a learning disability,
   dyslexia or autism: short sentences, one idea each, steps and bullets over long
   paragraphs. No figurative words such as "quietly", "hammers" or "breathes".

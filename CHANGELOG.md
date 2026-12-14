@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.36.0
+
+_2026-12-13_
+
+### Added
+
+- **Show help.** A switch in the settings, beside **Reduce motion**. It is on by default. Off hides every **?**, the description it opens, and every line that only explains a part, for people who already know what each part does. Warnings and status lines still show. The help closes and opens smoothly, and at once with **Reduce motion** on.
+
+---
+
 ## 5.35.0
 
 _2026-12-13_
