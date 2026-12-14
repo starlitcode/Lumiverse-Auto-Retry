@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.37.1
+
+_2026-12-14_
+
+### Changed
+
+- **A calmer message after Save and Reset.** The message that answers **Save** and **Reset…**, such as "These settings are already saved. Nothing changed.", is now only as wide as its words and centered above the buttons. Its color is closer to the window's own, with a thin accent edge, so it no longer lights up the window.
+
+---
+
 ## 5.37.0
 
 _2026-12-14_

@@ -258,7 +258,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.37.0";
+const VERSION = "5.37.1";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -18045,17 +18045,17 @@ export function setup(ctx: Ctx, opts?: any) {
     // by tag and text, which is how a check ends up passing over nothing.
     status.setAttribute("data-ar-save-status", "");
     status.setAttribute("role", "status");
-    // Tinted with the theme's accent color, with an accent border, so it
-    // stands out from the cards around it on any theme. The tint sits on the
-    // window's own solid color, so nothing behind it shows through.
+    // As wide as its words, up to the row's width, and centered just above
+    // the buttons. The window's own solid color with a light accent tint and
+    // an accent edge sets it apart without lighting up the window. Nothing
+    // behind it shows through.
     status.style.cssText =
-      "position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:1;box-sizing:border-box;padding:8px 12px;" +
-      "border-radius:var(--lumiverse-radius-md,10px);border:1px solid var(--lumiverse-primary,rgb(147,112,219));" +
+      "position:absolute;left:0;right:0;margin:0 auto;bottom:calc(100% + 6px);z-index:1;box-sizing:border-box;width:max-content;max-width:100%;text-align:center;padding:6px 12px;" +
+      "border-radius:var(--lumiverse-radius-md,10px);border:1px solid var(--lumiverse-primary-050,rgba(147,112,219,.5));" +
       "background-color:var(--lumiverse-bg,rgb(24,20,34));" +
-      "background-image:linear-gradient(var(--lumiverse-primary-020,rgba(147,112,219,.2)),var(--lumiverse-primary-020,rgba(147,112,219,.2)))," +
-      "linear-gradient(var(--lumiverse-primary-020,rgba(147,112,219,.2)),var(--lumiverse-primary-020,rgba(147,112,219,.2)));" +
+      "background-image:linear-gradient(var(--lumiverse-primary-010,rgba(147,112,219,.1)),var(--lumiverse-primary-010,rgba(147,112,219,.1)));" +
       "box-shadow:var(--lumiverse-shadow-md,0 8px 24px rgba(0,0,0,.4));font-size:12px;line-height:1.4;" +
-      "color:var(--lumiverse-text,#eee);pointer-events:none;" +
+      "color:var(--lumiverse-text,#eee);pointer-events:none;overflow-wrap:anywhere;" +
       "opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s";
     let statusGone = 0;
     // Drawn here rather than by sayLine, since it floats over the cards.
@@ -18063,13 +18063,15 @@ export function setup(ctx: Ctx, opts?: any) {
       clearTimeout(statusGone);
       if (text) {
         status.textContent = text;
-        // Its right edge where the cards' is, short of the list's scroll bar
-        // where a theme shows one, so the bar stays in view while the message
-        // shows.
+        // Centered over the cards, short of the list's scroll bar where a
+        // theme shows one, so the bar stays in view while the message shows.
         // The sections sit one pixel in from each side, from the list's
-        // padding less their -1px margin.
+        // padding less their -1px margin. With both sides set and its width
+        // fitted to its words, the auto margins center it.
+        const bar = Math.max(0, scroller.offsetWidth - scroller.clientWidth) + 1;
         status.style.left = "1px";
-        status.style.right = Math.max(0, scroller.offsetWidth - scroller.clientWidth) + 1 + "px";
+        status.style.right = bar + "px";
+        status.style.maxWidth = "calc(100% - " + (bar + 1) + "px)";
         status.style.transition = "opacity .18s ease,transform .18s ease,visibility 0s";
         status.style.visibility = "visible";
         status.style.opacity = "1";

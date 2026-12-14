@@ -16563,10 +16563,11 @@ for (const [label, w, h, touch] of [["small phone", 360, 640, true], ["phone", 3
   check(label + ": no console errors", errors.length === 0, errors);
 }
 
-// The message above the buttons is tinted with the theme's accent, so it
-// stands out from the section cards, and stops where they stop, so the list's
-// scroll bar stays in view. The colors are read from what is drawn.
-console.log("\nSave's message stands out from the cards and leaves the scroll bar in view");
+// The message above the buttons is as wide as its words and centered over the
+// cards. Its fill stays close to the cards' color, so it does not light up the
+// window, and its accent edge sets it apart. It stays short of the list's
+// scroll bar. The colors are read from what is drawn.
+console.log("\nSave's message is calm, centered, and leaves the scroll bar in view");
 for (const [label, w, h, touch] of [["phone", 390, 844, true], ["laptop", 1280, 900, false]]) {
   const body =
     '<div style="position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center">' +
@@ -16598,7 +16599,7 @@ for (const [label, w, h, touch] of [["phone", 390, 844, true], ["laptop", 1280, 
       );
       const lr = list.getBoundingClientRect();
       return {
-        note: { left: note.left, right: note.right, top: note.top },
+        note: { left: note.left, right: note.right, top: note.top, height: note.height },
         card: card && { left: card.left, right: card.right, top: card.top },
         barLeft: lr.left + list.clientLeft + list.clientWidth,
         hasBar: list.offsetWidth - list.clientWidth > 0,
@@ -16609,12 +16610,27 @@ for (const [label, w, h, touch] of [["phone", 390, 844, true], ["laptop", 1280, 
       const px = decodePixels(buf);
       return px && px[0];
     };
-    const noteInk = await at(geo.note.left + 5, geo.note.top + 3);
+    // The edge is read by drawing the message twice, once with its edge
+    // turned off, and counting the pixels that differ.
+    const clip = await page.evaluate(() => {
+      const r = document.querySelector("[data-ar-save-status]").getBoundingClientRect();
+      return { x: Math.floor(r.left) - 2, y: Math.floor(r.top) - 2, width: Math.ceil(r.width) + 4, height: Math.ceil(r.height) + 4 };
+    });
+    const withEdge = decodePixels(await page.screenshot({ clip }));
+    await page.evaluate(() => { document.querySelector("[data-ar-save-status]").style.borderColor = "transparent"; });
+    const noEdge = decodePixels(await page.screenshot({ clip }));
+    await page.evaluate(() => { document.querySelector("[data-ar-save-status]").style.borderColor = ""; });
+    let edgeDiff = 0;
+    for (let i = 0; i < Math.min(withEdge.length, noEdge.length); i++) {
+      const a = withEdge[i], b = noEdge[i];
+      if (Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b)) >= 20) edgeDiff++;
+    }
+    const noteInk = await at(geo.note.left + 6, geo.note.top + geo.note.height / 2);
     const cardInk = geo.card ? await at(geo.card.left + 5, geo.card.top + 3) : null;
     const textInk = await page.evaluate(() => getComputedStyle(document.querySelector("[data-ar-save-status]")).color);
-    return { geo, noteInk, cardInk, textInk };
+    return { geo, noteInk, cardInk, textInk, edgeDiff, perimeter: 2 * (clip.width + clip.height) };
   });
-  const { geo, noteInk, cardInk, textInk } = out;
+  const { geo, noteInk, cardInk, textInk, edgeDiff, perimeter } = out;
   const diff = noteInk && cardInk ? Math.max(Math.abs(noteInk.r - cardInk.r), Math.abs(noteInk.g - cardInk.g), Math.abs(noteInk.b - cardInk.b)) : 0;
   const lum = (c) => {
     const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -16624,9 +16640,14 @@ for (const [label, w, h, touch] of [["phone", 390, 844, true], ["laptop", 1280, 
   const tp = tm ? tm[1].split(",").map((x) => parseFloat(x)) : [0, 0, 0];
   const text = { r: tp[0], g: tp[1], b: tp[2] };
   const ratio = noteInk ? (Math.max(lum(text), lum(noteInk)) + 0.05) / (Math.min(lum(text), lum(noteInk)) + 0.05) : 0;
-  check(label + ": the message is a clearly different color from the cards", diff >= 20, { noteInk, cardInk, diff });
+  check(label + ": its fill stays close to the cards' color, so it does not light up the window", diff < 20, { noteInk, cardInk, diff });
+  check(label + ": its accent edge is drawn all the way around", edgeDiff >= perimeter * 0.6, { edgeDiff, perimeter });
   check(label + ": and its words read clearly on it", ratio >= 4.5, { textInk, noteInk, ratio: Math.round(ratio * 10) / 10 });
-  check(label + ": it ends where the cards end", !!geo.card && Math.abs(geo.note.right - geo.card.right) <= 1, geo);
+  const usable = geo.card && Math.min(geo.card.right, geo.barLeft);
+  check(label + ": it is centered over the cards",
+    !!geo.card && Math.abs((geo.note.left + geo.note.right) / 2 - (geo.card.left + usable) / 2) <= 1.5, geo);
+  // On a phone this message fills the row, so its width is read on a laptop.
+  if (label === "laptop") check(label + ": it is only as wide as its words", !!geo.card && geo.note.right - geo.note.left < usable - geo.card.left - 20, geo);
   check(label + ": and the list's scroll bar stays in view beside it",
     geo.hasBar && geo.note.right <= geo.barLeft + 0.5, geo);
   check(label + ": no console errors", errors.length === 0, errors);
