@@ -12589,7 +12589,7 @@ export function setup(ctx, opts) {
                     "[data-ar-askhelp]{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:3px 10px;" +
                     "border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));border-radius:999px;font-size:12px;text-decoration:none;" +
                     "color:var(--lumiverse-text-muted,rgba(255,255,255,.65))}" +
-                    "[data-ar-askhelp]:hover{color:var(--lumiverse-text,rgba(255,255,255,.9));border-color:var(--lumiverse-border-hover,rgba(255,255,255,.25))}" +
+                    "@media (hover:hover){[data-ar-askhelp]:hover{color:var(--lumiverse-text,rgba(255,255,255,.9));border-color:var(--lumiverse-border-hover,rgba(255,255,255,.25))}}" +
                     "[data-ar-askhelp]:focus-visible{outline:2px solid var(--lumiverse-primary,#8b5cf6);outline-offset:2px}" +
                     "button[data-ar-btn]{min-height:36px;padding:8px 14px;" +
                     "border-radius:var(--lumiverse-radius,8px);cursor:pointer;" +
