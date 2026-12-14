@@ -195,6 +195,14 @@ shown in Lumiverse.
   stays, even when it is long.
 - Every host call and every outside call handles failure and says what went
   wrong in words a user understands.
+- Docs are for people who are not programmers. A technical word, such as
+  token, selector or proxy, is said in plain words, or explained in a few
+  words where it first appears on a page.
+- `docs/questions.md`, **Questions people ask**, holds a short answer to each
+  question people ask most, with a link to the detail. When the owner passes
+  on a question from a user, its answer goes there too. The README links it
+  near the top and first under **Start here**. The panel's **Questions**
+  link opens it, and shows with **Show help** on or off.
 
 ## The changelog
 

@@ -12,11 +12,11 @@ This page explains what Auto Retry can reach, what it keeps, and what it cannot 
 
 ## What it can reach, and why
 
-It asks Lumiverse for six permissions. All six are privileged: on a shared server, each one does nothing until an admin approves it. None is needed for the extension to start.
+It asks Lumiverse for six permissions. On a server shared by several accounts, each one does nothing until an admin approves it. None is needed for the extension to start.
 
 | Permission | What it is for | Without it |
 | --- | --- | --- |
-| `generation` | Seeing replies start, stream and end, in your browser and on the server. Reading your list of connections: the thinking markers saved on one, and, for **Fit the wait to the model**, its address and thinking level. | It cannot see replies at all. This is the one it needs. |
+| `generation` | Seeing replies start, come in and end, in your browser and on the server. Reading your list of connections: the thinking markers saved on one, and, for **Fit the wait to the model**, its address and thinking level. | It cannot see replies at all. This is the one it needs. |
 | `ui_panels` | The floating on/off button, and the on-screen panel when it floats over the chat. It gives screen space, not access to your data. | Everything works, with no floating button. A panel in the sidebar drawer needs no permission. |
 | `chats` | Asking which chat you are looking at. On a server shared by several accounts, checking that a chat the panel names is on your account before it is read, written or given a retry note. Reading which connection a chat is set to, for **Fit the wait to the model**. With **Several tries at once** on, also reading whether a chat is a group chat, and which connection and model it is set to. | Everything works. **Turn off here** waits to be told which chat you are in. With **Several tries at once** on, a try after an error that came before any text presses the retry button instead. A chat the panel names cannot be checked to be yours. |
 | `characters` | Turning a chat's card id into a name, so the panel can say who a chat is with. It reads one card, for the chat you are in. In a group chat, reading the name of the character a failed reply was for, to find their button in the member bar. | Everything works. The panel says "This chat" instead of a name. In a group chat, a character with an alternate name falls back to regenerate. |
@@ -33,10 +33,10 @@ It asks Lumiverse for six permissions. All six are privileged: on a shared serve
 
 Behind those permissions it uses these Lumiverse features and nothing else:
 
-- seeing replies start, stream and end
+- seeing replies start, come in and end
 - asking which chat is open
 - reading the name on one character card
-- counting the tokens in a prompt
+- counting how long a prompt is, in tokens (the small pieces of text a model reads)
 - reading your list of connections
 - reading its own settings
 - saving its own settings
@@ -90,8 +90,8 @@ Two things will never change: the extension will not make network calls of its o
 What it reads, and for how long:
 
 - **Each reply**, to run its checks. It does not keep a copy.
-- **The text of a reply while it streams**, because some versions of Lumiverse do not include the finished reply when it ends. This copy is dropped when the reply ends or is stopped.
-- **The reply on screen when a reply starts.** It keeps only a fingerprint: a length and a number worked out from the characters. That is enough to tell if it changed, and useless for anything else. It is dropped when the reply ends.
+- **The text of a reply while it comes in**, because some versions of Lumiverse do not include the finished reply when it ends. This copy is dropped when the reply ends or is stopped.
+- **The reply on screen when a reply starts.** It keeps only a length and a number worked out from the characters. That is enough to tell if it changed, and useless for anything else. It is dropped when the reply ends.
 - **The address in your browser**, to check one thing: does it still contain the id of the chat you are in. The answer is yes or no. The address is never sent anywhere. The browser keeps only where a chat id sits in the address: its place, and the part of the address just before it. It keeps no chat id and no whole address.
 
 ## What it keeps
@@ -146,7 +146,7 @@ Nothing here leaves your device by itself. The risk is only in what you copy and
 
 ## Checking any of this yourself
 
-Lumiverse loads two files, named in `spindle.json`: `dist/frontend.js` and `dist/backend.js`. They are readable code, not minified or bundled. What you read is what runs. If you are checking this extension, or pointing a scanner at it, those two files are all of it.
+Lumiverse loads two files, named in `spindle.json`: `dist/frontend.js` and `dist/backend.js`. They are readable code, written out in full, not shortened or packed together. What you read is what runs. If you are checking this extension, or pointing a scanner at it, those two files are all of it.
 
 The rest of the repo is for working on the extension and never reaches your browser:
 

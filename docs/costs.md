@@ -10,8 +10,8 @@
 
 ## What is free
 
-- Every check on a reply: errors, empty replies, a stream that stalls, refusals, a reply cut off, thinking stuck in a loop. See [How detection works](detection.md).
-- The retry notes. They are text added to the next try, so they add a few tokens to it, but they are not a call of their own.
+- Every check on a reply: errors, empty replies, a reply that stops coming in, refusals, a reply cut off, thinking stuck in a loop. See [When it retries](detection.md).
+- The retry notes. A note is text added to the next try. It makes that try a little longer, so it may cost a little more, but it is not a new reply of its own.
 - The Log, Debug info, the floating button, and the switches.
 
 ## What asks for a new reply
@@ -23,7 +23,7 @@
 | **Several tries at once** | From the second try on, with it switched on. Off by default. | 1 for each reply sent at once. See [What it costs](tries-at-once.md#what-it-costs). |
 | **Retry with a note** | You press it | 1 |
 
-A provider that turns a call away, such as a rate limit, usually does not bill for it. A reply that comes back and fails a check, such as a refusal, is billed by most providers, since the model wrote it.
+A provider that turns a request away, such as when you sent too many requests too fast, usually does not bill for it. A reply that comes back and fails a check, such as a refusal, is billed by most providers, since the model wrote it.
 
 ## The most one message can cost
 

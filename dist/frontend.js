@@ -252,7 +252,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.36.0";
+const VERSION = "5.37.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -273,6 +273,12 @@ function sameSettings(a, b) {
 // The addresses the extension points at. Pinned to the released branch rather
 // than to a tag, so an old install still opens the page as it stands today.
 const SAFETY_URL = "https://github.com/starlitcode/Lumiverse-Auto-Retry/blob/stable/docs/safety.md";
+// The page of answers to the questions people ask most.
+const QUESTIONS_URL = "https://github.com/starlitcode/Lumiverse-Auto-Retry/blob/stable/docs/questions.md";
+// A book with a question mark, for the link to that page.
+const GUIDE_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/>' +
+    '<path d="M10.3 7.6a2 2 0 0 1 3.8.8c0 1.3-1.9 1.6-1.9 2.8"/><path d="M12.2 14h.01"/></svg>';
 // A link in the panel's own colors. Names are linked rather than printed as
 // bare addresses, which read as noise and cannot be followed on a phone.
 function linkTo(url, text) {
@@ -12580,6 +12586,11 @@ export function setup(ctx, opts) {
                     // set on each button, where the contrast repairs can reach them.
                     // Only the hover color and the key motion move. Nothing here animates
                     // filter, which would put each button on its own compositing layer.
+                    "[data-ar-askhelp]{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:3px 10px;" +
+                    "border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));border-radius:999px;font-size:12px;text-decoration:none;" +
+                    "color:var(--lumiverse-text-muted,rgba(255,255,255,.65))}" +
+                    "[data-ar-askhelp]:hover{color:var(--lumiverse-text,rgba(255,255,255,.9));border-color:var(--lumiverse-border-hover,rgba(255,255,255,.25))}" +
+                    "[data-ar-askhelp]:focus-visible{outline:2px solid var(--lumiverse-primary,#8b5cf6);outline-offset:2px}" +
                     "button[data-ar-btn]{min-height:36px;padding:8px 14px;" +
                     "border-radius:var(--lumiverse-radius,8px);cursor:pointer;" +
                     "font:13px var(--lumiverse-font-family,system-ui);box-shadow:" + KEY_EDGE + ";" +
@@ -18510,7 +18521,24 @@ export function setup(ctx, opts) {
         };
         searchBox = search;
         search.addEventListener("input", runSearch);
-        searchWrap.appendChild(search);
+        // The search box, with the link to the questions people ask beside it.
+        // Always shown, help or not, so the answers are one tap away before
+        // anyone asks for help.
+        const searchRow = document.createElement("div");
+        searchRow.style.cssText = "display:flex;gap:8px;align-items:center;min-width:0";
+        search.style.flex = "1 1 auto";
+        search.style.minWidth = "0";
+        const ask = document.createElement("a");
+        ask.setAttribute("data-ar-askhelp", "1");
+        ask.href = QUESTIONS_URL;
+        ask.target = "_blank";
+        ask.rel = "noopener";
+        ask.title = "Questions people ask, on GitHub";
+        ask.setAttribute("aria-label", "Questions people ask, on GitHub");
+        ask.innerHTML = GUIDE_ICON + "<span>Questions</span>";
+        searchRow.appendChild(search);
+        searchRow.appendChild(ask);
+        searchWrap.appendChild(searchRow);
         searchWrap.appendChild(searchNote);
         // Auto Retry can be switched off from the floating button or the Extras
         // menu without opening this panel, so someone can arrive here with it off
