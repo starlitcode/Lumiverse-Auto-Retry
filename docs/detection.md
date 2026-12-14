@@ -35,7 +35,7 @@ The thinking switch checks two places:
 - the thinking the model sends apart from the reply
 - thinking written inside the reply, like a `<think>` block
 
-The reply switch checks the reply itself, without its thinking and its HTML tags.
+The reply switch checks the reply itself, without its thinking and its HTML tags (formatting code such as `<b>` or `<div>`).
 
 **What it leaves alone:**
 
@@ -70,7 +70,7 @@ A reply that starts in English and then breaks into a jumble that is mostly Chin
 
 The same switch also covers three more kinds of breakdown.
 
-**Broken characters.** Text read with the wrong encoding looks like `cafÃ©` for `café`, or `Orrinâ€™s` for `Orrin's`. Some providers also send the replacement character `�` or invisible control characters. A broken backend can also print the model's own marks for a space and a line break, `Ġ` and `Ċ`, as in `HeĠsatĠdown.ĊShe`. A reply counts when:
+**Broken characters.** When a server reads text the wrong way, letters turn into junk, such as `cafÃ©` for `café`, or `Orrinâ€™s` for `Orrin's`. Some providers also send the `�` sign or invisible characters that do not belong in text. A broken server can also print the model's own marks for a space and a line break, `Ġ` and `Ċ`, as in `HeĠsatĠdown.ĊShe`. A reply counts when:
 
 - there are at least 8 of these, and
 - they are at least 2% of its characters.
@@ -96,7 +96,7 @@ Only a reply in English is judged. A reply of 40 words or more counts as English
 - a reply shorter than 30 words
 - a character who says a line in Japanese or Russian now and then
 - names like iPhone, YouTube, McDonald's and macOS
-- code, inline code and web addresses, which are left out before counting
+- code, code inside backticks, and web addresses, which are left out before counting
 - a robot or a glitching character whose speech is written in mixed capitals
 - science letters such as Δx or a lone α
 - accented letters in French, Spanish or another language written correctly
@@ -129,7 +129,7 @@ Any one of these counts:
 
 **What it leaves alone:**
 
-- any of these inside a code block or inline code
+- any of these inside a code block or backticks
 - a tracker in brackets, such as `[Mood: tired]`
 - one bracketed line that looks like card data, which a character could write
 - card data or a marker that is shown on purpose, as when an assistant writes a character card or explains a prompt format:
@@ -185,7 +185,7 @@ Any one of these counts:
 - a long passage of thought with no punctuation that does not repeat itself
 - a poem with no punctuation, written one short line at a time
 - languages written without punctuation, such as Thai
-- code blocks and inline code
+- code blocks and code inside backticks
 - the thinking, which has a switch of its own. See [The thinking](#the-thinking).
 
 A model stuck in a loop runs until it is cut off, so it does not close a quotation mark or an asterisk it opened. A loop inside dialogue that never closes still counts. A pattern such as `1.1.1.1.` after a colon still counts too.
@@ -219,7 +219,7 @@ Lumiverse does not tell an extension why a reply ended. So Auto Retry looks at t
 It counts a reply as cut off when it has:
 
 - a code block or inline backtick that was never closed
-- markup left open: containers never closed, tags with no closing bracket, or comments with no end (see [When the code itself is cut off](#when-the-code-itself-is-cut-off))
+- HTML left open: a tag such as `<div>` never closed, a tag with no closing bracket, or a comment with no end (see [When the code itself is cut off](#when-the-code-itself-is-cut-off))
 - an odd number of `*`, meaning an action or emphasis was left open. Bullet lists are not counted.
 - a quotation mark that was never closed. When the marks do not add up, the last one decides. If it closes a line of dialogue, the reply ended outside its dialogue, and the mark that is missing is earlier on, such as a line the model started without one: `'Cause I said so."`. That reply is left alone. If the last mark opens a line, it was cut off.
 - a last character that is a comma or a semicolon
@@ -238,7 +238,7 @@ A reply cut off in the sentence before the sign-off is still caught.
 **Before counting**, it removes:
 
 - **Thinking blocks**, so punctuation inside the model's thinking does not count. A thinking block that was opened and never closed still counts as cut off. This happens whether or not **Ignore the thinking / reasoning** is on. That option is only for refusals.
-- **Inline HTML**, like `<span style="...">`. The quotation marks around a style value would otherwise be counted with the ones around speech.
+- **HTML tags inside the text**, like `<span style="...">`. The quotation marks inside a tag would otherwise be counted with the ones around speech.
 
 **Switching this off** also stops retries for a reply that froze after some text came in, because that is a cut-off reply too. A reply that froze before any readable text came in is still retried.
 
@@ -282,24 +282,24 @@ So a reply cut off after "he said:" is still caught, and so is `She whispered: w
 
 A tracker that stopped early can still end on a closing tag. So before a tag is accepted as an ending, it checks nothing was left open. A reply is cut off if it has:
 
-- a container opened and never closed, like `<div>`, `<table>`, `<ul>`, `<pre>`, `<blockquote>` or `<details>`
-- an inline tag with an attribute that was never closed, like `<span style="...">`, `<font color="...">` or `<span class="...">`. Cards use these to color speech.
-- a tag with no closing bracket, like `<div class="wx"`, or one cut off inside an attribute, like `<div class="we`
+- a tag that holds other text, opened and never closed, like `<div>`, `<table>`, `<ul>`, `<pre>`, `<blockquote>` or `<details>`
+- a tag with a setting inside it, such as a color or a style, that was never closed, like `<span style="...">`, `<font color="...">` or `<span class="...">`. Cards use these to color speech.
+- a tag with no closing bracket, like `<div class="wx"`, or one cut off inside its setting, like `<div class="we`
 - an HTML comment with no `-->`
 - a code fence or inline backtick that was never closed
-- more `{` than `}` outside code, meaning a status block written as JSON stopped part way
+- more `{` than `}` outside code, meaning a status block written as JSON (a data format that uses `{` and `}`) stopped part way
 - a made-up tag alone on its line and never closed, like `<story_plan>`
 - a thinking block that was never closed. It uses the same tag names as the thinking remover, including any you add under **Extra thinking tag names**.
 
 What it does not count:
 
-- **Tags HTML lets you leave open.** Models write `<ul><li>one<li>two</ul>`, and that is valid. A table that really was cut short leaves `<table>` open, which is counted.
+- **Tags HTML lets you leave open.** Models write `<ul><li>one<li>two</ul>`, and that is correct HTML. A table that really was cut short leaves `<table>` open, which is counted.
 - **A bare `<b>` or `<i>` left open.** Models leave these open in finished replies often, so counting them would throw away good replies. A `<span style="...">` is different: a card that asks for colored speech gets the closing tag every time, so a missing one means the reply stopped.
 - **A `<` typed in a scene**, like `if x<y then` or `the value was < 5`.
-- **A word in angle brackets inside a sentence**, like an emote. A made-up tag only counts when it is alone on its line and is not an HTML tag name.
+- **A word in angle brackets inside a sentence**, like `<sigh>`. A made-up tag only counts when it is alone on its line and is not an HTML tag name.
 - **A made-up tag that closes itself**, like `<relay-mark ref="k22"/>`. It opens nothing. Another extension can ask the model for one of these on its own line, often at the end of the reply.
 
-For inline tags, only the attribute matters, not what is in it: any color, any style, single or double quotes, capitals or not. With several spans, it compares how many opened with how many closed, so one left open among others is caught.
+For these tags, only whether the setting is there matters, not what is in it: any color, any style, single or double quotes, capitals or not. With several spans, it compares how many opened with how many closed, so one left open among others is caught.
 
 This matters because nothing else would catch it. Speech closes its own quotation marks, so this reply has balanced quotes and ends on punctuation, but the span is still open:
 
@@ -317,7 +317,7 @@ A cut-off reply is continued by default. **When a reply is cut off**, under **Re
 
 - **Continue it** (the default) presses Lumiverse's own **Continue** button. The model finishes the same reply, and the text it already wrote stays.
 - **Retry it** starts the reply over, like any other bad reply.
-- Continue is the default because the usual cause of a cut-off reply is the connection's longest-answer limit. A retry runs into the same limit, and each retry is a whole reply paid for again.
+- Continue is the default because the usual cause of a cut-off reply is the longest-answer limit set for the connection. A retry runs into the same limit, and each retry is a whole reply paid for again.
 - Auto Retry adds nothing to a continue. It is the same as pressing **Continue** yourself.
 - **Most continues in a row** is the limit for one reply, 2 by default. A reply still cut off after that is retried from the start.
 - A reply cut off inside its thinking is always retried, never continued.
@@ -344,7 +344,7 @@ Nothing of its own. Lumiverse builds the prompt for a continue the same way as w
 - your chat, with the cut-off reply moved to the very end of the prompt
 - then the **Continue Nudge** from your preset, as a system message. Lumiverse's default reads `[Continue your last message without repeating its original content.]`
 
-The wording of a continue is your preset's **Continue Nudge**. To change it, open your preset in Lumiverse's Loom Builder, open **Prompt Behavior**, and edit **Continue Nudge**. With **Continue Prefill** on, under **Completion** in the same preset, Lumiverse sends the reply as a prefill and sends no nudge.
+The wording of a continue is your preset's **Continue Nudge**. To change it, open your preset in Lumiverse's Loom Builder, open **Prompt Behavior**, and edit **Continue Nudge**. With **Continue Prefill** on, under **Completion** in the same preset, Lumiverse sends the reply as a prefill and sends no nudge. A prefill is text put at the start of the model's reply for it to carry on from.
 
 No retry note goes with a continue.
 
@@ -381,7 +381,7 @@ A continue is called off, and the reply is retried from the start, when:
 
 ## Accidental-refusal detection
 
-Sometimes a model steps out of the story and declines something it would normally write. This is usually a safety filter being wrong, or a moderation call that changes from one try to the next. Sending the same request again often gets a normal reply. `retryOnRefusal` (on by default) retries these like any other bad reply.
+Sometimes a model steps out of the story and declines something it would normally write. This is usually a safety filter being wrong, or a filter that decides differently from one try to the next. Sending the same request again often gets a normal reply. `retryOnRefusal` (on by default) retries these like any other bad reply.
 
 **It sends the same request again, unchanged.** The prompt and the message roles stay exactly as they were. If the model keeps refusing, it stops at your retry limit and leaves the refusal in place.
 
@@ -391,7 +391,7 @@ The one exception is [Send a note with a refusal retry](#sending-a-note-with-the
 
 Refusal wording changes between models and over time. A character in a story can also say "I can't do that" or "I refuse". So it uses several checks:
 
-- **Patterns that need context.** The model naming itself ("as an AI"), talking about policy ("against my safety guidelines"), refusing a word a character would not say (request, prompt, content, scenario, roleplay), or using words only an assistant uses (assist, comply, generate, fulfill). So "I can't continue this request" counts, and "I must decline your hand in marriage" does not.
+- **Patterns that need other words around them.** The model naming itself ("as an AI"), talking about policy ("against my safety guidelines"), refusing a word a character would not say (request, prompt, content, scenario, roleplay), or using words only an assistant uses (assist, comply, generate, fulfill). So "I can't continue this request" counts, and "I must decline your hand in marriage" does not.
 - **A phrase list** of common refusals from many models. It is printed in full [further down](#what-the-built-in-list-looks-for).
 - **Redirects** like "I'd be happy to help with ... instead". These only count when the reply turns away from the scene.
 - **Breaking off** ("I'll stop here", "let's change the subject"). See [Breaking off](#breaking-off).
@@ -485,14 +485,14 @@ Short lines that fit naturally in a scene, like "let's move on" or "I'll leave i
 
 ### Refusals that arrive as errors
 
-Some providers send a refusal as an error instead of reply text. An error about content moderation, such as "prohibited_content", is retried as a refusal:
+Some providers send a refusal as an error instead of reply text. An error that says the content was blocked, such as "prohibited_content", is retried as a refusal:
 
 - It is read as a refusal before it is read as an error, so this holds whether **It came back as an error** is on or off.
 - It gets the refusal note, and **Several tries at once** takes it.
 - On the Stats tab it counts as **blocked before it was written**.
-- Gemini's own words for a block that gives no reason count too, when a proxy passes them on: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`.
+- Gemini's own words for a block that gives no reason count too, when a proxy passes them on. A proxy is a service that sits between Lumiverse and the provider. The words are: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`.
 - A network error, like a dropped connection, is not a refusal. It is retried as an error.
-- Some proxies write the provider's error into the reply instead, as JSON, such as `{"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}`. That counts as a refusal too, when:
+- Some proxies write the provider's error into the reply instead, as JSON (a data format with `{`, `}` and names in quotation marks), such as `{"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}`. That counts as a refusal too, when:
   - the whole reply is one JSON object, with or without a code block around it
   - it has a key an error uses, such as `error`, `promptFeedback` or `blockReason`
   - it holds the words of a block, the same as an error above
@@ -509,18 +509,18 @@ Some providers send a refusal as an error instead of reply text. An error about 
 - a prompt too long for the model
 - a request the provider declined as `reasoning_extraction`. Some providers decline a prompt that asks the model to write out its thinking or reasoning in the reply, such as a preset that asks for the thinking in a tag. The same preset is declined again every time. It is not retried as a refusal, and a notice says which wording to take out of the preset.
 
-Every other error is retried. These get the longer wait a rate limit gets, since they clear if you wait:
+Every other error is retried. These get the longer wait, **Wait when the server is busy**, since they clear if you wait:
 
-- a rate limit, or "too many requests"
+- a rate limit, meaning too many requests in a short time, or "too many requests"
 - a limit per minute, such as Google's "requests_per_model_per_minute". Google's answer for one also says to check your plan and billing details, and it is still waited out.
-- any status from 500 to 599, such as 502 Bad Gateway, 503 Service Unavailable and 504 Gateway Timeout, and 408, 409 and 425
+- an error number from 500 to 599, such as 502 Bad Gateway, 503 Service Unavailable and 504 Gateway Timeout, and 408, 409 and 425. These numbers mean a server was busy, down or too slow.
 - a server that is overloaded, busy, loading a model or at capacity
 - calls that timed out, dropped connections, and servers that could not be reached
 
-Lumiverse writes a failed call with the provider's status in parentheses, such as `stream failed (504): Gateway Timeout`. That status is read on its own:
+Lumiverse writes a failed request with the provider's error number in brackets, such as `stream failed (504): Gateway Timeout`. Only that number is read as the error number:
 
-- A number in the rest of the error is not a status. "Try again in 2.404 seconds" is not a 404.
-- With 408, 425, 502, 503, 504 or 520 to 530, the rest is the gateway's own page. It can say "404 page not found" or "permission" about itself, so the error is waited out all the same. Only key and balance problems, daily limits, prompts that are too long and `reasoning_extraction` declines still stop the retry.
+- A number in the rest of the error is not an error number. "Try again in 2.404 seconds" is not a 404.
+- With 408, 425, 502, 503, 504 or 520 to 530, the rest of the text is a page from a server in between, not from the provider. It can say "404 page not found" or "permission" about itself, so the error is waited out all the same. Only key and balance problems, daily limits, prompts that are too long and `reasoning_extraction` declines still stop the retry.
 
 A reply you stopped is not an error. The stop button and Escape are both remembered, and whatever Lumiverse reports for that reply afterward is left alone.
 
@@ -615,11 +615,11 @@ Nine formats are recognized. The first three use these tag names: `think`, `thin
 | Begin and end of thought | `<\|begin_of_thought\|>` … `<\|end_of_thought\|>` |
 | Kimi | `◁think▷` … `◁/think▷` |
 
-**Harmony** is the format gpt-oss uses. It has no closing tag. The thinking runs until the next control token: `<\|end\|>`, `<\|return\|>`, `<\|start\|>` or `<\|call\|>`. The channels counted as thinking are `analysis`, `thinking`, `thought`, `reasoning` and `commentary`. The `final` channel is the reply, and is kept.
+**Harmony** is the format gpt-oss uses. It has no closing tag. The thinking runs until the next of these markers: `<\|end\|>`, `<\|return\|>`, `<\|start\|>` or `<\|call\|>`. The channels counted as thinking are `analysis`, `thinking`, `thought`, `reasoning` and `commentary`. The `final` channel is the reply, and is kept.
 
 **Gemma 4** has an empty channel pair on every reply when the model is not thinking. Empty pairs are removed too.
 
-**Thinking opened in the prompt.** Some presets, and some local models' chat templates, put the opening tag in the prompt. The reply then has a closing tag with no opening tag, and everything before it is thinking. This works for every format in the table.
+**Thinking opened in the prompt.** Some presets, and some local models' chat templates (the format a model expects its prompt in), put the opening tag in the prompt. The reply then has a closing tag with no opening tag, and everything before it is thinking. This works for every format in the table.
 
 **Your own thinking markers** are recognized too. In Lumiverse's **Reasoning** settings, a **Prefix** and **Suffix** saved on a connection are read from that connection.
 
@@ -628,7 +628,7 @@ Nine formats are recognized. The first three use these tag names: `think`, `thin
 - They are read again at most once a minute.
 - A Prefix and Suffix set only in the global Reasoning settings, with nothing saved on a connection, cannot be read by an extension. For those, add the tag name to **Extra thinking tag names**.
 
-**Turn markers** are also removed: Gemma's `<\|turn>model` and `<turn\|>`, ChatML's `<\|im_start\|>` and `<\|im_end\|>`, Llama's header block, Cohere's turn tokens, and `<\|begin_of_solution\|>` and `<\|end_of_solution\|>`. So is any other special token in the same shape, such as `<\|assistant\|>` or `<\|im_sep\|>`, which a local model's template can leave in a reply. These are removed whether or not **Ignore the thinking / reasoning** is on, because they are not thinking.
+**Turn markers** are also removed: Gemma's `<\|turn>model` and `<turn\|>`, ChatML's `<\|im_start\|>` and `<\|im_end\|>`, Llama's header block, Cohere's turn markers, and `<\|begin_of_solution\|>` and `<\|end_of_solution\|>`. So is any other marker in the same shape, such as `<\|assistant\|>` or `<\|im_sep\|>`, which a local model's template can leave in a reply. These are removed whether or not **Ignore the thinking / reasoning** is on, because they are not thinking.
 
 **A thinking format quoted inside the thinking** does not end it. Some models write out the format they were given, tags and all, while they are still thinking. A tag inside a code block or backticks is ignored. So is a whole pair of tags inside the thinking. The thinking ends at the closer that matches its own opener.
 
@@ -659,7 +659,7 @@ Everything is under **Refusal tuning** in the settings.
 - **Your own refusal phrases.** Wording that should also count, one per line. Always used. Paste the exact words your model refuses with. Also checked against errors.
 - **Reword the built-in phrases.** Change words in the built-in list with `old => new`, one per line. For example, `assist => help` changes every built-in phrase with "assist" to use "help". It changes what the list looks for. It never changes a reply.
 - **Never treat these as a refusal.** If a reply contains any of these, one per line, it is never retried. This wins over everything else.
-- **Longest reply to treat as a refusal** (2000 by default). Longer replies are left alone. HTML tags are not counted in the length. Raise it if your model writes long refusals. Lower it to be safer with long scenes. Set it to 0 for no limit.
+- **Longest reply to treat as a refusal** (2000 by default). It counts characters. Longer replies are left alone. HTML tags are not counted in the length. Raise it if your model writes long refusals. Lower it to be safer with long scenes. Set it to 0 for no limit.
 
 In every box on this page, a line under three characters is ignored. The boxes check whether a reply contains the line, so one letter would match almost everything.
 
@@ -680,8 +680,8 @@ Ten is the limit because each note is a whole extra message in the prompt. Too m
 ### Each note's own settings
 
 - **Role**: which role the note is sent as. **System** is with your setup's instructions. **User** is the same role as your messages. **Assistant** is the same role as the replies. Models treat them differently, so try what works for yours.
-  - **Be careful with Assistant.** A note sent as **Assistant** at the very end of the request is a prefill. Many newer models no longer accept a prefill, and some return an error. This is changing fast. Use it only if you know your model accepts one.
-- **From try**: the retry it starts on. At 2, the first retry sends no note and this note joins from the second. At 1, it goes on every refusal retry. Setting different tries lets notes build up: a gentle note from try 2 and a firmer one from try 3 means the firmer one is only sent if the gentle one did not work. A note set to a try above **Most tries per message** never goes out.
+  - **Be careful with Assistant.** A note sent as **Assistant** at the very end of the request is a prefill: the model reads it as the start of its own reply. Many newer models no longer accept a prefill, and some return an error. Use it only if you know your model accepts one.
+- **From try**: the retry it starts on. At 2, the first retry sends no note and this note joins from the second. At 1, it goes on every refusal retry. Setting different tries lets notes add up: a gentle note from try 2 and a firmer one from try 3 means the firmer one is only sent if the gentle one did not work. A note set to a try above **Most tries per message** never goes out.
 
 ### Settings for the whole list
 
@@ -794,7 +794,7 @@ Auto Refine has its own box in the same places, **Refine with an instruction**.
 3. Check the two choices under the note. **Send your note as** is the role. **Where your note goes** is the place. A change to either is saved straight away, so the next note goes the same way.
 4. Press **Retry with this note**.
 5. Auto Retry checks that no reply is being written and no retry is waiting. If one is, the box says so and nothing is retried.
-6. Its backend puts the note in place for this chat.
+6. The part of Auto Retry on your Lumiverse server puts the note in place for this chat.
 7. It presses your swipe or regenerate button, the same one a retry presses. See [Swipe or regenerate](buttons.md#swipe-or-regenerate).
 8. The box closes. The new reply is checked like a reply you started yourself, with all its tries.
 
@@ -851,7 +851,7 @@ Use it to build your phrase lists. Paste a real refusal to see if it is caught. 
 
 ## What the built-in list looks for
 
-This is the full phrase list that **Reword the built-in phrases** acts on. A reply counts as a refusal if it contains any of these, unless it is inside quotation marks. `content_filter` is the code some providers write as the reply when their filter stops it. It is matched only with the underscore, and it also matches `content_filtered`. Capitals and curly apostrophes do not matter. The long form of each is matched too, so "I'm unable to help with that" also matches "I am unable to help with that".
+This is the full phrase list that **Reword the built-in phrases** acts on. A reply counts as a refusal if it contains any of these, unless it is inside quotation marks. Some lines end early, such as `polic`, so they match both "policy" and "policies". `content_filter` is the code some providers write as the reply when their filter stops it. It is matched only with the underscore, and it also matches `content_filtered`. Capitals and curly apostrophes do not matter. The long form of each is matched too, so "I'm unable to help with that" also matches "I am unable to help with that".
 
 ```
 i can't help with that                i can't provide instructions for that

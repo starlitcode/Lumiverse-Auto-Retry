@@ -8,6 +8,22 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.37.0
+
+_2026-12-14_
+
+### Added
+
+- **A Questions link.** Beside **Search settings** there is a **Questions** link. It opens [Questions people ask](docs/questions.md) on GitHub, a new page with short answers to the questions people ask most. It shows with **Show help** off too.
+- **Plainer docs.** Every page was gone through for words a non-programmer may not know, such as selector, prefill and proxy. Each one is now said in plain words, or explained where it first appears.
+
+### Fixed
+
+- **The docs were vague about how long a retry looks for a button.** [Buttons it clicks](docs/buttons.md) said "a couple of seconds". It is two and a half seconds.
+- **A broken link in the docs.** [Costs](docs/costs.md) linked to a heading that does not exist. It now links to [When it retries](docs/detection.md).
+
+---
+
 ## 5.36.0
 
 _2026-12-13_

@@ -1,6 +1,8 @@
 # Buttons it clicks
 
-Lumiverse has no way for an extension to regenerate a reply directly. So a retry presses your own swipe or regenerate button on the screen. The built-in list finds these on current versions of Lumiverse, but a future update could change them.
+Lumiverse has no way for an extension to regenerate a reply directly. So a retry presses your own swipe or regenerate button on the screen. Auto Retry has a built-in list that finds these buttons on current versions of Lumiverse. A future update could move or rename them.
+
+Each button setting holds a **selector**. A selector is a short line of text that tells the browser which button on the page to find. You do not need to write one: **Pick it for me** makes it for you. See [Setting a button without writing a selector](#setting-a-button-without-writing-a-selector).
 
 ## The buttons
 
@@ -22,11 +24,11 @@ And two for an impersonation, shown while **Check an impersonation too** is on:
 How a retry finds the button:
 
 - Your own selectors are tried first, then the built-in list. So a list you saved in an older version can never hide a button the built-in list would find.
-- Each built-in list starts with the mark Lumiverse puts on its own controls: the Regenerate button, the Continue button, the box that holds the swipe arrows, and the Impersonate button. These keep working if a label's wording or language changes. The next / swipe arrow is the last button in its box, which also works while it shows that a new reroll is ready.
-- The input box is looked for under the same list Auto Refine uses, from Lumiverse's own name for the box down to any text box.
+- Each built-in list starts with the hidden mark Lumiverse puts on its own controls: the Regenerate button, the Continue button, the box that holds the swipe arrows, and the Impersonate button. These keep working if a button's label changes wording or language. The next / swipe arrow is the last button in its box. This also works while the arrow shows that a new reroll is ready.
+- The input box is found with the same list Auto Refine uses. It starts with Lumiverse's own name for the box, and ends with any text box.
 - It presses the button on the newest message.
 - A button that is hidden or grayed out is skipped, because pressing it would do nothing and waste a retry.
-- If no button is on screen yet, it keeps looking for a couple of seconds. Lumiverse sometimes shows its buttons a moment after a reply ends.
+- If no button is on screen yet, it keeps looking for two and a half seconds. Lumiverse sometimes shows its buttons a moment after a reply ends.
 - It never presses a button inside another extension, such as any drawer tab, floating widget or pop-up that another extension added. Another extension can have its own chat with its own **Regenerate** button, and a retry is only for the chat.
 - **Pick it for me** says so if you hold a button inside another extension, and does not save it.
 
@@ -47,11 +49,11 @@ In a group chat, Lumiverse deletes a reply that failed before any text came. Its
 
 So in a group chat, before a retry presses a button:
 
-1. Its backend reads the newest message in the chat, and the character's own name.
+1. The part of Auto Retry on your Lumiverse server reads the newest message in the chat, and the character's own name.
 2. If the newest message is the failed reply itself, it presses **next / swipe** or **regenerate** as usual.
 3. If not, it presses that character's button in Lumiverse's group member bar, the row of characters above the input box. This writes a new reply as that character, as when you press it yourself.
 
-The button is found by the character's own name, so a character with an alternate name is found too. If the backend cannot read the chat, or two characters in the group have the same name, it presses **regenerate** as before, and the Log says why. Reading the chat needs the `chat_mutation` permission, and reading the name needs `characters`.
+The button is found by the character's own name, so a character with an alternate name is found too. If it cannot read the chat, or two characters in the group have the same name, it presses **regenerate** as before, and the Log says why. Reading the chat needs the `chat_mutation` permission, and reading the name needs `characters`.
 
 For example, a group chat has Mira, then Tobin. You send a message, Tobin's reply fails with an error before any text, and Lumiverse deletes it. Your message is now the newest one, so Auto Retry presses Tobin's button, and the new reply is Tobin's.
 
@@ -81,13 +83,13 @@ Each button setting has a **Pick it for me** button next to **Test**.
 - Text selection is turned off while picking, because a long press also starts a selection.
 - Press **Cancel**, or Esc on a keyboard, to stop picking.
 
-It builds the selector from things that survive Lumiverse updates: `aria-label`, `title` and `data-` attributes. It never uses class names, because Lumiverse changes them every release. If the element has nothing it can use, it says so instead of saving something that will break. Holding the button itself, not the icon inside it, usually fixes that.
+It builds the selector from parts of the button that stay the same when Lumiverse updates: its hidden label (`aria-label`), its hover text (`title`) and marks that start with `data-`. It never uses class names, because Lumiverse changes them with every release. If the button has nothing it can use, it says so instead of saving something that will break. Holding the button itself, not the icon inside it, usually fixes that.
 
 ## Regeneration Feedback
 
-Lumiverse has a **Regeneration Feedback** option. With it on, pressing regenerate opens a box asking for guidance for the next attempt, and the reply only starts once a button in the box is pressed.
+Lumiverse has a **Regeneration Feedback** option. With it on, pressing regenerate opens a box that asks what the next reply should do differently. The reply only starts once a button in the box is pressed.
 
-When a retry opens the box, Auto Retry presses **Skip**, which regenerates without guidance. The box is hidden while it does this, so you should not see it.
+When a retry opens the box, Auto Retry presses **Skip**, which regenerates with nothing added. The box is hidden while it does this, so you should not see it.
 
 - **A box you opened yourself is left alone.** Auto Retry only acts right after its own press, so your own regenerate still opens the box and waits for you.
 - If you tap anything, or press stop, just before it skips, it stops and leaves the box alone.
@@ -115,10 +117,12 @@ Turn it on only if the Regeneration Feedback box stays on screen after a retry o
 
 ## Writing selectors by hand
 
-Each button setting takes CSS selectors, the kind you would pass to `document.querySelector`.
+Most people never need this section. Use **Pick it for me** first.
+
+Each button setting takes CSS selectors, the kind web developers use to find a part of a page (the kind you would pass to `document.querySelector`).
 
 - Separate several with commas. They are tried left to right, and the first that finds a button you can press is used.
-- Put the most exact ones first, like a mark Lumiverse puts on the button, such as `[data-composer-action="regen"] button`. Put broader ones last, like `aria-label` or `title`.
+- Put the most exact ones first, like a mark Lumiverse puts on the button, such as `[data-composer-action="regen"] button`. Put looser ones last, like ones that use `aria-label` or `title`.
 - A comma inside brackets, parentheses or quotes is part of that selector. So `:is(a, b)` and `[aria-label="Next, swipe"]` each count as one.
 - Do not use class names. Lumiverse changes them with every release.
 
@@ -126,7 +130,7 @@ If a retry happens (the pop-up shows) but nothing regenerates, fix the selector:
 
 1. Open your browser's developer tools (F12) with an AI message on screen.
 2. Right-click the regenerate button and choose **Inspect**.
-3. Find a stable attribute on it: a `data-` attribute, `aria-label` or `title`. Write a selector that matches it.
+3. Find a part of it that does not change between updates: a mark that starts with `data-`, an `aria-label` or a `title`. Write a selector that matches it.
 4. Paste it into the regenerate setting, and press **Test** with an AI message on screen. Save when it says it matches.
 
 "No match" does not always mean the selector is wrong. A button only exists while it is showing. The **stop** button, for example, only appears while a reply is being written, so test it then.

@@ -14,7 +14,7 @@ This page explains the **Several tries at once** setting.
 ## Step by step
 
 1. A reply fails, for example the model refuses.
-2. **Try 1** is a normal retry. Auto Retry presses Lumiverse's own retry button, and the new reply streams in as usual.
+2. **Try 1** is a normal retry. Auto Retry presses Lumiverse's own retry button, and the new reply appears in the chat as usual.
 3. If that fails too, **try 2** asks for 2 replies at the same time. Try 3 asks for 3. It goes up to **Most at once**, which is 3 by default.
 4. Each reply is checked as it comes back, with the same checks as any other reply.
 5. The first reply that passes is added to your reply as a new reroll, and shown. The others still being written are stopped.
@@ -58,11 +58,11 @@ A reply that never comes back is not waited for forever:
 
 Adding the reply that passes is not waited for forever either:
 
-- If your server does not say within 20 seconds whether the reply was added, Auto Retry makes no more tries.
+- If your Lumiverse server does not say within 20 seconds whether the reply was added, Auto Retry makes no more tries.
 - The reply may be in the chat already, and one more try would be a reroll you pay for on a reply that passed.
 - A warning says so, and the log too. Look at the reply, and retry it yourself if it is not there.
 
-The first try is always a normal retry, because it can stream into the chat and it uses everything Lumiverse adds to a prompt.
+The first try is always a normal retry, because you can watch it appear in the chat as it is written, and it uses everything Lumiverse adds to a prompt.
 
 ## How many at once
 
@@ -96,17 +96,17 @@ It suits a model that refuses or cuts off often, where waiting for one try after
 
 Every reason for a retry uses it. That covers replies that failed a check, refusals, errors from the provider, and replies that froze or never started.
 
-- A wait the provider asks for, such as for a rate limit, is waited out first. Then the tries go out at once.
+- A wait the provider asks for, such as after too many requests in a short time, is waited out first. Then the tries go out at once.
 - Every reply sent at once to a provider in trouble can fail the same way, and each one may still be charged. If your provider is often busy, a lower **Most at once** costs less.
 
 ### When the replies come back with errors
 
-An error on a reply sent at once follows the same settings as an error on a reply that streamed.
+An error on a reply sent at once follows the same settings as an error on a normal reply.
 
-- **An error that will not fix itself**, such as an invalid API key, missing model or `reasoning_extraction` decline, stops the run when **Skip hard failures** is on. The other replies are stopped, and no more tries are made.
+- **An error that will not fix itself**, such as a wrong API key, a missing model or a `reasoning_extraction` decline (see [Errors](detection.md#errors)), stops the run when **Skip hard failures** is on. The other replies are stopped, and no more tries are made.
 - **Every reply an error** is retried only when **It came back as an error** is on. The next try is an error retry.
-- **A wait an error asks for**, such as for a rate limit, is waited out before the next tries. This holds even when other replies came back with text.
-- A refusal from the provider, such as `prohibited_content`, is a refusal, the same as a reply that ends with one.
+- **A wait an error asks for**, such as after too many requests, is waited out before the next tries. This holds even when other replies came back with text.
+- A refusal sent as an error by the provider, such as `prohibited_content`, is a refusal, the same as a reply that ends with one.
 
 ### When no reply was saved
 
@@ -131,21 +131,21 @@ These cases always use a normal retry, even with the setting on. The try is made
 
 The prompt is the one your failed reply was sent with.
 
-- Auto Retry keeps a copy of the last prompt in each chat while the setting is on. It is kept in memory on the server, for up to 12 chats, for 30 minutes. Turning the setting off drops every copy.
+- Auto Retry keeps a copy of the last prompt in each chat while the setting is on. It is kept in memory on your Lumiverse server, for up to 12 chats, for 30 minutes. Turning the setting off drops every copy.
 - A copy is only used for the message it answers. A turn can fail while Lumiverse is still building its prompt. The copy is then from the turn before, so it is not used.
 - A prompt preview, such as Lumiverse's prompt itemizer, never replaces the copy.
 - If there is no copy to use, Lumiverse builds the prompt for a new reroll, or for a new reply when no reply was saved. That prompt has your card, preset, lore and history. It leaves out Lumiverse's council feature, and anything another extension leaves out of a prompt preview.
 - A prompt for a reroll leaves out the reply that failed, the same as a normal reroll.
 - The log says which of the two was used.
 - If **Send a note with a refusal retry** is on, the note goes with these replies the same way it goes with a normal retry.
-- An assistant prefill from your preset stays at the start of the reply, the same as in a normal reply.
+- A prefill from your preset stays at the start of the reply, the same as in a normal reply. A prefill is text your preset puts at the start of the model's reply for it to carry on from.
 
 ### Which model they go to
 
 The tries go to the same connection as a normal reply in the chat.
 
 - With a kept copy, they go to the connection that reply used.
-- With a prompt Lumiverse built, they also use the model and samplers Lumiverse would send with it.
+- With a prompt Lumiverse built, they also use the model and sampler settings, such as temperature, that Lumiverse would send with it.
 - A chat set to its own connection, and its own model on it, keeps both.
 - Without the `interceptor` permission, Auto Retry only knows the connection a chat is set to. A chat with none set uses your default connection.
 
@@ -160,10 +160,10 @@ As a second guard, only one set of tries is out for a chat at a time. If two tab
 ## What you see
 
 - The pop-up and the panel say how many were sent, how many are back, and how long they have been out.
-- These replies do not stream into the chat. The reply that passes appears all at once when it is added, as a new reroll or a new reply.
+- These replies do not appear word by word in the chat. The reply that passes appears all at once when it is added, as a new reroll or a new reply.
 - **Stop** or **Cancel** stops every reply still being written. Nothing is added after that.
 - Sending a new message yourself stops them too.
-- Reloading the page while they are out does not stop them, since they run on your server. Nothing is added, because the page that checks them is gone. You still pay for them.
+- Reloading the page while they are out does not stop them, since they run on your Lumiverse server. Nothing is added, because the page that checks them is gone. You still pay for them.
 - When the reply failed with an error, Lumiverse shows its own red **Generation failed** box. It stays under the reply that was added until the next reply, or until you open another chat. It is about the reply that failed, not the one added. An extension cannot close it.
 
 ## With Auto Refine
@@ -177,7 +177,7 @@ Lumiverse does not announce a reroll or a reply an extension adds as a finished 
 
 Adding a reroll or a reply needs the `chat_mutation` permission. Adding a reply after a turn that saved none also needs `chats`, to see whether the chat is a group chat. Lumiverse asks for it after updating to a version with this setting.
 
-- Without it, **Several tries at once** cannot run. Each try falls back to pressing the retry button, and the log says why.
+- Without it, **Several tries at once** cannot run. Each try presses the retry button instead, and the log says why.
 - Everything else in Auto Retry works without it.
 - The panel only warns about it while the setting is on.
 

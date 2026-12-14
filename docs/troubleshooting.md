@@ -1,10 +1,10 @@
 # Reporting a bug
 
-This page covers the debug report you can paste into a bug report, the on-screen panel for watching the extension work, and some common questions.
+This page covers the debug report you can paste into a bug report, the on-screen panel for watching the extension work, and fixes for common problems. For short answers, see [Questions people ask](questions.md) first.
 
 ## If it seems to do nothing
 
-Check the top of the settings panel first. A permission that was never granted causes no error: the events the extension listens for never arrive, so it looks installed and working.
+Check the top of the settings panel first. If Lumiverse never gave the extension a permission, there is no error. Lumiverse never tells the extension that a reply started or ended. So it looks installed and working, but does nothing.
 
 - When a permission is missing, the panel says which one and what it stops.
 - If you refused one on purpose, press the × on its note to hide it until you reload.
@@ -21,14 +21,14 @@ Check the top of the settings panel first. A permission that was never granted c
 
 Nothing leaves your device until you paste it somewhere.
 
-- **The first two lines** are always included. They name the version of the panel and the version of the backend. These only differ if you updated without reloading the tab.
+- **The first two lines** are always included. They name the version of the part in your browser and the version of the part on your Lumiverse server. These only differ if you updated without reloading the tab.
 - **The parts** are **Your settings**, **Buttons and selectors**, **Permissions, browser and screen**, and **Session totals and recent activity**. Each covers everything in that part.
 - **Your settings** lists every setting you changed, by its name in the panel and in the code, with its default beside it. A default that is empty says "empty". Every other setting is at its default for your version.
 - **Session totals** count replies that came back fine, retries, messages it gave up on, and retries by reason, since the page loaded. So "it retries too much" becomes "ninety retries, all for a cut-off reply".
 - **The activity timeline** is the last forty things it did, in your own time, and says which kind of line each one is.
 - **Several tries at once, last run** shows up when the setting is on. It says how many tries were sent, which prompt and connection they used, and how the run ended.
 - **Lumiverse's version** is near the top, when your Lumiverse says what it is.
-- **Secure page** says whether the page is on `https` or opened on the same device that Lumiverse runs on, such as a phone running Lumiverse itself. Some browser features only work on a secure page. It never shows the address or the port.
+- **Secure page** says whether the page address starts with `https`, or is opened on the same device that Lumiverse runs on, such as a phone running Lumiverse itself. Some browser features only work on a secure page. It never shows the address.
 - **The time** at the top is your own time, with your time zone.
 
 ## It retried a reply you wanted to keep
@@ -38,23 +38,23 @@ Open the on-screen panel and go to the **Replaced** tab. The reply it threw away
 To stop it happening again, look at the reason. Each has its own switch under **When to count a reply as bad**:
 
 - **cut off** or **stalled**: turn off **It cut off mid-sentence**. It covers both.
-- **one character over and over**: turn off **It was one character over and over**. It only fires when one character is most of the reply.
+- **one character over and over**: turn off **It was one character over and over**. It only catches a reply when one character is most of it.
 - **thinking was one character over and over**: turn off **Its thinking was one character over and over**. The reply may have looked fine, and it is kept on the **Replaced** tab.
-- **garbled**: turn off **It was garbled**. It only fires on many broken words or characters, or a long switch to another alphabet that runs to the end.
+- **garbled**: turn off **It was garbled**. It only catches many broken words or characters, or a long switch to another alphabet that runs to the end.
 - **thinking was garbled** or **thinking got stuck repeating**: turn off **Its thinking was garbled** or **Its thinking got stuck repeating**. The reply may have looked fine, and it is kept on the **Replaced** tab.
-- **leaked the prompt's format**: turn off **It leaked the prompt's format**. It only fires on markers no story uses, such as `[/INST]`, outside code.
-- **stuck repeating or rambling**: turn off **It got stuck repeating or rambling**. It only fires when the repeats or the run-on reach the end of the reply, or when a few sentences are said again and again.
+- **leaked the prompt's format**: turn off **It leaked the prompt's format**. It only catches markers no story uses, such as `[/INST]`, outside code.
+- **stuck repeating or rambling**: turn off **It got stuck repeating or rambling**. It only catches repeats or text with no punctuation that reach the end of the reply, or a few sentences said again and again.
 - **short**: turn off **It was very short**, or lower **What counts as "very short"**.
 - **looks like an accidental refusal**, **broke off rather than declining**, **left the scene to offer support** or **blocked before it was written**: see [When it retries](detection.md). Adding the wording it caught to **Never treat these as a refusal** is usually the quickest fix.
-- **empty**, **cut off mid-reasoning** or **thinking only, no reply**: turn off **It came back blank**, which covers all three. First check your model is not being cut short by a token limit.
+- **empty**, **cut off mid-reasoning** or **thinking only, no reply**: turn off **It came back blank**, which covers all three. First check that your connection's longest-answer setting in Lumiverse is not cutting the model short.
 
-The **Stats** tab counts the reasons over the whole session, so you can see which check keeps firing.
+The **Stats** tab counts the reasons since the page loaded, so you can see which check keeps catching replies.
 
 **Impersonate is only checked when you press its button.** It writes your own turn into the input box. With **Check an impersonation too** on, an impersonation you start with the **Impersonate** button is tried again for errors, refusals, blank turns, broken text or a clear cut-off, such as a quote left open. It is never tried again just for being short or for ending without punctuation. One started from a menu, with a shortcut or in another tab is left alone. If the retry cannot find the button or the input box, set them under [Buttons it clicks](buttons.md). See [Impersonations](detection.md#impersonations).
 
 ## It called a reply stuck after you came back to the tab
 
-A tab in the background can miss Lumiverse's events completely. So the extension could wait for a first word that had already arrived. Two things prevent a wrong retry here, and neither needs setting:
+A tab in the background can miss Lumiverse's messages about a reply completely. So the extension could wait for a first word that had already arrived. Two things prevent a wrong retry here, and neither needs setting:
 
 - **It checks the page before acting.** If the reply on screen has changed since the generation started, words arrived, so it does not retry. It writes a line saying so. Another extension's own chat, and anything another extension puts inside a reply, such as a card, are not counted.
 - **Time the tab spent asleep does not count.** A background tab's timers are held back or frozen. When you come back, the wait starts again from that moment, and the panel says why.
@@ -81,7 +81,7 @@ How it knows which chat you are in:
 
 - Lumiverse can be asked which chat is open, but it answers with your account's most recent chat, not the page you are looking at. On the home screen, that is the chat you just left.
 - So Auto Retry also checks the address in your browser. While you are in a chat, the address contains its id. When it does not, you are somewhere else.
-- If your Lumiverse's addresses do not contain the chat id, it falls back to the last chat it saw you in.
+- If your Lumiverse's addresses do not contain the chat id, it uses the last chat it saw you in.
 
 **Turn off here** follows the same answer. Outside a chat it is grayed out and says **No chat is open**.
 
@@ -102,7 +102,7 @@ Turn on **Show the on-screen panel** under Basics to watch it work live. The row
 It has four tabs:
 
 - **Log** updates as replies arrive and retries happen.
-- **Prompt** shows the whole prompt that went to the model, with your retry notes marked where they were added. It needs the `interceptor` permission, and says so if it is empty.
+- **Prompt** shows the whole prompt that went to the model, with your retry notes marked where they were added. It needs the `interceptor` permission, which lets an extension read and add to a prompt. The tab says so if it is empty.
 - **Stats** shows what it has been doing and what it keeps retrying for, and says when it has paused itself after repeated failures.
 - **Replaced** shows the last reply a retry threw away in this chat.
 

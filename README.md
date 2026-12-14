@@ -6,11 +6,13 @@
 
 A Lumiverse extension. It re-runs an AI reply when it fails, comes back empty, stalls partway, or refuses by mistake. It finishes a reply that gets cut off mid-sentence. You do not have to catch it and press regenerate yourself.
 
+**Have a question?** Read [Questions people ask](docs/questions.md) first. Most questions are answered there.
+
 ## What it does
 
 It watches each reply and tries again when:
 
-- the provider sends back an error (by default it skips errors that will not go away, like a wrong API key)
+- the provider sends back an error (by default it skips errors that come back the same every time, like a wrong API key)
 - the reply comes back empty, including one that "thinks" but never writes anything
 - the reply is one character over and over, like `!!!!!!!!` (see [One character over and over](docs/detection.md#one-character-over-and-over))
 - the reply turns into a jumble of words from several languages run together, words with no spaces, or broken characters (see [Garbled replies](docs/detection.md#garbled-replies))
@@ -27,7 +29,7 @@ It watches each reply and tries again when:
 
 Also:
 
-- Every retry waits a little longer than the last, and longer again when the server says it is busy.
+- Each retry waits a little longer than the one before, and longer again when the server says it is busy.
 - All the reasons share one retry limit, so no reply is retried more than you allow, and it can never loop forever.
 - (optional, off by default) From the second try, it can ask for several replies at the same time and keep the first good one. See [Several tries at once](docs/tries-at-once.md).
 - A cut-off reply is finished with Lumiverse's own **Continue** by default, not written again. **When a reply is cut off** changes this. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
@@ -57,6 +59,7 @@ It works with no setup. Everything else is optional.
 
 **Start here**
 
+- [Questions people ask](docs/questions.md): short answers to the questions people ask most. Read this before asking for help
 - [All settings](docs/settings.md): every option with its default, the settings panel, and turning it off
 - [When it retries](docs/detection.md): every check that starts a retry, such as errors, blank replies, cut-off replies, repeats and refusals
 - [The on-screen panel](docs/settings.md#the-on-screen-panel): the log, the prompt viewer and the stats
@@ -65,9 +68,9 @@ It works with no setup. Everything else is optional.
 **Going further**
 
 - [Several tries at once](docs/tries-at-once.md): asking for several replies at the same time, and what it costs
-- [Buttons it clicks](docs/buttons.md): fixing the regenerate button, Regeneration Feedback, writing selectors
+- [Buttons it clicks](docs/buttons.md): what to do when a retry cannot find the regenerate button, and the Regeneration Feedback box
 - [Import and export](docs/import-export.md): moving your setup between devices
-- [Reporting a bug](docs/troubleshooting.md): the debug report and common questions
+- [Reporting a bug](docs/troubleshooting.md): the debug report, and fixes for common problems
 
 **About it**
 
@@ -78,12 +81,12 @@ It works with no setup. Everything else is optional.
 
 ## How it works
 
-- It listens to Lumiverse's own generation events. When a reply goes wrong, it presses your swipe or regenerate button to try again.
-- Pressing that button is the only part that depends on the page layout. If a Lumiverse update moves the buttons, [Buttons it clicks](docs/buttons.md) shows how to point it at the new ones.
-- A small backend keeps your settings with your account, not in one browser, and holds the retry note for the one reply it is meant for.
-- With **Several tries at once** on, the backend also asks Lumiverse to send the prompt to your model several times, and adds the reply that passes as a new reroll, or as a new reply when the failed turn saved none.
+- Lumiverse tells it when a reply starts and ends. When a reply goes wrong, it presses your swipe or regenerate button to try again.
+- Pressing that button is the only part that depends on how the page is laid out. If a Lumiverse update moves the buttons, [Buttons it clicks](docs/buttons.md) shows how to point it at the new ones.
+- A small part of it runs on your Lumiverse server, not in your browser. It keeps your settings with your account, and holds the retry note for the one reply it is meant for.
+- With **Several tries at once** on, that part also asks Lumiverse to send the prompt to your model several times. It adds the reply that passes as a new reroll, or as a new reply when the failed turn saved none.
 - It makes no network calls of its own. [Privacy](docs/privacy.md) covers the six permissions it asks for and what still works without each one.
-- The files Lumiverse loads are `dist/frontend.js` and `dist/backend.js`. They are plain, readable JavaScript. Nothing is minified. [Privacy](docs/privacy.md#checking-any-of-this-yourself) goes through the rest of the repo file by file.
+- The files Lumiverse loads are `dist/frontend.js` and `dist/backend.js`. They are plain JavaScript, written out in full, so anyone can read them. [Privacy](docs/privacy.md#checking-any-of-this-yourself) goes through the rest of the repo file by file.
 
 ## Help and feedback
 

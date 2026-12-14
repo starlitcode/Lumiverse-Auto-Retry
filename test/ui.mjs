@@ -636,6 +636,33 @@ for (const [label, before, after] of [
   check(`${label}: no console errors`, errors.length === 0, errors);
 }
 
+console.log("\nThe Questions link beside the search box");
+{
+  for (const help of [true, false]) for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+    const where = label + (help ? "" : ", Show help off");
+    await inPanel(browser, { viewport, touch, settings: { liveLog: false, showHelp: help } }, async (page) => {
+      const a = await page.evaluate(() => {
+        const e = document.querySelector("#modal [data-ar-askhelp]");
+        const box = document.querySelector("#modal input[type=search]");
+        if (!e || !box) return null;
+        const r = e.getBoundingClientRect();
+        const b = box.getBoundingClientRect();
+        const m = document.querySelector("#modal").getBoundingClientRect();
+        return {
+          href: e.getAttribute("href"), target: e.target, rel: e.rel, text: e.textContent.trim(), h: r.height, boxW: Math.round(b.width),
+          shown: r.width > 0 && getComputedStyle(e).visibility !== "hidden" && Number(getComputedStyle(e).opacity) > 0.9,
+          beside: r.left >= b.right - 0.5 && Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 6,
+          inside: r.right <= m.right + 0.5,
+        };
+      });
+      check(where + ": a Questions link to the questions page sits beside the search box, opened in a new tab", !!a && a.shown && a.text === "Questions" && /\/docs\/questions\.md$/.test(a.href) && a.target === "_blank" && /noopener/.test(a.rel) && a.beside && a.inside, JSON.stringify(a));
+      check(where + ": the search box keeps room to type", !!a && a.boxW >= 160, JSON.stringify(a));
+      if (touch) check(where + ": the link is at least 32 pixels high to tap", !!a && a.h >= 31.5, JSON.stringify(a));
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/retry-questions-" + label + ".png" });
+    });
+  }
+}
+
 console.log("\nShow help hides every hint");
 {
   // Off, no "?" and no line of help shows in the settings, with every
