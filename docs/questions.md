@@ -18,6 +18,12 @@ No. It works as soon as it is installed. Every setting is optional.
 
 More: [All settings](settings.md)
 
+**Does it work with my model or provider?**
+
+Yes. It reads each reply as Lumiverse shows it, so it does not depend on one model or provider. It started with a model that often cut replies short, but it checks every reply the same way.
+
+More: [When it retries](detection.md)
+
 **It is installed, but it does nothing.**
 
 Open the settings and look at the top. Lumiverse may not have given it a permission it needs, and that causes no error. The panel says which permission is missing and what it stops.
