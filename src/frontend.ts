@@ -258,7 +258,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.35.0";
+const VERSION = "5.36.0";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -493,6 +493,10 @@ const CONFIG = {
   // Nothing of Auto Retry's moves or fades. A device set to reduce motion
   // gets the same without this.
   reduceMotion: false,
+  // The help in the settings: the "?" beside each setting and the lines that
+  // say what a section or a part is for. Off, they are hidden. Warnings and
+  // status lines still show.
+  showHelp: true,
   toast: true,
   // A faint pattern behind the on-screen panel. Empty is plain.
   panelPattern: "",
@@ -948,6 +952,12 @@ const SCHEMA: Group[] = [
         label: "Reduce motion",
         type: "bool",
         hint: "Off by default. On, nothing in Auto Retry moves or fades. Your device's own reduce motion setting does the same.",
+      },
+      {
+        key: "showHelp",
+        label: "Show help",
+        type: "bool",
+        hint: "On by default. Off hides every ? and the lines that say what a part is for. Warnings still show.",
       },
       {
         key: "panelPattern",
@@ -9551,7 +9561,7 @@ export function setup(ctx: Ctx, opts?: any) {
       id: "notifications",
       label: "Panel and pop-up",
       keys: [
-        "reduceMotion", "toast", "liveLog", "panelHome", "panelPattern", "boxSolid",
+        "reduceMotion", "showHelp", "toast", "liveLog", "panelHome", "panelPattern", "boxSolid",
         "logReplies", "logRetries", "logAtOnce", "logNotes", "logSetup", "logProblems",
       ],
     },
@@ -11333,6 +11343,11 @@ export function setup(ctx: Ctx, opts?: any) {
     const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'>" + one(3, 3) + one(21, 21) + "</svg>";
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
   }
+  // Whether the help in the settings is shown. See showHelp.
+  function helpOn(): boolean {
+    return cfg.showHelp !== false;
+  }
+
   function markMotion() {
     if (typeof document === "undefined") return;
     try {
@@ -11456,6 +11471,10 @@ export function setup(ctx: Ctx, opts?: any) {
       }
       if (cfg.reduceMotion) document.documentElement.setAttribute("data-ar-still", "1");
       else document.documentElement.removeAttribute("data-ar-still");
+      // Hides every "?". The lines of help are closed by applyDeps, the same
+      // as rows under a switch.
+      if (helpOn()) document.documentElement.removeAttribute("data-ar-nohelp");
+      else document.documentElement.setAttribute("data-ar-nohelp", "1");
       const pattern = String(cfg.panelPattern || "");
       if (["diamonds", "stripes", "dots"].concat(SHAPE_PATTERNS).indexOf(pattern) >= 0)
         document.documentElement.setAttribute("data-ar-pattern", pattern);
@@ -12250,6 +12269,12 @@ export function setup(ctx: Ctx, opts?: any) {
         // over it. Each "?" sits right after the setting's name, so a hit area
         // reaching past the button would cover the name and the row around it.
         "button[data-ar-hint]{width:18px;height:18px;font-size:11px}" +
+        // With Show help off, each "?" fades out and keeps its place, so no
+        // row changes height or moves under the finger.
+        "html[data-ar-nohelp] button[data-ar-hint]{opacity:0;visibility:hidden;pointer-events:none;" +
+        "transition:border-color var(--lumiverse-transition-fast,150ms ease),opacity 150ms ease-out,visibility 0s linear 150ms!important}" +
+        "html[data-ar-still] button[data-ar-hint]{transition:none!important}" +
+        "@media (prefers-reduced-motion: reduce){button[data-ar-hint]{transition:none!important}}" +
         "@media (pointer:coarse){" +
         "button[data-ar-hint]{width:32px;height:32px;font-size:14px}}" +
         // Under a mouse, everything that can be pressed answers the pointer,
@@ -17067,6 +17092,8 @@ export function setup(ctx: Ctx, opts?: any) {
     // sets it back to.
     const depRows: Array<{ row: HTMLElement; groups: string[][] }> = [];
     const depSections: Array<{ sec: HTMLElement; needs: string[] }> = [];
+    // The lines of help, shown while Show help is on.
+    const helpRows: HTMLElement[] = [];
     // A row found by searching while the switch it hangs off is still off. The
     // row is shown, because refusing to find a setting that exists is the worse
     // answer, and this line says which switch would make it do something. Its
@@ -17174,6 +17201,11 @@ export function setup(ctx: Ctx, opts?: any) {
       // Ahead of the search guard: whether the master switch is off has nothing
       // to do with what is being searched for, and this must not go stale.
       syncMasterNote();
+      // Nor does the help. Its "?" buttons go with the attribute markMotion
+      // sets, and its lines open and close here.
+      markMotion();
+      if (!helpOn()) hideHint();
+      for (const n of helpRows) showsNow(n, helpOn());
       // So is the count on an All and None bar.
       for (const s of bulkSyncs) s();
       // A permission only one setting uses is missing from the moment that
@@ -17250,11 +17282,15 @@ export function setup(ctx: Ctx, opts?: any) {
     // The line under a heading. Pulled up by a few pixels only when it sits
     // directly under an open section's heading; inside a collapsed section's
     // body the gap is already right.
+    // A line of help: what a section or a part is for. It comes and goes
+    // with Show help, the same way a row under a switch does.
     function sectionDesc(text: string, tight: boolean): HTMLElement {
       const d = document.createElement("div");
       d.textContent = text;
       d.style.cssText =
         "font-size:12px;line-height:1.45;color:" + MUTED + (tight ? ";margin-top:-4px" : "");
+      d.setAttribute("data-ar-help", "1");
+      helpRows.push(d);
       return d;
     }
     function runHeading(text: string): HTMLElement {
@@ -18429,7 +18465,7 @@ export function setup(ctx: Ctx, opts?: any) {
         // then wrong, then correct. Measured on a light page with dark theme
         // variables, all twenty-five of them sat under the readable floor for
         // the length of the fade.
-        "transition:border-color var(--lumiverse-transition-fast,150ms ease)";
+        "transition:border-color var(--lumiverse-transition-fast,150ms ease),opacity 150ms ease-out,visibility 0s";
       const paint = (on: boolean) => {
         info.style.borderColor = on
           ? "var(--lumiverse-primary,rgba(147,112,219,.9))"
@@ -19288,6 +19324,8 @@ export function setup(ctx: Ctx, opts?: any) {
       "Tick the parts to put back to their defaults. Everything you leave unticked is kept exactly as it is. This fills the settings in behind this box without saving, so you can look first: press Save to keep it, or close the panel to discard it.";
     desc.style.cssText =
       "flex:none;font-size:12px;line-height:1.45;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+    // Help, so Show help off leaves it out.
+    if (!helpOn()) desc.style.display = "none";
 
     const list = document.createElement("div");
     list.style.cssText =
@@ -19702,6 +19740,8 @@ export function setup(ctx: Ctx, opts?: any) {
     desc.textContent =
       "Retries the newest reply in this chat once, with this note. The note is sent exactly as typed, with the role and in the place picked below. It is not written to your chat.";
     desc.style.cssText = "flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-text-muted,rgba(255,255,255,.7))";
+    // Help, so Show help off leaves it out.
+    if (!helpOn()) desc.style.display = "none";
     const ta = document.createElement("textarea");
     ta.value = noteDraft;
     ta.rows = 4;
@@ -20611,6 +20651,7 @@ export function setup(ctx: Ctx, opts?: any) {
     }
     try {
       document.documentElement.removeAttribute("data-ar-still");
+      document.documentElement.removeAttribute("data-ar-nohelp");
       document.documentElement.removeAttribute("data-ar-pattern");
       document.documentElement.style.removeProperty("--ar-box-layer");
     } catch (_) {}
