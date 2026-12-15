@@ -18526,6 +18526,9 @@ console.log("\na note in a built-in note set does not light up when tapped");
         // Chromium draws no cursor in a read-only box, so a screenshot here
         // cannot show one. Safari on a phone does draw it. So this reads the
         // color the cursor is drawn in, with the box's own text color back.
+        // A theme that colors the cursor in every box, marked important, as
+        // custom themes often do.
+        await page.addStyleTag({ content: "textarea,input{caret-color:#ff2fa0!important}" });
         const noCaret = await page.evaluate(() => {
           const ta = document.querySelector("#modal [data-probe]");
           ta.style.removeProperty("color");

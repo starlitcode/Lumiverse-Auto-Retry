@@ -15,6 +15,7 @@ _2026-12-14_
 ### Fixed
 
 - **Rows under a switch could close in one step.** On a busy phone, the rows under a switch, and the parts that open and close in the settings, sometimes ran part of the way and then vanished. They now close smoothly to the end.
+- **A cursor in a built-in note you cannot change.** A theme that colors the typing cursor in every box showed it in a note of a built-in note set. It shows no cursor now.
 
 ---
 
