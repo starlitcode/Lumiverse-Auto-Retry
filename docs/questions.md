@@ -116,6 +116,18 @@ Auto Retry presses that character's button in the group member bar when Lumivers
 
 More: [Group chats](buttons.md#group-chats)
 
+**Can I retry a reply myself, with a note for that one try?**
+
+Yes. Choose **Retry with a note**, type your note, and press **Retry with this note**. The note goes with that one retry and is not written to your chat. It is in the settings under **Basics**, in the floating button's menu, and in the **Extras** menu while its switch is on.
+
+More: [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand)
+
+**Is there a limit on how long a note can be?**
+
+No. A note has no character limit, and it is sent exactly as typed. One retry can carry up to 10 notes. A long note costs more on that retry, since a model charges for each word it is sent.
+
+More: [Sending a note with the retry](detection.md#sending-a-note-with-the-retry)
+
 ## Refusals
 
 **It missed a refusal.**
