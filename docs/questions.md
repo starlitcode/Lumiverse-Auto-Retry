@@ -222,7 +222,7 @@ More: [Saving](settings.md#saving)
 
 **I updated, but my settings did not get the new defaults.**
 
-A new default only applies to a new install. Settings you already saved keep their values. To take the new defaults, open **Reset…**, tick the part you want, then press **Save**.
+Settings you already saved keep their values. When a default changes and you are still on the old value, the settings show a line that says so, with **Take it** and **Keep mine**. A value you set yourself is never changed. To get every default back for one part, open **Reset…**, tick that part, then press **Save**.
 
 More: [After an update](settings.md#after-an-update) and [Resetting](settings.md#resetting)
 
