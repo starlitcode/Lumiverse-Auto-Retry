@@ -107,6 +107,13 @@ Two skills are available. Load them before starting work.
   as their id with `.bin`.
 - A new check has to be seen failing: break the rule it guards in `dist`, watch
   that check fail, then put `dist` back.
+- A timer kept beside `transitionend` as a backstop waits while the
+  transition still runs (`waitWhileMoving`). A busy phone starts a
+  transition late, so a timer counted from the moment the style was set
+  can fire mid-move, and the part snaps shut. A check for this blocks the
+  page for a moment after the tap, then reads the height every frame.
+- Nothing a person writes has a character limit: notes, phrases and
+  patterns are kept and sent whole.
 - `test/host-calls.test.ts` needs a `try {` within 60 lines above every
   `spindle.x.y(` call. Keep comments above the `try`, not between it and the call.
 - The built-in retry notes carry a mark worked out from their text. Changing
@@ -200,7 +207,8 @@ shown in Lumiverse.
   words where it first appears on a page.
 - `docs/questions.md`, **Questions people ask**, holds a short answer to each
   question people ask most, with a link to the detail. When the owner passes
-  on a question from a user, its answer goes there too. The README links it
+  on a question from a user, its answer goes there too. So does a question
+  the owner asks while working on it. The README links it
   near the top and first under **Start here**. The panel's **Questions**
   link opens it, and shows with **Show help** on or off.
 
