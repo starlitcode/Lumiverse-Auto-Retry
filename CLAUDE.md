@@ -211,7 +211,10 @@ shown in Lumiverse.
   the owner asks while working on it. A question about a problem that has
   been fixed comes out with the fix, along with any section that only
   explains it. Before a push to `stable`, read every answer against the
-  code, and fix or take out one that no longer matches. The README links it
+  code, and fix or take out one that no longer matches. A problem with one
+  cause and one fix is a question there. A problem with several causes to
+  check in order goes on a troubleshooting page, as Auto Retry's
+  `docs/troubleshooting.md` does. The README links it
   near the top and first under **Start here**. The panel's **Questions**
   link opens it, and shows with **Show help** on or off.
 
