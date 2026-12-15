@@ -663,6 +663,38 @@ console.log("\nThe Questions link beside the search box");
   }
 }
 
+console.log("\nrows under a switch close smoothly on a busy page");
+{
+  // A phone is often busy for a moment right after a tap. The close then
+  // starts late, and must still run to its end rather than jump shut when
+  // its backup timer comes due.
+  for (const busy of [0, 450, 650]) {
+    await inPanel(browser, { viewport: { width: 390, height: 760 }, touch: true, settings: { liveLog: false, retryOnRefusal: true } }, async (page) => {
+      await page.evaluate(() => { for (const h of document.querySelectorAll("[data-ar-sechead]")) if (h.getAttribute("aria-expanded") === "false") h.click(); });
+      await page.waitForTimeout(600);
+      const r = await page.evaluate(async (busy) => {
+        const box = document.querySelector('#modal [data-ar-row="retryOnRefusal"] input[type="checkbox"]');
+        const under = document.querySelector('#modal [data-ar-row="refusalExtraPhrases"]');
+        if (!box || !under || under.style.display === "none") return null;
+        box.scrollIntoView({ block: "center" });
+        await new Promise((d) => setTimeout(d, 300));
+        const hs = [];
+        box.addEventListener("change", () => { const e = performance.now() + busy; while (performance.now() < e) {} }, { once: true });
+        box.click();
+        const t0 = performance.now();
+        while (performance.now() - t0 < 1400) {
+          await new Promise((d) => requestAnimationFrame(d));
+          hs.push(under.isConnected && under.style.display !== "none" ? Math.round(under.getBoundingClientRect().height) : -1);
+        }
+        let snap = 0;
+        for (let i = 1; i < hs.length; i++) if (hs[i] === -1 && hs[i - 1] > 8) snap = hs[i - 1];
+        return { snap, frames: hs.filter((h) => h > 0).length };
+      }, busy);
+      check("busy for " + busy + " ms: a row under a switch closes over several frames, with no jump at the end", !!r && r.snap === 0 && r.frames >= 6, JSON.stringify(r));
+    });
+  }
+}
+
 console.log("\nShow help hides every hint");
 {
   // Off, no "?" and no line of help shows in the settings, with every

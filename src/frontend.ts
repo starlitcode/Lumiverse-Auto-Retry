@@ -258,7 +258,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.37.1";
+const VERSION = "5.37.2";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -9056,7 +9056,9 @@ export function setup(ctx: Ctx, opts?: any) {
       node.addEventListener("transitionend", end);
       // A transition that never runs, on a page that will not animate, must
       // still hand the block over.
-      setTimeout(finish, 600);
+      setTimeout(() => {
+        if (!waitWhileMoving(node, "height", finish)) finish();
+      }, 600);
     } catch (_) {
       finish();
     }
@@ -9155,8 +9157,28 @@ export function setup(ctx: Ctx, opts?: any) {
         clearFold(node);
       };
       node.addEventListener("transitionend", done);
-      setTimeout(() => done(), 500);
+      setTimeout(() => {
+        if (!waitWhileMoving(node, "height", () => done())) done();
+      }, 500);
     } catch (_) {}
+  }
+
+  // Each change that animates has a timer that ends it on a page that does
+  // not animate. The timer starts when the styles are set, but a busy page,
+  // such as a phone saving a setting, starts the change late. The timer can
+  // then come due while the change still runs, and ending it there makes it
+  // jump the rest of the way in one frame. This waits for that run to end
+  // instead. It returns true when it waits.
+  function waitWhileMoving(node: any, prop: string, done: () => void): boolean {
+    try {
+      const runs = node && typeof node.getAnimations === "function" ? node.getAnimations() : [];
+      const run = runs.find((a: any) => a.transitionProperty === prop && a.playState === "running");
+      if (!run) return false;
+      run.finished.then(done, done);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   // A line or notice that comes and goes with what it describes. It opens

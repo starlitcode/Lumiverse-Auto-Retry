@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.37.2
+
+_2026-12-14_
+
+### Fixed
+
+- **Rows under a switch could close in one step.** On a busy phone, the rows under a switch, and the parts that open and close in the settings, sometimes ran part of the way and then vanished. They now close smoothly to the end.
+
+---
+
 ## 5.37.1
 
 _2026-12-14_
