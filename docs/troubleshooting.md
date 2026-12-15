@@ -45,6 +45,7 @@ To stop it happening again, look at the reason. Each has its own switch under **
 - **leaked the prompt's format**: turn off **It leaked the prompt's format**. It only catches markers no story uses, such as `[/INST]`, outside code.
 - **stuck repeating or rambling**: turn off **It got stuck repeating or rambling**. It only catches repeats or text with no punctuation that reach the end of the reply, or a few sentences said again and again.
 - **short**: turn off **It was very short**, or lower **What counts as "very short"**.
+- **came in faster than your set speed**: raise **Tokens a second that count as too fast**, or turn off **It came in faster than a set speed**. The Log shows how fast each reply came in.
 - **looks like an accidental refusal**, **broke off rather than declining**, **left the scene to offer support** or **blocked before it was written**: see [When it retries](detection.md). Adding the wording it caught to **Never treat these as a refusal** is usually the quickest fix.
 - **empty**, **cut off mid-reasoning** or **thinking only, no reply**: turn off **It came back blank**, which covers all three. First check that your connection's longest-answer setting in Lumiverse is not cutting the model short.
 

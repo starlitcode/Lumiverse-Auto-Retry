@@ -8,13 +8,17 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
-## 5.37.2
+## 5.38.0
 
 _2026-12-14_
 
+### Added
+
+- **Retry a reply that came in too fast.** A new check under **When to count a reply as bad**, off by default: **It came in faster than a set speed**. Some providers answer with a smaller, faster model than the one you picked when they are busy, and the speed is the one sign of it Auto Retry can see. Turn it on and type a speed in **Tokens a second that count as too fast**, and a reply that streams in faster than that is retried. The Log now shows how fast each reply came in, so you can see what is normal for your model. See [A reply that came in too fast](docs/detection.md#a-reply-that-came-in-too-fast). Suggested by a Discord user.
+
 ### Fixed
 
-- **Rows under a switch could close in one step.** On a busy phone, the rows under a switch, and the parts that open and close in the settings, sometimes ran part of the way and then vanished. They now close smoothly to the end.
+- **Rows under a switch could close in one step.** On a busy phone, the rows under a switch, and the parts that open and close in the settings, sometimes ran part of the way and then vanished. They now close smoothly to the end. Their words could also fade out first while the space stayed open, and then the space shut at once. The words now fade as the space closes.
 - **A cursor in a built-in note you cannot change.** A theme that colors the typing cursor in every box showed it in a note of a built-in note set. It shows no cursor now.
 
 ---

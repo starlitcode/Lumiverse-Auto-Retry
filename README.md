@@ -23,6 +23,7 @@ It watches each reply and tries again when:
   (see [Accidental-refusal detection](docs/detection.md#accidental-refusal-detection))
 - a reply never starts, or stops partway and nothing more comes for a while
 - (optional, off by default) the reply is very short
+- (optional, off by default) the reply streams in faster than a speed you set, which can mean the provider swapped in a different model (see [A reply that came in too fast](docs/detection.md#a-reply-that-came-in-too-fast))
 - (optional, off by default) the thinking breaks in one of those ways, even when the reply after it looks fine (see [The thinking](docs/detection.md#the-thinking))
 - (optional, off by default) the model leaves the scene to offer real-world support
   (see [Stopping to offer support](docs/detection.md#stopping-to-offer-support), and [Safety](docs/safety.md) before switching it on)

@@ -252,7 +252,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.37.2";
+const VERSION = "5.38.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -409,6 +409,13 @@ const CONFIG = {
     retryOnNoPunct: true,
     retryOnShort: false, // off by default. A short reply is often a finished one, and retrying each one spends the retry limit on replies that were fine.
     minChars: 24,
+    // Off by default. A reply that streams in faster than this many tokens a
+    // second is retried. Some providers answer with a smaller, faster model than
+    // the one picked when they are busy, and its speed is the one sign of it an
+    // extension can see. Normal speed differs from model to model, so the
+    // number is the reader's to set.
+    retryOnFast: false,
+    fastTokensPerSec: 200,
     retryOnRefusal: true, // final content is an out-of-character refusal (see refusalVerdict). Re-fires the SAME request, capped by maxRetries. Does not alter the request.
     refusalExtraPhrases: "", // your own extra refusal phrases, one per line. Any reply containing one counts as a refusal.
     refusalPhraseSubs: "", // reword the built-in phrases: "old => new" rules, one per line, applied to the built-in list before matching.
@@ -1254,6 +1261,22 @@ const SCHEMA = [
                 min: 0,
                 max: 100000,
                 hint: "Replies with fewer characters than this count as too short. Thinking and markup are not counted.",
+            },
+            {
+                key: "retryOnFast",
+                label: "It came in faster than a set speed",
+                type: "bool",
+                hint: "Off by default. For a provider that sometimes swaps in a faster, weaker model. The Log shows each reply's speed.",
+            },
+            {
+                key: "fastTokensPerSec",
+                needs: ["retryOnFast"],
+                label: "Tokens a second that count as too fast",
+                type: "num",
+                int: true,
+                min: 1,
+                max: 100000,
+                hint: "Set it above your model's normal speed. A reply that streamed for under 3 seconds is not judged.",
             },
             {
                 key: "retryOnRefusal",
@@ -4614,6 +4637,23 @@ function thinkingProblem(content, thought, cfg) {
 // reply that comes back from several tries at once, so both are judged the same,
 // and for an impersonation with the very short and no-punctuation checks off.
 const HARD_FAILURE = "hard failure";
+// How fast a reply streamed in, in tokens a second, at about 4 characters to
+// a token, thinking included. Lumiverse sends the text in small batches, so
+// the first batch marks the start, and its own characters are left out: they
+// were written before it arrived. 0 when too little streamed to judge, under
+// FAST_MIN_MS from the first batch to the last, or under FAST_MIN_CHARS after
+// the first. A short burst says little about speed, since one late batch can
+// double it.
+const FAST_MIN_MS = 3000;
+const FAST_MIN_CHARS = 600;
+const FAST_WHY = "came in faster than your set speed";
+function streamSpeed(chars, firstChars, firstAt, lastAt) {
+    const ms = lastAt - firstAt;
+    const after = chars - firstChars;
+    if (!(firstAt > 0) || !(ms >= FAST_MIN_MS) || !(after >= FAST_MIN_CHARS))
+        return 0;
+    return after / 4 / (ms / 1000);
+}
 function replyProblem(content, thought, cfg) {
     // A provider error written into the reply, matching one of your own hard
     // failures. Checked before every other reason, since each of them would read
@@ -9003,6 +9043,34 @@ export function setup(ctx, opts) {
             return false;
         }
     }
+    // The fade and the 4 pixel slide of an open or a close follow its height.
+    // Chrome moves an opacity or a transform on a drawing thread of its own,
+    // which keeps going while the page is busy, and a height only moves when
+    // the page is free. On a busy phone the words faded out while the box
+    // stayed full height, and the box then closed in a rush. So each frame sets
+    // them from how far the height has gone, and they stop wherever it stops.
+    // lead is the part of the travel that goes before the words start to
+    // change. The loop ends once the fold is over or another one takes the box.
+    function fadeWithHeight(node, fromH, toH, fromO, toO, fromY, toY, lead) {
+        const token = {};
+        node._arFade = token;
+        const step = () => {
+            try {
+                if (node._arFade !== token || !node.hasAttribute("data-ar-folding"))
+                    return;
+                const span = toH - fromH;
+                const p = span ? Math.max(0, Math.min(1, (cssHeight(node) - fromH) / span)) : 1;
+                const q = lead > 0 ? Math.max(0, (p - lead) / (1 - lead)) : p;
+                node.style.opacity = String(fromO + (toO - fromO) * q);
+                node.style.transform = "translateY(" + (fromY + (toY - fromY) * q) + "px)";
+                requestAnimationFrame(step);
+            }
+            catch (_) { }
+        };
+        node.style.opacity = String(fromO);
+        node.style.transform = "translateY(" + fromY + "px)";
+        requestAnimationFrame(step);
+    }
     // Auto Refine's, copied across so a note and a block go the same way. A row
     // removed makes the panel shorter by its own height, and a reader at the end
     // of the list is then past the end of it, so the page is pulled back by
@@ -9170,19 +9238,17 @@ export function setup(ctx, opts) {
             // movements because this one carries the page with it, and the same
             // distance over more frames is a smaller step in each.
             //
-            // The words fade and slide 4px up over the same time as the space
-            // closes, so they are seen until the end. A fade that ends first leaves
+            // The words fade and slide 4px up as the space closes, set from its
+            // height by fadeWithHeight, so they are seen until the end. A fade that ends first leaves
             // a tall fold as an empty gap that is still closing, which reads as the
             // fold being cut off partway.
             const ease = "220ms ease-out";
             node.style.transition =
                 "height " + ease + ",margin-bottom " + ease + ",margin-top " + ease +
                     ",padding-top " + ease + ",padding-bottom " + ease +
-                    ",border-top-width " + ease + ",border-bottom-width " + ease +
-                    ",opacity " + ease + ",transform " + ease;
+                    ",border-top-width " + ease + ",border-bottom-width " + ease;
             node.style.height = "0px";
-            node.style.opacity = "0";
-            node.style.transform = "translateY(-4px)";
+            fadeWithHeight(node, tall, 0, parseFloat(was) || 0, 0, 0, -4, 0);
             // The gap under it closes too, or the last few pixels go all at once.
             node.style.marginBottom = gap > 0 ? -gap + "px" : "0px";
             // And a margin above it.
@@ -9294,15 +9360,15 @@ export function setup(ctx, opts) {
             const ease = "240ms cubic-bezier(.2,.8,.28,1)";
             node.style.transition =
                 "height " + ease + ",margin-bottom " + ease + ",margin-top " + ease + ",padding-top " + ease + ",padding-bottom " + ease +
-                    ",border-top-width " + ease + ",border-bottom-width " + ease + ",transform " + ease +
-                    ",opacity 200ms ease-out 60ms";
+                    ",border-top-width " + ease + ",border-bottom-width " + ease;
             node.style.height = goal + "px";
             node.style.marginBottom = margin;
             node.style.marginTop = marginTop;
             for (const k of pads)
                 node.style[k] = want[k];
-            node.style.opacity = "1";
-            node.style.transform = "none";
+            // The words come in over the last three quarters of the space, so the
+            // first of it opens before they show.
+            fadeWithHeight(node, fromHidden ? 0 : fromH, tall, fromO, 1, fromHidden ? -4 : 0, 0, 0.25);
             const token = {};
             node._arFold = token;
             const done = (e) => {
@@ -9712,6 +9778,8 @@ export function setup(ctx, opts) {
                 "retryOnNoPunct",
                 "retryOnShort",
                 "minChars",
+                "retryOnFast",
+                "fastTokensPerSec",
             ],
         },
         {
@@ -13634,7 +13702,9 @@ export function setup(ctx, opts) {
     // scheduled as usual.
     //
     // Every reason a try can have: the reply failed a check, stalled or never
-    // started, or the provider sent an error. A wait the provider
+    // started, or the provider sent an error. Coming in too fast is left out:
+    // tries at once come back whole, so their speed cannot be measured, and a
+    // reply from a swapped-in model would pass. A wait the provider
     // asked for, such as for a rate limit, is still waited out first.
     const AT_ONCE_REASONS = new Set([
         "error",
@@ -14356,6 +14426,7 @@ export function setup(ctx, opts) {
             s.sawContent = false;
             s.buf = "";
             s.thinkBuf = "";
+            resetSpeed(s);
             log("replies", "a reply started that another tab handles, so this tab leaves it to that tab");
             paintNow();
             return;
@@ -14439,6 +14510,7 @@ export function setup(ctx, opts) {
         s.sawContent = false;
         s.buf = "";
         s.thinkBuf = "";
+        resetSpeed(s);
         // The page as it stands before this reply writes anything, which is what a
         // watchdog compares against rather than trusting that silence means silence.
         s.screenAtStart = screenMark(lastRenderedReply());
@@ -14710,6 +14782,24 @@ export function setup(ctx, opts) {
         }
         return "";
     }
+    // The clock for a reply's speed, from what streams in. See streamSpeed.
+    function resetSpeed(s) {
+        s.speedChars = 0;
+        s.speedFirstChars = 0;
+        s.speedFirstAt = 0;
+        s.speedLastAt = 0;
+    }
+    function timeBatch(s, n) {
+        if (!(n > 0))
+            return;
+        const now = Date.now();
+        if (!s.speedFirstAt) {
+            s.speedFirstAt = now;
+            s.speedFirstChars = n;
+        }
+        s.speedLastAt = now;
+        s.speedChars = (s.speedChars || 0) + n;
+    }
     function onToken(p) {
         if (!p)
             return;
@@ -14756,6 +14846,7 @@ export function setup(ctx, opts) {
                     s.buf = s.buf.slice(-STREAM_BUF_MAX);
             }
         }
+        timeBatch(s, tokenText(p).length);
         // Another tab times its own reply. Timed here too, a stall would be
         // stopped and retried by both tabs.
         if (s.othersReply)
@@ -15113,11 +15204,21 @@ export function setup(ctx, opts) {
             scheduleRetry(chatId, problem, undefined, false, false, said);
             return;
         }
+        // Judged once nothing else is wrong with the reply. A continue streams only
+        // what it adds, so it is not timed.
+        const speed = wasContinue ? 0 : streamSpeed(s.speedChars, s.speedFirstChars, s.speedFirstAt, s.speedLastAt);
+        resetSpeed(s);
+        const speedSaid = speed ? ", about " + Math.round(speed) + " tokens a second" : "";
+        if (cfg.retryOnFast && speed > cfg.fastTokensPerSec) {
+            log("replies", "the reply came in at about " + Math.round(speed) + " tokens a second, over your " + cfg.fastTokensPerSec);
+            scheduleRetry(chatId, FAST_WHY);
+            return;
+        }
         // A reply that came back fine means whatever was wrong has cleared.
         failedRuns = 0;
         pausedUntil = 0;
         stats.good += 1;
-        log("replies", wasContinue ? "the continued reply came back fine," : "a reply came back fine,", content.length + " chars");
+        log("replies", wasContinue ? "the continued reply came back fine," : "a reply came back fine,", content.length + " chars" + speedSaid);
         s.attempts = 0; // clean success
         s.continues = 0;
     }
@@ -21465,6 +21566,8 @@ export function setup(ctx, opts) {
 // whether a color pairing is readable. All of them are pure functions of their
 // input, so they can be checked without a browser.
 export const __testing = {
+    streamSpeed,
+    FAST_WHY,
     LOG_KINDS,
     isLocalUrl,
     fitWait,
