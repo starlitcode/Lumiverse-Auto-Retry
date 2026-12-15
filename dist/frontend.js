@@ -12656,6 +12656,10 @@ export function setup(ctx, opts) {
                     // the "?", since a box that is ticked already wears the accent edge.
                     // Only where the device can hover: a phone has none, and a tap does
                     // the work either way.
+                    // No cursor in a box that cannot be typed in. Important, since a
+                    // theme that colors the cursor in every box often marks that rule
+                    // important too.
+                    "[data-ar-field][readonly]{caret-color:transparent!important}" +
                     "@media (hover:hover){" +
                     "[data-ar-check]:hover:not(:disabled){box-shadow:0 0 0 3px var(--lumiverse-primary-020,rgba(147,112,219,.2))}" +
                     "button[data-ar-hint]:hover{box-shadow:0 0 0 2px var(--lumiverse-primary-050,rgba(147,112,219,.5))}" +
@@ -19320,7 +19324,9 @@ export function setup(ctx, opts) {
                     // it can.
                     if (held) {
                         ta.readOnly = true;
-                        ta.style.caretColor = "transparent";
+                        // Important, since a theme that colors the cursor in every box
+                        // often marks that rule important too.
+                        ta.style.setProperty("caret-color", "transparent", "important");
                         ta.style.opacity = "0.75";
                         ta.title =
                             "Part of " + notesOnBuiltIn + ", which cannot be changed. Save it as your own first.";
