@@ -104,6 +104,12 @@ An error like that comes back the same every time, so a retry would only waste t
 
 More: [Errors](detection.md#errors)
 
+**Can it catch a provider that swaps my model for a weaker one?**
+
+Sometimes. A swapped-in model often writes much faster. Turn on **It came in faster than a set speed**, and set a speed well above your model's normal one. The Log shows each reply's speed, so you can see what is normal.
+
+More: [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast)
+
 **Does it retry Impersonate?**
 
 Yes, when you start it with the **Impersonate** button and **Check an impersonation too** is on. What you had typed is put back first.

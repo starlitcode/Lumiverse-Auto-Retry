@@ -12,6 +12,10 @@ This page covers the checks that read the text of a finished reply:
 - [Cut-off detection](#cut-off-detection): the reply stopped part way.
 - [Accidental-refusal detection](#accidental-refusal-detection): the model stepped out of the story and declined.
 
+One check reads how fast the reply came in, not its text:
+
+- [A reply that came in too fast](#a-reply-that-came-in-too-fast): the provider may have swapped in a different model.
+
 ## One character over and over
 
 Some free or busy providers send a broken reply: the same character over and over, like `!!!!!!!!`. It can be in the thinking, in the reply, or both.
@@ -585,6 +589,51 @@ What it leaves alone:
 - **Your notes.** A note is never sent with an impersonation retry. The notes are written for the character's reply, and an impersonation is your turn.
 
 The retry presses **Impersonate** the way the button is set, so it uses your default impersonation mode. The button and the input box are under [Buttons it clicks](buttons.md), if Auto Retry cannot find them.
+
+## A reply that came in too fast
+
+### In short
+
+- Some providers answer with a smaller, faster model than the one you picked when they are busy. They do not tell you.
+- The new model often writes much faster. Its speed is the one sign of the swap that Auto Retry can see.
+- With **It came in faster than a set speed** on, a reply that streams in faster than your number is retried.
+- It is off by default. Each model has its own normal speed, so you pick the number.
+- The Log shows the speed of every reply, so you can see what is normal for yours.
+
+### Steps
+
+1. Leave the check off at first, and write a few replies with your usual model.
+2. Open the **Log** tab. Each line that says a reply came back fine ends with its speed, such as "about 70 tokens a second".
+3. Note the highest normal speed you see.
+4. Under **When to count a reply as bad**, turn on **It came in faster than a set speed**.
+5. In **Tokens a second that count as too fast**, type a number well above your highest normal speed. About twice your normal speed is a good start.
+6. A reply faster than that is retried, like any other bad reply. The Log says how fast it was.
+
+### How the speed is measured
+
+- Auto Retry watches the text as it streams in. Nothing extra is sent anywhere.
+- A token is a piece of a word. It is counted as about 4 characters, thinking included.
+- Lumiverse sends the text in small batches. The time runs from the first batch to the last. The first batch's own characters are not counted, since they were written before it arrived.
+- A reply that streamed for under 3 seconds, or sent under 600 characters after the first batch, is not judged. A short burst says too little about speed.
+
+### An example
+
+Teo uses a model that writes at about 60 to 80 tokens a second. On a busy night, the provider sometimes answers with a faster model that writes at about 250. Teo sets **Tokens a second that count as too fast** to 160.
+
+A reply streams for 6 seconds. After the first batch, 5,400 more characters arrive. That is 5,400 ÷ 4 = 1,350 tokens in 6 seconds, about 225 tokens a second. It is over 160, so Auto Retry retries it. The Log says:
+
+- the reply came in at about 225 tokens a second, over your 160
+
+The next reply comes from Teo's usual model, at about 70 tokens a second, and is kept.
+
+### Limits
+
+- Speed is only a sign. A provider can also be fast on a quiet night with the right model. If good replies are retried, raise the number.
+- Speed changes with the length of the prompt and how busy the provider is. Leave room above your normal speed.
+- A continued reply is not timed, since only the added part streams.
+- [Several tries at once](tries-at-once.md) is not used for this reason. Those replies come back whole, so their speed cannot be measured.
+- A reply that does not stream, such as one from a connection with streaming turned off, is not judged.
+- An impersonation is not judged on speed.
 
 ## What a retry is counted as
 

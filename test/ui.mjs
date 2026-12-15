@@ -3384,6 +3384,88 @@ console.log("\nretrying");
   check("no console errors", errors.length === 0, errors);
 }
 
+// ---- a reply that came in too fast ----
+// The speed is read from the text as it streams in, timed from the first
+// batch to the last. The page's clock is moved by hand, so a reply that would
+// take seconds to stream is sent in a moment.
+console.log("\na reply that came in too fast");
+{
+  const BAR = '<div id=modal></div><div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span></div>';
+  const ask = (settings) =>
+    inPanel(
+      browser,
+      {
+        body: BAR,
+        settings: Object.assign({ liveLog: true, retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 3,
+          toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false }, settings),
+      },
+      (page) =>
+        page.evaluate(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const h = window.__handlers;
+          let regen = 0;
+          document.getElementById("regen").addEventListener("click", () => regen++);
+          const realNow = Date.now.bind(Date);
+          let shift = 0;
+          Date.now = () => realNow() + shift;
+          // Varied prose, so no check on the text itself catches the reply
+          // before its speed is read. Each batch is 100 characters.
+          const WORDS = ("ferry horn harbor crates rope gull tide lantern dock salt plank chain anchor mist rail cargo deck bell " +
+            "barrel net oar hull mast sail wharf pier kettle stove ledger coat boots scarf map compass clock window shutter").split(" ");
+          let seed = 7;
+          const next = () => (seed = (seed * 48271) % 2147483647);
+          const piece = () => {
+            let t = "";
+            while (t.length < 100) {
+              const n = 4 + (next() % 6);
+              const w = [];
+              for (let i = 0; i < n; i++) w.push(WORDS[next() % WORDS.length]);
+              t += w.join(" ") + ". ";
+            }
+            return t.slice(0, 99) + " ";
+          };
+          // One reply: a first batch, then batches of 100 characters spread
+          // over the given seconds.
+          const stream = async (chatId, id, chars, secs) => {
+            h.GENERATION_STARTED({ chatId, generationId: id });
+            let all = piece();
+            h.STREAM_TOKEN_RECEIVED({ chatId, generationId: id, token: all, type: "content" });
+            const n = Math.round(chars / 100);
+            for (let i = 0; i < n; i++) {
+              shift += (secs * 1000) / n;
+              const p = piece();
+              all += p;
+              h.STREAM_TOKEN_RECEIVED({ chatId, generationId: id, token: p, type: "content" });
+            }
+            h.GENERATION_ENDED({ chatId, generationId: id, content: all.trim() + "." });
+            await wait(150);
+            return regen;
+          };
+          // 5,400 characters in 6 seconds is about 225 tokens a second.
+          const fast = await stream("c1", "f1", 5400, 6);
+          // The same characters in 22.5 seconds is about 60.
+          const slow = await stream("c2", "s1", 5400, 22.5);
+          // Fast, but over in under 3 seconds: too little to judge.
+          const burst = await stream("c3", "b1", 2000, 2);
+          Date.now = realNow;
+          const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
+          if (tab) tab.click();
+          await wait(150);
+          return { fast, slow, burst, log: document.body.innerText };
+        }),
+    );
+  const on = await ask({ retryOnFast: true, fastTokensPerSec: 160 });
+  check("a reply faster than the set speed is retried", on.out.fast === 1, on.out);
+  check("the Log says how fast it came in", /came in at about 225 tokens a second, over your 160/.test(on.out.log), on.out.log.slice(-1200));
+  check("a reply under the set speed is kept", on.out.slow === 1, on.out);
+  check("and the Log gives its speed", /a reply came back fine, [0-9]+ chars, about 60 tokens a second/.test(on.out.log), on.out.log.slice(-1200));
+  check("a reply that streamed for under 3 seconds is not judged", on.out.burst === 1, on.out);
+  check("no console errors", on.errors.length === 0, on.errors);
+  const off = await ask({});
+  check("with the switch off, a fast reply is kept", off.out.fast === 0 && off.out.slow === 0, off.out);
+  check("and the Log still gives its speed, so the number can be picked", /about 225 tokens a second/.test(off.out.log), off.out.log.slice(-1200));
+}
+
 // ---- continuing a cut-off reply ----
 // With When a reply is cut off set to Continue it, a reply cut off in its
 // text gets Lumiverse's own Continue, up to the limit in a row, and then a
@@ -18975,6 +19057,88 @@ for (const viewport of [{ width: 390, height: 780 }, { width: 1280, height: 800 
   check(where + ": Save after picking a set saves it", out.picked === "saved", out);
   check(where + ": Save a second time says nothing changed", out.again === "nothing changed", out);
   check(where + ": no console errors", errors.length === 0, errors);
+}
+
+// A busy phone. Chrome moves an opacity on a drawing thread of its own,
+// which goes on while the page is busy, and a height only while the page is
+// free. A fade left to Chrome ran ahead of the height: the words were gone
+// while the box stood full height, and the box then shut in a rush. Read from
+// the frames Chrome draws, with the page held busy for 300ms just after the
+// press: the words must not be mostly faded while the space has hardly moved.
+// An open needs no check, since the box clips its words while it opens.
+console.log("\nthe words fade with the height, even on a busy page");
+{
+  const css = "[data-probe-in] *{background:#ff00ff!important;color:#ff00ff!important;border-color:#ff00ff!important}" +
+    "[data-probe-next],[data-probe-next] *{background:#00ff00!important;color:#00ff00!important}" +
+    "[data-probe-head],[data-probe-head] *{background:#0000ff!important;color:#0000ff!important}";
+  const { out, errors } = await inPanel(browser, { viewport: { width: 390, height: 1000 }, touch: true, css }, async (page) => {
+    const head = () =>
+      page.evaluate(() => {
+        const h = [...document.querySelectorAll("[aria-expanded]")].find((b) => /Debug info/i.test(b.textContent || ""));
+        if (h) h.click();
+        return !!h;
+      });
+    const found = await head();
+    await page.waitForTimeout(800);
+    // The open part and whatever comes after it, marked so the frames can
+    // find them.
+    const marked = await page.evaluate(() => {
+      const h = [...document.querySelectorAll("[aria-expanded]")].find((b) => /Debug info/i.test(b.textContent || ""));
+      const body = h && h.nextElementSibling;
+      if (!body) return false;
+      body.setAttribute("data-probe-in", "");
+      h.setAttribute("data-probe-head", "");
+      h.scrollIntoView({ block: "start" });
+      // The next section's heading, below the open part.
+      const heads = [...document.querySelectorAll("[aria-expanded]")];
+      const after = heads.find((b) => b !== h && (h.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) && !body.contains(b));
+      if (after) after.setAttribute("data-probe-next", "");
+      return !!after && Math.round(after.getBoundingClientRect().top - h.getBoundingClientRect().bottom);
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const frames = [];
+    const onFrame = async (f) => {
+      frames.push(Buffer.from(f.data, "base64"));
+      try { await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); } catch (_) {}
+    };
+    cdp.on("Page.screencastFrame", onFrame);
+    await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+    await page.waitForTimeout(250);
+    await page.evaluate(() => {
+      const h = [...document.querySelectorAll("[aria-expanded]")].find((b) => /Debug info/i.test(b.textContent || ""));
+      h.click();
+      setTimeout(() => { const t = performance.now(); while (performance.now() - t < 300) {} }, 20);
+    });
+    await page.waitForTimeout(1000);
+    await cdp.send("Page.stopScreencast");
+    const read = frames.map((buf) => {
+      const w = buf.readUInt32BE(16);
+      const px = decodePixels(buf);
+      if (!px) return null;
+      // The panel scrolls, and the heading moves as the part under it shuts,
+      // so the space is read as the gap from the heading to the next one.
+      let words = 0, line = -1, top = -1;
+      for (let i = 0; i < px.length; i++) {
+        const p = px[i];
+        if (Math.abs(p.r - p.b) < 40) words = Math.max(words, Math.min(p.r, p.b) - p.g);
+        if (line < 0 && p.g > 235 && p.r < 40 && p.b < 40) line = Math.floor(i / w);
+        if (top < 0 && p.b > 235 && p.r < 40 && p.g < 40) top = Math.floor(i / w);
+      }
+      return { words, line: line - top, top };
+    }).filter((x) => x && x.top >= 0 && x.line > 0);
+    if (read.length < 3) return { found, marked, bad: ["too few frames: " + read.length] };
+    const a = read[0], z = read[read.length - 1];
+    const span = Math.abs(z.line - a.line);
+    const bad = [];
+    for (const f of read) {
+      const moved = span ? Math.abs(f.line - a.line) / span : 1;
+      const shown = a.words > z.words ? (f.words - z.words) / (a.words - z.words) : 1;
+      if (shown < 0.5 && moved < 0.2) bad.push(Math.round(shown * 100) + "% shown at " + Math.round(moved * 100) + "% of the way");
+    }
+    return { found, marked, span, bad, frames: read.length };
+  });
+  check("closing a section on a busy page, the words do not fade ahead of the space", out.found && out.marked && out.span > 100 && out.bad.length === 0, out);
+  check("no console errors", errors.length === 0, errors);
 }
 
 console.log("\nthe import and export lists fold away");

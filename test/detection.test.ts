@@ -2423,3 +2423,34 @@ describe("no busy status sits still", () => {
     expect(still).toEqual([]);
   });
 });
+
+// How fast a reply streamed in. The first batch marks the start, and its own
+// characters are left out, since they were written before it arrived.
+describe("a reply that came in too fast", () => {
+  const { streamSpeed, FAST_WHY } = __testing as any;
+
+  test("the docs example: 5,400 characters after the first batch, in 6 seconds, is about 225 tokens a second", () => {
+    expect(Math.round(streamSpeed(5500, 100, 1000, 7000))).toBe(225);
+  });
+  test("the slower reply in the docs example is about 70 tokens a second", () => {
+    expect(Math.round(streamSpeed(5500, 100, 1000, 1000 + (5400 / 4 / 70) * 1000))).toBe(70);
+  });
+  test("under 3 seconds of streaming is too little to judge", () => {
+    expect(streamSpeed(20000, 100, 1000, 3999)).toBe(0);
+  });
+  test("under 600 characters after the first batch is too little to judge", () => {
+    expect(streamSpeed(699, 100, 1000, 11000)).toBe(0);
+  });
+  test("a reply with no batches is not judged", () => {
+    expect(streamSpeed(0, 0, 0, 0)).toBe(0);
+  });
+  test("the reason has no number in it, so the Stats tab counts every fast reply under one name", () => {
+    expect(FAST_WHY).toBe("came in faster than your set speed");
+  });
+  test("a fast reply is never retried with several tries at once, whose replies cannot be timed", () => {
+    const src = readFileSync(new URL("../src/frontend.ts", import.meta.url), "utf8");
+    const set = src.match(/const AT_ONCE_REASONS = new Set<string>\(\[([\s\S]*?)\]\);/);
+    expect(set).not.toBeNull();
+    expect(set![1]).not.toContain("FAST_WHY");
+  });
+});
