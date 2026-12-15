@@ -477,7 +477,11 @@ The same rules are used in Auto Refine and Auto Foley.
 
 ### After an update
 
-Defaults only apply to a new install. Settings already saved to your account keep their values. To get the newer defaults, open **Reset…** and tick the part you want.
+Settings already saved to your account keep their values.
+
+- When a default changes and you are still on the old value, the settings show a line that says so. **Take it** uses the new value. **Keep mine** keeps yours.
+- A value you set yourself is never changed.
+- To get every default back for one part, open **Reset…** and tick that part.
 
 ---
 
