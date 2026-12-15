@@ -208,7 +208,10 @@ shown in Lumiverse.
 - `docs/questions.md`, **Questions people ask**, holds a short answer to each
   question people ask most, with a link to the detail. When the owner passes
   on a question from a user, its answer goes there too. So does a question
-  the owner asks while working on it. The README links it
+  the owner asks while working on it. A question about a problem that has
+  been fixed comes out with the fix, along with any section that only
+  explains it. Before a push to `stable`, read every answer against the
+  code, and fix or take out one that no longer matches. The README links it
   near the top and first under **Start here**. The panel's **Questions**
   link opens it, and shows with **Show help** on or off.
 
