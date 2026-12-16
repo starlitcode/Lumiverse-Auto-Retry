@@ -37,17 +37,17 @@ Open the on-screen panel and go to the **Replaced** tab. The reply that the retr
 
 To stop it happening again, look at the reason. Each has its own switch under **When to count a reply as bad**:
 
-- **cut off** or **stalled**: turn off **It cut off mid-sentence**. It covers both.
+- **cut off** or **the words stopped coming**: turn off **It cut off mid-sentence**. It covers both.
 - **one character over and over**: turn off **It was one character over and over**. It only catches a reply when one character is most of it.
 - **thinking was one character over and over**: turn off **Its thinking was one character over and over**. The reply may have looked fine, and it is kept on the **Replaced** tab.
 - **garbled**: turn off **It was garbled**. It only catches many broken words or characters, or a long switch to another alphabet that runs to the end.
 - **thinking was garbled** or **thinking got stuck repeating**: turn off **Its thinking was garbled** or **Its thinking got stuck repeating**. The reply may have looked fine, and it is kept on the **Replaced** tab.
 - **leaked the prompt's format**: turn off **It leaked the prompt's format**. It only catches markers no story uses, such as `[/INST]`, outside code.
 - **stuck repeating or rambling**: turn off **It got stuck repeating or rambling**. It only catches repeats or text with no punctuation that reach the end of the reply, or a few sentences said again and again.
-- **short**: turn off **It was very short**, or lower **What counts as "very short"**.
+- **the reply was too short**: turn off **It was very short**, or lower **What counts as "very short"**.
 - **came in faster than your set speed**: raise **Tokens a second that count as too fast**, or turn off **It came in faster than a set speed**. The Log shows how fast each reply came in.
-- **looks like an accidental refusal**, **broke off rather than declining**, **left the scene to offer support** or **blocked before it was written**: see [When it retries](detection.md). Adding the wording it caught to **Never treat these as a refusal** is usually the quickest fix.
-- **empty**, **cut off mid-reasoning** or **thinking only, no reply**: turn off **It came back blank**, which covers all three. First check that your connection's longest-answer setting in Lumiverse is not cutting the model short.
+- **looks like an accidental refusal**, **it stopped the scene**, **left the scene to offer support** or **the provider blocked it**: see [When it retries](detection.md). Adding the wording it caught to **Never treat these as a refusal** is usually the quickest fix.
+- **the reply was blank**, **cut off mid-reasoning** or **thinking only, no reply**: turn off **It came back blank**, which covers all three. First check that your connection's longest-answer setting in Lumiverse is not cutting the model short.
 
 The **Stats** tab counts the reasons since the page loaded, so you can see which check keeps catching replies.
 

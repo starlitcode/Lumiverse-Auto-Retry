@@ -47,9 +47,9 @@ const PRESETS_FILE = 'presets.json';
 // ---- per-user storage ----
 // One backend process can serve every account on the server. spindle.storage
 // resolves to a single shared directory in that case, so settings and presets
-// written through it were pooled across accounts: one person's settings could
-// be read back by another. userStorage always resolves per user. On an ordinary
-// single-user install the userId is inferred and this behaves exactly as before.
+// written through it would be pooled across accounts: one person's settings
+// could be read back by another. userStorage always resolves per user. On a
+// single-user install the userId is inferred, and there is one folder either way.
 function hasUserStorage(): boolean {
   try {
     return !!(spindle.userStorage && typeof spindle.userStorage.read === 'function');

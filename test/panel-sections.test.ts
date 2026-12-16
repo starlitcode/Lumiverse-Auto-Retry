@@ -105,7 +105,7 @@ describe("the sections of the settings panel", () => {
     // keeps the reply it replaces, and the check below holds it on screen.
     const shut = secs.filter((s) => /\n\s*collapsed: true,/.test(s.body)).map((s) => s.title);
     expect(shut).toEqual([
-      "Refusal tuning",
+      "Refusal settings",
       "Buttons it clicks",
     ]);
     // And nothing calls itself advanced any more, in a heading or out of one.
@@ -124,7 +124,7 @@ describe("the sections of the settings panel", () => {
   test("tuning a check sits next to the check it tunes", () => {
     const at = (t: RegExp) => secs.findIndex((s) => t.test(s.title));
     const trigger = at(/^When to count a reply as bad$/);
-    const tuning = at(/refusal tuning/i);
+    const tuning = at(/refusal settings/i);
     expect(trigger).toBeGreaterThanOrEqual(0);
     expect(tuning).toBe(trigger + 1);
   });
@@ -262,7 +262,7 @@ describe("applying a setting as it is edited", () => {
     }
     // And the section that names both lists them in that order too, so what
     // the schema reads like and what the panel draws do not drift apart.
-    const refusal = sections().find((s) => /refusal tuning/i.test(s.title));
+    const refusal = sections().find((s) => /refusal settings/i.test(s.title));
     expect(refusal).toBeDefined();
     const extra = /extra: \[([^\]]*)\]/.exec((refusal as Section).body) as RegExpExecArray;
     expect(extra).not.toBeNull();

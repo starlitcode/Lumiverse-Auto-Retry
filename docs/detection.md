@@ -495,7 +495,7 @@ Some providers send a refusal as an error instead of reply text. An error that s
 
 - It is read as a refusal before it is read as an error, so this holds whether **It came back as an error** is on or off.
 - It gets the refusal note, and **Several tries at once** can be used for it.
-- On the Stats tab it counts as **blocked before it was written**.
+- On the Stats tab it counts as **the provider blocked it**.
 - Gemini's own words for a block that gives no reason count too, when a proxy passes them on. A proxy is a service that sits between Lumiverse and the provider. The words are: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`.
 - A network error, like a dropped connection, is not a refusal. It is retried as an error.
 - Some proxies write the provider's error into the reply instead, as JSON (a data format with `{`, `}` and names in quotation marks), such as `{"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}`. That counts as a refusal too, when:
@@ -649,9 +649,9 @@ The next reply comes from Teo's usual model, at about 70 tokens a second, and is
 The Stats tab groups retries by reason. A refusal can be one of four, and each is counted apart because the fix is different:
 
 - **looks like an accidental refusal**: the phrase list and patterns. The model declined.
-- **broke off rather than declining**: the model stopped. It has its own switch.
+- **it stopped the scene**: the model stopped writing the scene. It has its own switch.
 - **left the scene to offer support**: the check you switch on yourself.
-- **blocked before it was written**: the provider refused before any text existed, and sent an error.
+- **the provider blocked it**: the provider refused before any text existed, and sent an error.
 
 All four are treated alike, including the retry limit and the note, if you send one.
 
@@ -705,11 +705,11 @@ What this means:
 - If the model thinks and then writes nothing, the blank-reply check retries it.
 - A thinking block that was opened and never closed means the reply was cut off while thinking. That counts as cut off, not as a refusal.
 
-If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal tuning**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. Up to 20 names are kept. It works in the three tag-name formats. Switching **Ignore the thinking / reasoning** off turns all of this off, and the thinking is then checked for a refusal too. Leave it on unless you have a reason.
+If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal settings**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. Up to 20 names are kept. It works in the three tag-name formats. Switching **Ignore the thinking / reasoning** off turns all of this off, and the thinking is then checked for a refusal too. Leave it on unless you have a reason.
 
 ## Changing what counts
 
-Everything is under **Refusal tuning** in the settings.
+Everything is under **Refusal settings** in the settings.
 
 - **Use the built-in phrase list** (on by default). On: the built-in list and your own phrases are both used. Off: only your own phrases.
 - **Also catch the model stopping the scene** (on by default). See [Stopping the scene](#stopping-the-scene). Only shown while the built-in list is on.
@@ -729,7 +729,7 @@ Off by default. Every other retry sends your request again unchanged. This one c
 
 A retry you start yourself with **Retry with a note** also carries a note. See [Retrying with a note by hand](#retrying-with-a-note-by-hand).
 
-Turn on **Send a note with a refusal retry** in **Refusal tuning**, and write the note in the box. It is sent exactly as you typed it. Nothing is added, removed or checked.
+Turn on **Send a note with a refusal retry** in **Refusal settings**, and write the note in the box. It is sent exactly as you typed it. Nothing is added, removed or checked.
 
 **You can send up to ten notes.** **+** adds one and **−** removes one. They go out together, in the order you wrote them. An empty note is skipped. If every note is empty, nothing is sent.
 
@@ -899,7 +899,7 @@ The next time you open the box, **Send your note as** is still on **User**.
 
 ## Trying it on a reply
 
-At the bottom of **Refusal tuning** is a box to paste a reply into, and a **Check this text** button. It says whether that reply would count as a refusal, and why: which phrase matched, which pattern matched, or why it was skipped (too long, in **Never treat these as a refusal**, or the built-in list is off).
+At the bottom of **Refusal settings** is a box to paste a reply into, and a **Check this text** button. It says whether that reply would count as a refusal, and why: which phrase matched, which pattern matched, or why it was skipped (too long, in **Never treat these as a refusal**, or the built-in list is off).
 
 - **Use my last reply** fills the box with the reply on screen, so you do not have to copy it. It reads the reply when you press it and keeps nothing.
 - It uses the values in the boxes, not the saved ones, so you can try a change before you press **Save**.

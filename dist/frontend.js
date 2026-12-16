@@ -121,6 +121,18 @@ const REFUSAL_REASON = "looks like an accidental refusal";
 const BREAKOFF_REASON = "broke off rather than declining";
 const BLOCKED_REASON = "blocked before it was written";
 const CRISIS_REASON = "left the scene to offer support";
+// The words a reason is shown in, where the reason kept for counting and
+// comparing is too short to say what happened. Stats keeps the reasons as
+// they are, so counts saved before still add up.
+const REASON_SAID = {
+    stuck: "no words came in time",
+    stalled: "the words stopped coming",
+    empty: "the reply was blank",
+    short: "the reply was too short",
+    [BREAKOFF_REASON]: "it stopped the scene",
+    [BLOCKED_REASON]: "the provider blocked it",
+};
+const sayReason = (reason) => REASON_SAID[reason] || reason;
 const isRefusalReason = (reason) => reason === REFUSAL_REASON ||
     reason === BREAKOFF_REASON ||
     reason === BLOCKED_REASON ||
@@ -614,7 +626,7 @@ const MOVED_DEFAULTS = [
         was: '[data-composer-action="regen"] button, ' +
             '[title="Regenerate"], [data-action="regenerate"], [data-testid="regenerate"], ' +
             'button[aria-label*="regenerate" i], button[title*="regenerate" i]',
-        label: "Your regenerate button",
+        label: "Where the regenerate button is",
         why: "marks that no Lumiverse button uses were taken out of the built-in list.",
     },
     {
@@ -622,26 +634,26 @@ const MOVED_DEFAULTS = [
         was: '[aria-label="Next swipe"], [data-action="swipe-right"], [data-testid="swipe-right"], ' +
             'button[aria-label*="next swipe" i], button[aria-label*="swipe right" i], ' +
             'button[aria-label*="reroll" i], button[title*="swipe" i]',
-        label: "Your next / swipe button",
+        label: "Where the next-swipe arrow is",
         why: "the built-in list now finds the arrow by the box Lumiverse puts the swipe arrows in, which works in every language. Marks that no Lumiverse button uses were taken out.",
     },
     {
         key: "stopSelector",
         was: '[aria-label="Stop generation"], [data-action="stop"], [data-testid="stop"], ' +
             'button[aria-label*="stop" i], button[title*="stop" i], [class*="_sendBtnStop_"]',
-        label: "Your stop button",
+        label: "Where the stop button is",
         why: "marks that no Lumiverse button uses were taken out of the built-in list.",
     },
     {
         key: "impersonateSelector",
         was: '[aria-label="Impersonate"], button[title^="Impersonate"]',
-        label: "Your Impersonate button",
+        label: "Where the Impersonate button is",
         why: "the built-in list now finds the button by the mark Lumiverse puts on it, which works in every language.",
     },
     {
         key: "inputSelector",
         was: 'textarea[name="chat-message"]',
-        label: "Your input box",
+        label: "Where the input box is",
         why: "the built-in list now holds the same selectors as Auto Refine, so a Lumiverse that renames the box is still covered.",
     },
     {
@@ -1320,7 +1332,7 @@ const SCHEMA = [
         ],
     },
     {
-        title: "Refusal tuning",
+        title: "Refusal settings",
         collapsed: true,
         extra: ["notePresets", "refusalTester"],
         // Every setting under here feeds refusalVerdict, and all three places
@@ -1454,14 +1466,14 @@ const SCHEMA = [
         fields: [
             {
                 key: "swipeNextSelector",
-                label: "Your next / swipe button",
+                label: "Where the next-swipe arrow is",
                 type: "text",
                 selector: true,
                 hint: "The button it clicks first. A swipe adds a new reroll, so the old reply stays. Set it even if you never swipe yourself.",
             },
             {
                 key: "regenerateSelector",
-                label: "Your regenerate button",
+                label: "Where the regenerate button is",
                 type: "text",
                 selector: true,
                 hint: "Used when there is no swipe button, or when Retry by adding a new reroll is off. It replaces the reply.",
@@ -1476,7 +1488,7 @@ const SCHEMA = [
             },
             {
                 key: "stopSelector",
-                label: "Your stop button",
+                label: "Where the stop button is",
                 type: "text",
                 selector: true,
                 hint: "The stop button, so it can halt a frozen reply before retrying.",
@@ -1484,7 +1496,7 @@ const SCHEMA = [
             {
                 key: "impersonateSelector",
                 needs: ["retryImpersonations"],
-                label: "Your Impersonate button",
+                label: "Where the Impersonate button is",
                 type: "text",
                 selector: true,
                 hint: "Pressed to try an impersonation again, the same way you pressed it.",
@@ -1492,7 +1504,7 @@ const SCHEMA = [
             {
                 key: "inputSelector",
                 needs: ["retryImpersonations"],
-                label: "Your input box",
+                label: "Where the input box is",
                 type: "text",
                 selector: true,
                 hint: "Where an impersonation writes your turn. What you had typed is put back here before it tries again.",
@@ -6782,12 +6794,12 @@ export function setup(ctx, opts) {
         catch (_) { /* storage full or blocked: the position is not worth an error */ }
     }
     let liveTab = layout.tab || "log";
-    // How the Prompt tab draws the prompt. Rendered is the default: a row per
+    // How the Prompt tab draws the prompt. Readable is the default: a row per
     // message, its role, its size, and whether it came from the chat or was
     // wrapped around it. Raw is the same prompt with all of that taken
     // off, as the data the model was actually handed, which is the form to read
     // when the question is about structure rather than wording, and the form to
-    // paste somewhere else. Rendered is the default, since it is the readable one.
+    // paste somewhere else. Readable is the default.
     let promptView = layout.promptView || "rendered";
     let paintTabs = null;
     let focusTab = null;
@@ -7173,11 +7185,11 @@ export function setup(ctx, opts) {
             body.appendChild(none);
         }
         else {
-            body.appendChild(barBlock("What it retried for", stats.reasons, names));
+            body.appendChild(barBlock("What it retried for", stats.reasons, names, sayReason));
         }
         // One labeled block of bars. Written once because there are two of them
         // now and they must not drift apart.
-        function barBlock(title, counts, order) {
+        function barBlock(title, counts, order, said = (k) => k) {
             const wrap = document.createElement("div");
             const head = document.createElement("div");
             head.textContent = title;
@@ -7193,7 +7205,7 @@ export function setup(ctx, opts) {
                 const top = document.createElement("div");
                 top.style.cssText = "display:flex;gap:8px;align-items:baseline";
                 const l = document.createElement("span");
-                l.textContent = name;
+                l.textContent = said(name);
                 l.style.cssText = "flex:1;min-width:0";
                 const v = document.createElement("span");
                 v.textContent = String(n);
@@ -7400,7 +7412,7 @@ export function setup(ctx, opts) {
         viewRow.style.cssText = "margin-bottom:8px";
         const viewBtn = document.createElement("button");
         viewBtn.type = "button";
-        viewBtn.textContent = promptView === "raw" ? "Raw" : "Rendered";
+        viewBtn.textContent = promptView === "raw" ? "Raw" : "Readable";
         viewBtn.title =
             promptView === "raw"
                 ? "Showing the raw data, without the panel's own labels. Tap to go back to the readable view."
@@ -7665,7 +7677,7 @@ export function setup(ctx, opts) {
                 lines.push("");
                 lines.push("What it retried for");
                 for (const n of names)
-                    lines.push("  " + n + ": " + stats.reasons[n]);
+                    lines.push("  " + sayReason(n) + ": " + stats.reasons[n]);
             }
             return lines.join("\n");
         };
@@ -13337,7 +13349,7 @@ export function setup(ctx, opts) {
             " in " +
             (delay / 1000).toFixed(1) +
             "s (" +
-            reason +
+            sayReason(reason) +
             (rl ? ", rate-limited" : "") +
             ")");
         // What the countdown reads from. Set before the message goes up, so the
@@ -13346,8 +13358,8 @@ export function setup(ctx, opts) {
         s.retryReason = rl
             ? "Rate limited"
             : s.impRetry
-                ? "Impersonation: " + reason
-                : reason.charAt(0).toUpperCase() + reason.slice(1);
+                ? "Impersonation: " + sayReason(reason)
+                : sayReason(reason).charAt(0).toUpperCase() + sayReason(reason).slice(1);
         // Auto Refine is told only about a reply. An impersonation is not one.
         if (!s.impRetry)
             tellPage(RETRYING_EVENT, chatId);
@@ -14395,7 +14407,7 @@ export function setup(ctx, opts) {
     // the reply, so two tabs on one chat, or a phone and a computer, do not both
     // press Regenerate. The other tabs stand by, because the named tab can be
     // asleep, such as a phone in a pocket. With no mark, or on a Lumiverse that
-    // gives none, every tab retries as before.
+    // gives none, every tab retries.
     function otherTab(p) {
         const mark = p && typeof p.frontendSessionId === "string" ? p.frontendSessionId : "";
         let mine = "";
@@ -15828,8 +15840,8 @@ export function setup(ctx, opts) {
         // so a cap based on the screen can come out wider than the panel. Sized to
         // the row, it lines up with the setting it belongs to.
         //
-        // The row is the whole width of the panel, so on a wide screen this is the
-        // 300 cap as before and nothing changes there.
+        // The row is the whole width of the panel, so on a wide screen the 300
+        // cap is what decides.
         //
         // Falling back to the screen where no row was found, since without one the
         // anchor is the "?" itself and a description eighteen pixels wide is not a
@@ -16949,7 +16961,7 @@ export function setup(ctx, opts) {
             if (reasons.length) {
                 lines.push("  retries by reason:");
                 for (const r of reasons)
-                    lines.push("    " + r + ": " + stats.reasons[r]);
+                    lines.push("    " + sayReason(r) + ": " + stats.reasons[r]);
             }
             // The last run of tries at once, how it was sent and how it ended.
             const run = lastAtOnceRun;
