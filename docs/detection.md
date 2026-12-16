@@ -618,7 +618,7 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 - Until the first count comes back, or if Lumiverse cannot count, a token is taken as about 4 characters. The Log says so once.
 - The text that is counted stays on your Lumiverse server. Counting is free and calls no model.
 - Lumiverse sends the text in small batches. The time runs from the first batch to the last. The first batch's own characters are not counted, since they were written before it arrived.
-- A reply that streamed for under 3 seconds, or sent under 600 characters after the first batch, is not judged. A short burst says too little about speed.
+- A short reply is never called too fast. That means one that came in over less than 3 seconds, or with less than 600 characters after the first piece of text. Text often arrives in one quick burst at the start, so a short reply would look much faster than it is.
 - A reply from [Several tries at once](tries-at-once.md) does not stream. It comes back whole, so its time runs from when it was sent to when it came back. That time takes in the wait before the reply started, so the speed reads a little lower than it really was. A reply caught this way was at least that fast.
 - In a group chat, each reply is timed on its own, whichever character writes it.
 
@@ -638,9 +638,9 @@ The next reply comes from Teo's usual model, at about 70 tokens a second, and is
 - Speed changes with the length of the prompt and how busy the provider is. Leave room above your normal speed.
 - The tokenizer is the one Lumiverse uses for the model you picked. A provider can count tokens a little differently, so a speed here may not match the one the provider shows. Set the number from the speeds in the Log.
 - A continued reply is not timed, since only the added part streams.
-- [Several tries at once](tries-at-once.md) is not used for this reason. Those replies come back whole, so their speed cannot be measured.
-- A reply that does not stream, such as one from a connection with streaming turned off, is not judged.
-- An impersonation is not judged on speed.
+- A reply retried for coming in too fast is retried one at a time. [Several tries at once](tries-at-once.md) is not used for it. Those replies are timed with the wait before they started, so a reply that is too fast could read slow enough to pass.
+- A reply that does not stream (show its words as they come), such as one from a connection with streaming turned off, is never called too fast.
+- An impersonation is never called too fast.
 
 ## What a retry is counted as
 

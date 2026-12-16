@@ -366,7 +366,7 @@ These are the defaults for a new install.
 | retryOnShort | false | Retry short replies. Off by default, because short replies are often fine. |
 | minChars | 24 | Replies with fewer characters than this count as short. Only the text you read is counted. Thinking and HTML tags (formatting code such as `<b>`) are left out. Shown only while `retryOnShort` is on. |
 | retryOnFast | false | Retry a reply that streamed in faster than `fastTokensPerSec`. For a provider that sometimes swaps in a faster, weaker model. See [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast). |
-| fastTokensPerSec | 200 | How many tokens a second count as too fast (1-100000). Tokens are counted with Lumiverse's tokenizer for the chat's model, thinking included. A reply that streamed for under 3 seconds, or sent under 600 characters, is not judged. Shown only while `retryOnFast` is on. |
+| fastTokensPerSec | 200 | How many tokens a second count as too fast (1-100000). Tokens are counted with Lumiverse's tokenizer for the chat's model, thinking included. A reply shorter than 3 seconds or 600 characters is never called too fast. Shown only while `retryOnFast` is on. |
 | retryOnRefusal | true | Retry an accidental out-of-character refusal. |
 | retryImpersonations | true | Check an impersonation too. An impersonation you start is tried again when it errors, is refused, comes back blank, is broken or is clearly cut off, such as a quote left open. It is never retried just for being short or for ending without punctuation. See [Impersonations](detection.md#impersonations). |
 | refusalUseBuiltins | true | Use the built-in English refusal lists. Off: only your own phrases are used. |
