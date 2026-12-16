@@ -49,13 +49,13 @@ The reply switch checks the reply itself, without its thinking and its HTML tags
 
 These are a small part of the reply around them.
 
-Both switches are under **When to count a reply as bad**, in **Broken replies**.
+Both switches are under **When to count a reply as bad** in **Broken replies**.
 
 ## Garbled replies
 
 Sometimes a model starts writing a jumble partway through: English words run together with scraps of other languages and alphabets, and capital letters in the middle of words. It can start that way, or start fine and turn into a jumble near the end.
 
-**It was garbled** (`retryOnGarbled`) retries a reply like that. It is on by default, under **When to count a reply as bad**, in **Broken replies**.
+**It was garbled** (`retryOnGarbled`) retries a reply like that. It is on by default, under **When to count a reply as bad** in **Broken replies**.
 
 It counts three signs:
 
@@ -121,7 +121,7 @@ The thinking is not checked here, only the reply. See [The thinking](#the-thinki
 
 A model that keeps writing after its turn should end can write the prompt's own format into the reply. It might write a marker such as `[/INST]`, start your next turn for you, or copy out a character card's data.
 
-**It leaked the prompt's format** (`retryOnLeak`) retries a reply like that. It is on by default, under **When to count a reply as bad**, in **Broken replies**.
+**It leaked the prompt's format** (`retryOnLeak`) retries a reply like that. It is on by default, under **When to count a reply as bad** in **Broken replies**.
 
 Any one of these counts:
 
@@ -148,12 +148,12 @@ Any one of these counts:
 
 A model can get stuck. It repeats one word, phrase or sentence until it reaches the longest reply allowed. It can say the same few sentences again and again, and then stop repeating and go on. Or it writes words in a chain with no punctuation at all.
 
-**It got stuck repeating or rambling** (`retryOnLoop`) retries a reply like that. It is on by default, under **When to count a reply as bad**, in **Broken replies**.
+**It got stuck repeating or rambling** (`retryOnLoop`) retries a reply like that. It is on by default, under **When to count a reply as bad** in **Broken replies**.
 
 Any one of these counts:
 
 - **A loop to the end.** A run of 1 to 12 words repeated at least 10 times in a row, at least 30 words in all, reaching the end of the reply. The last repeat can stop partway. So one word such as `and,` needs 30 repeats, and a phrase of three words needs 10.
-- **A few sentences said again and again.** The same sentences come back, with little else between them. This one does not have to reach the end. Examples:
+- **A few sentences said again and again.** The same sentences come back with little else between them. This one does not have to reach the end. Examples:
   - one sentence six times in a row, then another sentence six times in a row
   - the same two, three or more sentences in turn, over and over, up to 10 different sentences
   - the same, with an odd sentence between the repeats
@@ -196,7 +196,7 @@ A model stuck in a loop runs until it is cut off, so it does not close a quotati
 
 ## The thinking
 
-A model can break down in its thinking and still write a reply that looks fine. Three switches check the thinking on its own, all off by default, under **When to count a reply as bad**, in **Broken replies**:
+A model can break down in its thinking and still write a reply that looks fine. Three switches check the thinking on its own, all off by default, under **When to count a reply as bad** in **Broken replies**:
 
 - **Its thinking was one character over and over** (`retryOnSpamThinking`) uses the check in [One character over and over](#one-character-over-and-over).
 - **Its thinking was garbled** (`retryOnGarbledThinking`) uses the checks in [Garbled replies](#garbled-replies): a jumble of languages, words with no spaces, and broken characters.
@@ -223,7 +223,7 @@ Lumiverse does not tell an extension why a reply ended. So Auto Retry looks at t
 It counts a reply as cut off when it has:
 
 - a code block or inline backtick that was never closed
-- HTML left open: a tag such as `<div>` never closed, a tag with no closing bracket, or a comment with no end (see [When the code itself is cut off](#when-the-code-itself-is-cut-off))
+- HTML left open: a tag such as `<div>` never closed, one with no closing bracket, or a comment with no end (see [When the code itself is cut off](#when-the-code-itself-is-cut-off))
 - an odd number of `*`, meaning an action or emphasis was left open. Bullet lists are not counted.
 - a quotation mark that was never closed. When there is an odd number of quotation marks, the last one is checked:
   - If the last mark opens a line of dialogue, the reply was cut off.
@@ -339,7 +339,7 @@ A cut-off reply is continued by default. **When a reply is cut off**, under **Re
 4. It checks that the reply is still the newest message in the chat. In a group chat, it checks that the newest reply is still the same character's.
 5. It presses **Continue**.
 6. Lumiverse writes the rest of the reply into the same message.
-7. Auto Retry checks the whole reply again, from its first word. If it is still cut off, it goes back to step 2. If something else is wrong with it, such as a refusal, it is retried.
+7. Auto Retry checks the whole reply again from its first word. If it is still cut off, it goes back to step 2. If something else is wrong with it, such as a refusal, it is retried.
 
 A continue is not a try. It does not count toward **Most tries per message**. A retry after the continues starts the count of continues again.
 
@@ -348,7 +348,7 @@ A continue is not a try. It does not count toward **Most tries per message**. A 
 Nothing of its own. Lumiverse builds the prompt for a continue the same way as when you press **Continue** yourself:
 
 - your chat, with the cut-off reply moved to the very end of the prompt
-- then the **Continue Nudge** from your preset, as a system message. Lumiverse's default reads `[Continue your last message without repeating its original content.]`
+- then the **Continue Nudge** from your preset as a system message. Lumiverse's default reads `[Continue your last message without repeating its original content.]`
 
 The wording of a continue is your preset's **Continue Nudge**. To change it, open your preset in Lumiverse's Loom Builder, open **Prompt Behavior**, and edit **Continue Nudge**. With **Continue Prefill** on, under **Completion** in the same preset, Lumiverse sends the reply as a prefill and sends no nudge. A prefill is text put at the start of the model's reply for it to carry on from.
 
@@ -534,7 +534,7 @@ The built-in list cannot know every provider's wording, so **Your own hard failu
 
 Some providers do not report an error at all. They write the error as the reply, as if a character had said it. **Your own hard failures** is checked against the reply's text too:
 
-- A reply that contains one of your phrases is not retried, for any reason.
+- A reply that contains one of your phrases is not retried for any reason.
 - Only your own phrases are checked against a reply. The built-in list is not, because it holds words such as "permission" that a story can use.
 - Copy a short, unusual part of the error, such as an error code in brackets. A whole sentence can change from one error to the next.
 - A phrase that is also in **Your own refusal phrases** is still retried as a refusal when it comes as an error.
@@ -725,13 +725,13 @@ To use only your own phrases, turn off **Use the built-in phrase list** and fill
 
 ## Sending a note with the retry
 
-Off by default. Every other retry sends your request again unchanged. This one can add a note you write, for that one try.
+Off by default. Every other retry sends your request again unchanged. This one can add a note you write for that one try.
 
 A retry you start yourself with **Retry with a note** also carries a note. See [Retrying with a note by hand](#retrying-with-a-note-by-hand).
 
 Turn on **Send a note with a refusal retry** in **Refusal settings**, and write the note in the box. It is sent exactly as you typed it. Nothing is added, removed or checked.
 
-**You can send up to ten notes.** **+** adds one and **−** removes one. They go out together, in the order you wrote them. An empty note is skipped. If every note is empty, nothing is sent.
+**You can send up to ten notes.** **+** adds one and **−** removes one. They go out together in the order you wrote them. An empty note is skipped. If every note is empty, nothing is sent.
 
 Ten is the limit because each note is a whole extra message in the prompt. Too many take the model's attention away from the scene.
 
@@ -777,7 +777,7 @@ When **Send a note with a refusal retry** is on, a **Note presets** bar appears 
 A set holds the notes and **Where the notes go**. It does not hold **Send a note with a refusal retry**, so loading a set never starts sending notes by itself.
 
 - **Picking a set loads it.** Its notes go straight into the boxes. So the boxes always match the name in the picker, and **Update selected** can never save one set over another.
-- **Press Save to keep it.** A pick fills in the boxes but does not save them, the same as any other change in the panel. Close the panel without saving, and the set you had before comes back, in the boxes and in the picker.
+- **Press Save to keep it.** A pick fills in the boxes but does not save them, the same as any other change in the panel. Close the panel without saving, and the set you had before comes back in the boxes and in the picker.
 - **Put it back** appears after a pick replaced what you had. One press brings back what was there. It goes away once you save.
 - **Load it again** reloads the set you are on, which undoes your edits.
 - **Rename selected** changes only the name. Changes you have not saved with **Update selected** are not put in the set, and the message under the buttons says so.
@@ -828,14 +828,14 @@ The note is only there for one retry. The next reply is back to your normal prom
 
 ## Retrying with a note by hand
 
-You can start a retry of the newest reply yourself, with a note you type for that one retry.
+You can start a retry of the newest reply yourself with a note you type for that one retry.
 
 **In short**
 
 - **Retry with a note** opens a box for your note. Nothing is retried until you press **Retry with this note**.
 - You pick the role the note is sent as, and where it goes in the prompt.
 - The note goes with that one retry, the same way as a [refusal note](#sending-a-note-with-the-retry). It is not written to your chat.
-- The Log shows the note you sent, with its role and its place.
+- The Log shows the note you sent with its role and its place.
 
 **Where to find it**
 

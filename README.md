@@ -95,7 +95,7 @@ Questions, bug reports and ideas are welcome in my [Auto Retry post](https://dis
 
 ## Made for adults
 
-Auto Retry is for adults, 18 and older. It is not for sexual content involving minors, and I do not support anyone using it for that. I do not help anyone who tells me they are under 18, with anything. [About age](docs/detection.md#about-age) says exactly how the extension handles it.
+Auto Retry is for adults, 18 and older. It is not for sexual content involving minors, and I do not support anyone using it for that. I do not help anyone who tells me they are under 18 with anything. [About age](docs/detection.md#about-age) says exactly how the extension handles it.
 
 ## Credits
 

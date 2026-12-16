@@ -30,7 +30,7 @@ Either no chat is open, or Lumiverse has not said which chat this is yet. Sendin
 
 **How do I turn it on and off quickly, without opening the settings?**
 
-Turn on the **Floating on/off button** or the **On/off button in the Extras menu**, under **Basics**. One tap switches Auto Retry on or off everywhere. See [Turning it off everywhere](settings.md#turning-it-off-everywhere).
+Turn on the **Floating on/off button** or the **On/off button in the Extras menu** under **Basics**. One tap switches Auto Retry on or off everywhere. See [Turning it off everywhere](settings.md#turning-it-off-everywhere).
 
 ## Retries
 
@@ -40,7 +40,7 @@ Yes. By default a retry adds a new reroll, so you can swipe back to the old repl
 
 **How do I stop it retrying for one reason?**
 
-Look at the reason it gave, in the Log or on the **Replaced** tab. Each reason has its own switch under **When to count a reply as bad**. Turn that switch off. See [It retried a reply you wanted to keep](troubleshooting.md#it-retried-a-reply-you-wanted-to-keep).
+Look at the reason it gave in the Log or on the **Replaced** tab. Each reason has its own switch under **When to count a reply as bad**. Turn that switch off. See [It retried a reply you wanted to keep](troubleshooting.md#it-retried-a-reply-you-wanted-to-keep).
 
 **Can it retry forever?**
 
@@ -98,7 +98,7 @@ No. A note has no character limit, and it is sent exactly as typed. One retry ca
 
 **Why did it miss a refusal?**
 
-Copy the words the model refused with into **Your own refusal phrases**, under **Refusal settings**. Then paste the refusal into the box at the bottom of **Refusal settings** and press **Check this text** to see if it is caught. See [Changing what counts](detection.md#changing-what-counts) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
+Copy the words the model refused with into **Your own refusal phrases** under **Refusal settings**. Then paste the refusal into the box at the bottom of **Refusal settings** and press **Check this text** to see if it is caught. See [Changing what counts](detection.md#changing-what-counts) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
 
 **Why did it treat a line from my story as a refusal?**
 
@@ -106,7 +106,7 @@ Paste the line into the box at the bottom of **Refusal settings** and press **Ch
 
 **Where are the Refusal settings?**
 
-It is hidden while **It looks like an accidental refusal** is off. Turn that switch on, under **When to count a reply as bad**. See [Rows that come and go](settings.md#rows-that-come-and-go).
+It is hidden while **It looks like an accidental refusal** is off. Turn that switch on under **When to count a reply as bad**. See [Rows that come and go](settings.md#rows-that-come-and-go).
 
 **Does a refusal retry change my prompt?**
 
@@ -185,7 +185,7 @@ Yes. Auto Refine waits while Auto Retry is about to retry or continue a reply, s
 1. Open **Debug info** in the settings.
 2. Tick the parts you want, then press **Build preview**.
 3. Take out anything private, then copy it.
-4. Paste it in your report, with what you expected and what happened.
+4. Paste it in your report with what you expected and what happened.
 
 See [Debug info](troubleshooting.md#debug-info) and [Help and feedback](../README.md#help-and-feedback).
 

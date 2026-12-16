@@ -29,11 +29,11 @@ Nothing leaves your device until you paste it somewhere.
 - **Several tries at once, last run** shows up when the setting is on. It says how many tries were sent, which prompt and connection they used, and how the run ended.
 - **Lumiverse's version** is near the top, when your Lumiverse says what it is.
 - **Secure page** says whether the page address starts with `https`, or is opened on the same device that Lumiverse runs on, such as a phone running Lumiverse itself. Some browser features only work on a secure page. It never shows the address.
-- **The time** at the top is your own time, with your time zone.
+- **The time** at the top is your own time with your time zone.
 
 ## It retried a reply you wanted to keep
 
-Open the on-screen panel and go to the **Replaced** tab. The reply that the retry replaced is there, with the reason. Press **Copy** to take it back.
+Open the on-screen panel and go to the **Replaced** tab. The reply that the retry replaced is there with the reason. Press **Copy** to take it back.
 
 To stop it happening again, look at the reason. Each has its own switch under **When to count a reply as bad**:
 

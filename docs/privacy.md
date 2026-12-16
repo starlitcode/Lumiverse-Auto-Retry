@@ -17,7 +17,7 @@ It asks Lumiverse for six permissions. On a server shared by several accounts, e
 | Permission | What it is for | Without it |
 | --- | --- | --- |
 | `generation` | Seeing replies start, come in and end, in your browser and on the server. Reading your list of connections: the thinking markers saved on one, and, for **Fit the wait to the model**, its address and thinking level. | It cannot see replies at all. This is the one it needs. |
-| `ui_panels` | The floating on/off button, and the on-screen panel when it floats over the chat. It gives screen space, not access to your data. | Everything works, with no floating button. A panel in the sidebar drawer needs no permission. |
+| `ui_panels` | The floating on/off button, and the on-screen panel when it floats over the chat. It gives screen space, not access to your data. | Everything works with no floating button. A panel in the sidebar drawer needs no permission. |
 | `chats` | Asking which chat you are looking at. On a server shared by several accounts, checking that a chat the panel names is on your account before it is read, written or given a retry note. Reading which connection a chat is set to, for **Fit the wait to the model**. With **Several tries at once** on, also reading whether a chat is a group chat, and which connection and model it is set to. | Everything works. **Turn off here** waits to be told which chat you are in. With **Several tries at once** on, a try after an error that came before any text presses the retry button instead. A chat the panel names cannot be checked to be yours. |
 | `characters` | Turning a chat's card id into a name, so the panel can say who a chat is with. It reads one card, for the chat you are in. In a group chat, reading the name of the character a failed reply was for, to find their button in the member bar. | Everything works. The panel says "This chat" instead of a name. In a group chat, a character with an alternate name gets regenerate pressed instead. |
 | `interceptor` | Adding the retry note to a prompt, and showing the whole prompt on the panel's **Prompt** tab. With Several tries at once on, it also finds the failed reply in a prompt Lumiverse builds, so it can be left out, and learns which connection the chat's replies use. Learning which connection each reply is written by, for **Fit the wait to the model**. | Everything works. No retry note is sent, and the Prompt tab stays empty and says so. Several tries at once finds the failed reply by its words only, and uses your default connection unless the chat is set to its own. The waits are fitted to the chat's own connection, or your default one. |
@@ -125,10 +125,10 @@ None of these is written to disk, copied to your account, or sent anywhere.
 **Replies a retry replaced**, if **Keep the reply a retry replaced** is on:
 
 - You can read them back on the **Replaced** tab. At most eight chats' worth is kept, newest first.
-- They are held in this tab and in your server's memory, for your account only. A reload keeps them. An update or a restart of Lumiverse clears them.
+- They are held in this tab and in your server's memory for your account only. A reload keeps them. An update or a restart of Lumiverse clears them.
 - With **Keep it through an update** on, they are also saved on your server, in Lumiverse's storage for your account. It is off by default. Turning it off empties the saved copy.
 - Deleting a chat removes its reply from your server's memory and from the saved copy.
-- Turn off **Keep the reply a retry replaced**, under **How it retries**, and nothing is kept.
+- Turn off **Keep the reply a retry replaced** under **How it retries**, and nothing is kept.
 
 **In memory on the server:** how each of the last 60 replies ended, so a tab that missed the ending can ask. For each one it holds the reply's id, your account, whether it ended or was stopped, the words of an error, and whether it had text. It holds no reply text. A restart clears it, and it is not written to disk.
 
