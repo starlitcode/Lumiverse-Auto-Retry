@@ -82,9 +82,9 @@ Auto Retry counts tokens with Lumiverse's tokenizer for the model you picked. Yo
 
 Yes, when you start it with the **Impersonate** button and **Check an impersonation too** is on. What you had typed is put back first. See [Impersonations](detection.md#impersonations).
 
-**Why was the retry in a group chat written by the wrong character?**
+**In a group chat, why did the retry come from a different character than the one whose reply failed?**
 
-Auto Retry presses that character's button in the group member bar when Lumiverse has deleted the failed reply. This needs the `chat_mutation` and `characters` permissions. See [Group chats](buttons.md#group-chats).
+When a reply fails before any words come, Lumiverse deletes it. Its **regenerate** then writes as the character the group chat was started from, not the one whose reply failed. To get the right character, Auto Retry presses that character's button in the row of characters above the input box. It can do this only with the `chat_mutation` and `characters` permissions on. If one of them is off, the retry can come from the wrong character. See [Group chats](buttons.md#group-chats).
 
 **Can I retry a reply myself, with a note for that one try?**
 
