@@ -19,6 +19,10 @@ _2026-12-15_
 - **Several tries at once skipped the speed check.** With **It came in faster than a set speed** on, a reply from **Several tries at once** was not timed, so one that came back too fast could still be added. It is now timed from when it was sent to when it came back.
 - **Hints and messages that were hard to follow.** Many hints, notes, Log lines and pop-ups said something loosely, such as a reply that "is not judged" or a try that was "called off". They now say what happens. Two settings have clearer names: **Failed runs before pausing** is now **Failed messages before pausing**, and **Also catch the model breaking off** is now **Also catch the model stopping the scene**. The section **Refusal tuning** is now **Refusal settings**, and the **Rendered** button on the Prompt tab now says **Readable**. The five settings that find a button or a box on the page are named the way Auto Refine names them: **Your regenerate button** is now **Where the regenerate button is**, and the same for the next-swipe arrow, the stop button, the Impersonate button and the input box. The pop-up, the Log, the Stats tab and Debug info say a reason in plain words, such as "no words came in time" in place of "stuck" and "the words stopped coming" in place of "stalled".
 
+### Changed
+
+- **The built-in note sets read more naturally.** A few notes had a stock list of three, or a comma that did not belong. They say the same thing in plainer words. If you use a built-in set, the panel tells you it changed.
+
 ---
 
 ## 5.38.0
