@@ -7125,7 +7125,7 @@ console.log("\nlive countdown");
     /Retrying in/.test(out.opened || "") && out.firstN !== null, out);
   check("and that number goes down on its own", out.laterN !== null && out.laterN < out.firstN, out);
   check("it counts in whole seconds", out.noTenths, out);
-  check("it says why it is retrying", /empty/i.test(out.first || ""), out);
+  check("it says why it is retrying", /the reply was blank/i.test(out.first || ""), out);
   check("and which try this is", /try 1 of 3/.test(out.first || ""), out);
   check("the Cancel button survives the ticking", out.sameCancel, out);
   check("the panel carries the same countdown", out.statusFirstN !== null, out);
