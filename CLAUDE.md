@@ -122,6 +122,16 @@ Two skills are available. Load them before starting work.
   pop-up, opens mostly out of sight, and moved over its whole height the
   part in sight jumps. The rest of the height is set at once, out of sight.
   A browser check opens a tall part and reads what is in sight every frame.
+  The cap only applies when less than half the move is in sight. A row
+  added or removed by a press, such as a new note or a Log line, passes
+  `whole` and moves over its whole height. Parts moving at the same time
+  are kept in `moving`, so a row opening while rows above it close is
+  measured with the room they give up.
+- A part opens over 300 ms and closes over 220 ms, both with the ease-out
+  curve `[0, 0, 0.58, 1]`. A curve that moves a quarter of the way on the
+  first frame reads as a jump, even when the rest is smooth. The last frame
+  is drawn at the end itself and let go on the next, so the height lands
+  exactly and the box does not step its last pixel or two when let go.
 - `stepFold` sets the fade and the 4 pixel slide from the same step as the
   height. Opacity and transform are never left to a transition of their
   own: Chrome runs that on its own and keeps going while the page is busy,
@@ -221,7 +231,12 @@ shown in Lumiverse.
   token, selector or proxy, is said in plain words, or explained in a few
   words where it first appears on a page.
 - `docs/questions.md`, **Questions people ask**, holds a short answer to each
-  question people ask most, with a link to the detail. When the owner passes
+  question people ask most, with a link to the detail. It is laid out the
+  same in all three: one plain opening line, "Please read this page before
+  you ask for help. Each answer is short, and links to the page with the
+  detail." Each question is a bold line that ends with a question mark. The
+  answer follows, and ends with "See [page](link)." on the same line, or on
+  its own line after a list. No other lines point the reader elsewhere. When the owner passes
   on a question from a user, its answer goes there too. So does a question
   the owner asks while working on it. A question about a problem that has
   been fixed comes out with the fix, along with any section that only

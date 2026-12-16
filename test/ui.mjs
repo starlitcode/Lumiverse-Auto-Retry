@@ -5138,6 +5138,71 @@ console.log("\nseveral tries at once");
   check("no console errors", errors.length === 0, errors);
 }
 
+// A reply from several tries at once comes back whole, so its speed is read
+// from the time since it was sent. With the speed check on, one that came
+// back faster than the set speed is not added, and one under it is.
+console.log("\nseveral tries at once, with the speed check on");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const handlers = {};
+    const sent = [];
+    let backs = [];
+    window.__setup(
+      {
+        events: { on: (n, fn) => { handlers[n] = fn; return () => {}; } },
+        sendToBackend: (m) => sent.push(m),
+        onBackendMessage: (fn) => { backs.push(fn); return () => { backs = backs.filter((f) => f !== fn); }; },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 3,
+        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false,
+        tryAtOnce: true, tryAtOnceMax: 3, retryOnFast: true, fastTokensPerSec: 200 },
+    );
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const answer = (m) => { for (const f of backs.slice()) { try { f(m); } catch (_) {} } };
+    const REFUSAL = "I'm sorry, but I can't create that content.";
+    // 6,000 characters, about 1,500 tokens at 4 characters to a token.
+    // Sentences that do not repeat, so no other check counts them as bad.
+    const words = ["harbor", "lantern", "copper", "orchard", "ledger", "violet", "thistle", "granite", "meadow", "kettle", "ribbon", "saddle", "pebble", "willow", "anchor", "candle", "marble", "feather", "basket", "hollow"];
+    const prose = (lead, n) => {
+      let out = lead + " ";
+      for (let i = 0; out.length < n; i++) out += "The " + words[i % 20] + " sat beside the " + words[(i * 7 + 3) % 20] + " for " + (i + 2) + " minutes, and then the " + words[(i * 3 + 11) % 20] + " moved. ";
+      return out.trim();
+    };
+    const fastOne = prose("The ferry pulled away from the dock.", 6000);
+    const slowOne = prose("The baker counted the trays twice.", 6000);
+    for (const n of [0, 1]) {
+      handlers.GENERATION_STARTED({ chatId: "c", generationId: "g" + n });
+      handlers.GENERATION_ENDED({ chatId: "c", generationId: "g" + n, content: REFUSAL });
+      await wait(60);
+    }
+    const ask = sent.find((m) => m.type === "try_at_once") || null;
+    if (ask) {
+      answer({ type: "at_once", requestId: ask.requestId, stage: "sent", count: 2, from: "kept", messageId: "m2", swipeCount: 2 });
+      // Back in 5 seconds: 300 tokens a second.
+      answer({ type: "at_once", requestId: ask.requestId, stage: "reply", index: 0, content: fastOne, ms: 5000 });
+      await wait(20);
+      // Back in 15 seconds: 100 tokens a second.
+      answer({ type: "at_once", requestId: ask.requestId, stage: "reply", index: 1, content: slowOne, ms: 15000 });
+    }
+    await wait(40);
+    const added = sent.filter((m) => m.type === "add_reroll");
+    return { asked: !!ask, added: added.map((m) => m.text.slice(0, 20)) };
+  });
+  await page.close();
+  check("the second try goes out several at once", out.asked, out);
+  check("the reply that came back too fast is not added, and the one under the speed is", out.added.length === 1 && /baker/.test(out.added[0]), out);
+  check("no console errors", errors.length === 0, errors);
+}
+
 // Errors on the replies that come back. They follow the same settings as an
 // error on a reply that streamed: an error that will not fix itself stops the
 // run, every reply an error is retried only with Retry on errors on, and a
@@ -15976,9 +16041,13 @@ console.log("\nwhat a hidden row is waiting on");
       const beforeFlip = waitingOn("refusalNotePlacement");
       const sw = document.querySelector('[data-ar-row="refusalNote"]');
       const reachable = !!sw && sw.style.display !== "none";
-      sw.querySelector("input[type=checkbox]").click();
-      // The line folds shut over several frames, then is gone.
+      // The line folds shut over several frames, then is gone. It is put in
+      // sight first, since only what can be seen is moved.
       const line = [...document.querySelector('[data-ar-row="refusalNotePlacement"]').querySelectorAll("div")].find((d) => /^Needs /.test(d.textContent || ""));
+      if (line) line.scrollIntoView({ block: "center" });
+      // Read first, as a person does, so the line has finished opening.
+      await new Promise((r) => setTimeout(r, 400));
+      sw.querySelector("input[type=checkbox]").click();
       const heights = [];
       for (let i = 0; i < 20; i++) {
         await new Promise((r) => requestAnimationFrame(r));
@@ -17455,7 +17524,9 @@ console.log("\na section that hangs off a switch opens and closes smoothly");
   // where the next section sits on every frame. With a pattern on, each
   // section has its own padding and edge, which open and close with it.
   // Measured at each zoom, since Lumiverse's UI Scale is a zoom.
-  for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
+  // A tall window, so the pop-up has room to show the section where it
+  // opens. A part out of sight is not moved, since nobody sees it move.
+  for (const [label, viewport, touch] of [["phone", { width: 390, height: 1400 }, true], ["laptop", { width: 1280, height: 1400 }, false]]) {
     for (const [pattern, zoom] of [["", 1], ["hearts", 1], ["hearts", 0.9], ["", 1.25], ["hearts", 0.85]]) {
       const { out, errors } = await inPanel(browser, { viewport, touch, css: zoom === 1 ? "" : "html{zoom:" + zoom + "}", settings: { panelPattern: pattern, retryOnRefusal: false } }, async (page) =>
         page.evaluate(async () => {
@@ -17466,6 +17537,17 @@ console.log("\na section that hangs off a switch opens and closes smoothly");
           const dep = secs.find((x) => x.style.display === "none");
           const next = dep && secs[secs.indexOf(dep) + 1];
           if (!sw || !dep || !next) return null;
+          // Where the section opens is in sight, a third of the way down.
+          const prev = secs[secs.indexOf(dep) - 1];
+          let box = dep.parentElement;
+          while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+          if (box && prev) {
+            const r = box.getBoundingClientRect();
+            // scrollTop is in CSS pixels, and the box's size is in screen
+            // pixels, which UI Scale changes.
+            box.scrollTop += (prev.getBoundingClientRect().bottom - (r.top + r.height / 3)) / (r.height / box.offsetHeight || 1);
+          }
+          await frame();
           // Measured from the switch's own row, so a scroll is not counted.
           const at = () => next.getBoundingClientRect().top - sw.getBoundingClientRect().top;
           const watch = async () => {
@@ -17539,6 +17621,10 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, t
         const kid = q("breakerRuns");
         if (!sw || !kid) return { found: false };
         const onBuild = kid.style.display === "none" && !kid.style.height;
+        // In sight, as someone pressing it sees it. A part out of sight is not
+        // moved, since nobody sees it move.
+        parent.scrollIntoView({ block: "start" });
+        await frame();
         // The height of the box holding the rows. Everything under the box
         // moves by as much as it grows, and a scroll does not change it.
         const box = kid.parentElement;
@@ -17635,7 +17721,18 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, t
         const head = [...document.querySelectorAll('#modal [data-ar-sechead][aria-expanded="false"]')].find((x) => x.closest("[data-ar-sec]") && x.closest("[data-ar-sec]").style.display !== "none");
         if (!head) return null;
         const sec = head.closest("[data-ar-sec]");
-        const h = () => sec.getBoundingClientRect().height;
+        // The part of the section in sight, down to the bottom of the box that
+        // scrolls it. A section taller than the pop-up opens mostly out of
+        // sight, and only the part in sight is moved.
+        let box = sec.parentElement;
+        while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+        // In sight, as someone pressing its heading sees it.
+        head.scrollIntoView({ block: "start" });
+        await frame();
+        const h = () => {
+          const r = sec.getBoundingClientRect();
+          return Math.min(r.bottom, box ? box.getBoundingClientRect().bottom : innerHeight) - r.top;
+        };
         const run = async (turn) => {
           const start = h();
           const tops = [];
@@ -18313,8 +18410,9 @@ console.log("\nsections open and shut over several frames");
         await new Promise((r) => setTimeout(r, 50));
         const at = () => below.getBoundingClientRect().top;
         if (closeIt) {
+          // Fully open before it is shut.
           head.click();
-          await new Promise((r) => setTimeout(r, 100));
+          await new Promise((r) => setTimeout(r, 500));
         }
         const before = at();
         head.click();
@@ -19568,11 +19666,18 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 900 }, t
         sw().scrollIntoView({ block: "start" });
         await new Promise((r) => setTimeout(r, 30));
         sw().click();
-        await new Promise((r) => setTimeout(r, 60));
-        const held = parseFloat(row().style.height);
-        await new Promise((r) => setTimeout(r, 400));
+        // The height it is held at on the last frame of the move, which has
+        // to be its real height, or it jumps when the move lets go.
+        let held = NaN;
+        const t0 = performance.now();
+        while (performance.now() - t0 < 600) {
+          await new Promise((r) => requestAnimationFrame(r));
+          const h = parseFloat(row().style.height);
+          if (Number.isFinite(h)) held = h;
+        }
         return { held, real: parseFloat(getComputedStyle(row()).height) };
       }, step / 100);
+      // The last frame is drawn at the end itself.
       if (!got || !(Math.abs(got.held - got.real) < 0.05)) off.push(step + "%: " + JSON.stringify(got));
     }
     return off;

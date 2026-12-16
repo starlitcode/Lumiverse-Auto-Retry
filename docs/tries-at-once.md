@@ -16,7 +16,7 @@ This page explains the **Several tries at once** setting.
 1. A reply fails, for example the model refuses.
 2. **Try 1** is a normal retry. Auto Retry presses Lumiverse's own retry button, and the new reply appears in the chat as usual.
 3. If that fails too, **try 2** asks for 2 replies at the same time. Try 3 asks for 3. It goes up to **Most at once**, which is 3 by default.
-4. Each reply is checked as it comes back, with the same checks as any other reply.
+4. Each reply is checked as it comes back, with the same checks as any other reply. With the speed check on, it is timed from when it was sent. See [How the speed is measured](detection.md#how-the-speed-is-measured).
 5. The first reply that passes is added to your reply as a new reroll, and shown. The others still being written are stopped.
 6. If none of them pass, that counts as one failed try, and the next try goes out.
 

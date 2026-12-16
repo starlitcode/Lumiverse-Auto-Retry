@@ -14,8 +14,9 @@ _2026-12-15_
 
 ### Fixed
 
-- **Fixed again: rows under a switch could open or close in one step.** 5.38.0 said this was fixed, but it missed one case. When the page was busy for a moment just after a tap, the rows under a switch and the parts that open and close in the settings could still jump the rest of the way at once. A phone can be busy for a moment even when it feels fast. Each frame now moves them a little, so a busy moment only pauses them.
-- **Fixed: tall parts opened in a jump.** A section taller than the settings pop-up, such as **Basics**, also opened mostly out of sight, so the part you could see jumped open. Now only the part you can see moves, and it moves over the whole open and close.
+- **Fixed again: rows under a switch could open or close in one step.** 5.38.0 said this was fixed, but it missed one case. When the page was busy for a moment just after a tap, the rows under a switch and the parts that open and close in the settings could still jump the rest of the way at once. A phone can be busy for a moment even when it feels fast. Each frame now moves them a little, so a busy moment only pauses them. They also start to open more slowly, so the first frame no longer looks like a jump.
+- **Tall parts opened in a jump.** A section taller than the settings pop-up, such as **Basics**, also opened mostly out of sight, so the part you could see jumped open. Now only the part you can see moves, and it moves over the whole open and close.
+- **Several tries at once skipped the speed check.** With **It came in faster than a set speed** on, a reply from **Several tries at once** was not timed, so one that came back too fast could still be added. It is now timed from when it was sent to when it came back.
 
 ---
 

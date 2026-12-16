@@ -1,266 +1,182 @@
 # Questions people ask
 
-Please read this page before you ask for help. Most questions already have an answer here.
-
-Each answer is short. The link under it goes to the full detail.
+Please read this page before you ask for help. Each answer is short, and links to the page with the detail.
 
 ## Getting started
 
 **Where are the settings?**
 
-Tap the Auto Retry button in the chat's row of controls, next to Lumiverse's own buttons such as Regenerate. If that button is off, open **Extras** by the chat box and choose **Auto Retry settings**.
-
-More: [Install](../README.md#install)
+Tap the Auto Retry button in the chat's row of controls, next to Lumiverse's own buttons such as Regenerate. If that button is off, open **Extras** by the chat box and choose **Auto Retry settings**. See [Install](../README.md#install).
 
 **Do I have to set anything up?**
 
-No. It works as soon as it is installed. Every setting is optional.
-
-More: [All settings](settings.md)
+No. It works as soon as it is installed. Every setting is optional. See [All settings](settings.md).
 
 **Does it work with my model or provider?**
 
-Yes. It reads each reply as Lumiverse shows it, so it does not depend on one model or provider. It started with a model that often cut replies short, but it checks every reply the same way.
+Yes. It reads each reply as Lumiverse shows it, so it does not depend on one model or provider. It started with a model that often cut replies short, but it checks every reply the same way. See [When it retries](detection.md).
 
-More: [When it retries](detection.md)
+**Why does it do nothing after I installed it?**
 
-**It is installed, but it does nothing.**
-
-Open the settings and look at the top. Lumiverse may not have given it a permission it needs, and that causes no error. The panel says which permission is missing and what it stops.
-
-More: [If it seems to do nothing](troubleshooting.md#if-it-seems-to-do-nothing)
+Open the settings and look at the top. Lumiverse may not have given it a permission it needs, and that causes no error. The panel says which permission is missing and what it stops. See [If it seems to do nothing](troubleshooting.md#if-it-seems-to-do-nothing).
 
 **How do I turn it off for one chat?**
 
-Open the settings. Under **Basics**, find the **This chat** row and press **Turn off here**. Every other chat keeps working.
-
-More: [Turning it off in one chat](settings.md#turning-it-off-in-one-chat)
+Open the settings. Under **Basics**, find the **This chat** row and press **Turn off here**. Every other chat keeps working. See [Turning it off in one chat](settings.md#turning-it-off-in-one-chat).
 
 **Why is Turn off here grayed out?**
 
-Either no chat is open, or Lumiverse has not said which chat this is yet. Sending a message, or leaving the chat and coming back, usually fixes it.
-
-More: ["No chat is open"](troubleshooting.md#no-chat-is-open) and [When Lumiverse does not say which chat you are in](troubleshooting.md#when-lumiverse-does-not-say-which-chat-you-are-in)
+Either no chat is open, or Lumiverse has not said which chat this is yet. Sending a message, or leaving the chat and coming back, usually fixes it. See ["No chat is open"](troubleshooting.md#no-chat-is-open) and [When Lumiverse does not say which chat you are in](troubleshooting.md#when-lumiverse-does-not-say-which-chat-you-are-in).
 
 **How do I turn it on and off quickly, without opening the settings?**
 
-Turn on the **Floating on/off button** or the **On/off button in the Extras menu**, under **Basics**. One tap switches Auto Retry on or off everywhere.
-
-More: [Turning it off everywhere](settings.md#turning-it-off-everywhere)
+Turn on the **Floating on/off button** or the **On/off button in the Extras menu**, under **Basics**. One tap switches Auto Retry on or off everywhere. See [Turning it off everywhere](settings.md#turning-it-off-everywhere).
 
 ## Retries
 
 **It retried a reply I wanted to keep. Can I get it back?**
 
-Yes. By default a retry adds a new reroll, so you can swipe back to the old reply. The old reply is also on the **Replaced** tab of the on-screen panel, where **Copy** copies it.
-
-More: [It retried a reply you wanted to keep](troubleshooting.md#it-retried-a-reply-you-wanted-to-keep)
+Yes. By default a retry adds a new reroll, so you can swipe back to the old reply. The old reply is also on the **Replaced** tab of the on-screen panel, where **Copy** copies it. See [It retried a reply you wanted to keep](troubleshooting.md#it-retried-a-reply-you-wanted-to-keep).
 
 **How do I stop it retrying for one reason?**
 
-Look at the reason it gave, in the Log or on the **Replaced** tab. Each reason has its own switch under **When to count a reply as bad**. Turn that switch off.
-
-More: [It retried a reply you wanted to keep](troubleshooting.md#it-retried-a-reply-you-wanted-to-keep)
+Look at the reason it gave, in the Log or on the **Replaced** tab. Each reason has its own switch under **When to count a reply as bad**. Turn that switch off. See [It retried a reply you wanted to keep](troubleshooting.md#it-retried-a-reply-you-wanted-to-keep).
 
 **Can it retry forever?**
 
-No. **Most tries per message** is the limit for one message, 3 by default. **Pause when everything is failing** (on by default) pauses Auto Retry for 5 minutes after 3 messages in a row use up all their tries.
-
-More: [Every option and its default](settings.md#every-option-and-its-default)
+No. **Most tries per message** is the limit for one message, 3 by default. **Pause when everything is failing** (on by default) pauses Auto Retry for 5 minutes after 3 messages in a row use up all their tries. See [Every option and its default](settings.md#every-option-and-its-default).
 
 **Why does it wait before it retries?**
 
-The first retry waits 2 seconds. Each wait after that is about twice as long, up to 60 seconds. When the server says it is busy, it waits at least 15 seconds, or as long as the server asks, up to an hour. A retry sent too soon often fails the same way.
+The first retry waits 2 seconds. Each wait after that is about twice as long, up to 60 seconds. When the server says it is busy, it waits at least 15 seconds, or as long as the server asks, up to an hour. A retry sent too soon often fails the same way. See [Every option and its default](settings.md#every-option-and-its-default).
 
-More: [Every option and its default](settings.md#every-option-and-its-default)
+**Why did it retry a slow reply that was still coming?**
 
-**It retried a slow reply that was still coming.**
+It waits 4 minutes for a reply to start, and 90 seconds when text stops coming in. **Fit the wait to the model** makes both waits longer for a model on your own computer or network, and for high thinking. If your model is slower still, raise the two waits. See [How long it waits](settings.md#how-long-it-waits) and [The two waits for a frozen reply](settings.md#the-two-waits-for-a-frozen-reply).
 
-It waits 4 minutes for a reply to start, and 90 seconds when text stops coming in. **Fit the wait to the model** makes both waits longer for a model on your own computer or network, and for high thinking. If your model is slower still, raise the two waits.
+**Why did it call a reply stuck after I came back to the tab?**
 
-More: [How long it waits](settings.md#how-long-it-waits) and [The two waits for a frozen reply](settings.md#the-two-waits-for-a-frozen-reply)
+A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page before it acts, and time the tab spent asleep does not count. See [It called a reply stuck after you came back to the tab](troubleshooting.md#it-called-a-reply-stuck-after-you-came-back-to-the-tab).
 
-**It called a reply stuck after I came back to the tab.**
+**What happens with the same chat open in two tabs, or on my phone and my computer?**
 
-A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page before it acts, and time the tab spent asleep does not count.
-
-More: [It called a reply stuck after you came back to the tab](troubleshooting.md#it-called-a-reply-stuck-after-you-came-back-to-the-tab)
-
-**I have the same chat open in two tabs, or on my phone and my computer.**
-
-Only one tab retries each reply. It is the tab opened or reloaded last. The other tab waits, and takes over if no retry starts.
-
-More: [The same chat open in two tabs](troubleshooting.md#the-same-chat-open-in-two-tabs)
+Only one tab retries each reply. It is the tab opened or reloaded last. The other tab waits, and takes over if no retry starts. See [The same chat open in two tabs](troubleshooting.md#the-same-chat-open-in-two-tabs).
 
 **Why did it press Continue instead of retrying a cut-off reply?**
 
-That is the default. A continue writes only the rest of the reply. A retry writes the whole reply again and usually runs into the same length limit. **When a reply is cut off** changes this.
-
-More: [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply)
+That is the default. A continue writes only the rest of the reply. A retry writes the whole reply again and usually runs into the same length limit. **When a reply is cut off** changes this. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply).
 
 **Why does it not retry some errors, such as a wrong API key?**
 
-An error like that comes back the same every time, so a retry would only waste time. **Skip hard failures** (on by default) skips them.
-
-More: [Errors](detection.md#errors)
+An error like that comes back the same every time, so a retry would only waste time. **Skip hard failures** (on by default) skips them. See [Errors](detection.md#errors).
 
 **Can it catch a provider that swaps my model for a weaker one?**
 
-Sometimes. A swapped-in model often writes much faster. Turn on **It came in faster than a set speed**, and set a speed well above your model's normal one. The Log shows each reply's speed, so you can see what is normal.
-
-More: [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast)
+Sometimes. A swapped-in model often writes much faster. Turn on **It came in faster than a set speed**, and set a speed well above your model's normal one. The Log shows each reply's speed, so you can see what is normal. See [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast).
 
 **Why is the speed in the Log not the same as my provider's?**
 
-Auto Retry counts tokens with Lumiverse's tokenizer for the model you picked. Your provider can count them a little differently, and it times the reply on its own side. Set the speed from the numbers in the Log, not the provider's.
-
-More: [How the speed is measured](detection.md#how-the-speed-is-measured)
+Auto Retry counts tokens with Lumiverse's tokenizer for the model you picked. Your provider can count them a little differently, and it times the reply on its own side. Set the speed from the numbers in the Log, not the provider's. See [How the speed is measured](detection.md#how-the-speed-is-measured).
 
 **Does it retry Impersonate?**
 
-Yes, when you start it with the **Impersonate** button and **Check an impersonation too** is on. What you had typed is put back first.
+Yes, when you start it with the **Impersonate** button and **Check an impersonation too** is on. What you had typed is put back first. See [Impersonations](detection.md#impersonations).
 
-More: [Impersonations](detection.md#impersonations)
+**Why was the retry in a group chat written by the wrong character?**
 
-**In a group chat, the retry was written by the wrong character.**
-
-Auto Retry presses that character's button in the group member bar when Lumiverse has deleted the failed reply. This needs the `chat_mutation` and `characters` permissions.
-
-More: [Group chats](buttons.md#group-chats)
+Auto Retry presses that character's button in the group member bar when Lumiverse has deleted the failed reply. This needs the `chat_mutation` and `characters` permissions. See [Group chats](buttons.md#group-chats).
 
 **Can I retry a reply myself, with a note for that one try?**
 
-Yes. Choose **Retry with a note**, type your note, and press **Retry with this note**. The note goes with that one retry and is not written to your chat. It is in the settings under **Basics**, in the floating button's menu, and in the **Extras** menu while its switch is on.
-
-More: [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand)
+Yes. Choose **Retry with a note**, type your note, and press **Retry with this note**. The note goes with that one retry and is not written to your chat. It is in the settings under **Basics**, in the floating button's menu, and in the **Extras** menu while its switch is on. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
 
 **Is there a limit on how long a note can be?**
 
-No. A note has no character limit, and it is sent exactly as typed. One retry can carry up to 10 notes. A long note costs more on that retry, since a model charges for each word it is sent.
-
-More: [Sending a note with the retry](detection.md#sending-a-note-with-the-retry)
+No. A note has no character limit, and it is sent exactly as typed. One retry can carry up to 10 notes. A long note costs more on that retry, since a model charges for each word it is sent. See [Sending a note with the retry](detection.md#sending-a-note-with-the-retry).
 
 ## Refusals
 
-**It missed a refusal.**
+**Why did it miss a refusal?**
 
-Copy the words the model refused with into **Your own refusal phrases**, under **Refusal tuning**. Then paste the refusal into the box at the bottom of **Refusal tuning** and press **Check this text** to see if it is caught.
+Copy the words the model refused with into **Your own refusal phrases**, under **Refusal tuning**. Then paste the refusal into the box at the bottom of **Refusal tuning** and press **Check this text** to see if it is caught. See [Tuning it](detection.md#tuning-it) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
 
-More: [Tuning it](detection.md#tuning-it) and [Trying it on a reply](detection.md#trying-it-on-a-reply)
+**Why did it treat a line from my story as a refusal?**
 
-**It treated a line from my story as a refusal.**
+Paste the line into the box at the bottom of **Refusal tuning** and press **Check this text**. It names the rule that matched. Add the line, or a short part of it, to **Never treat these as a refusal**. See [Trying it on a reply](detection.md#trying-it-on-a-reply).
 
-Paste the line into the box at the bottom of **Refusal tuning** and press **Check this text**. It names the rule that matched. Add the line, or a short part of it, to **Never treat these as a refusal**.
+**Where is Refusal tuning?**
 
-More: [Trying it on a reply](detection.md#trying-it-on-a-reply)
-
-**I cannot find Refusal tuning.**
-
-It is hidden while **It looks like an accidental refusal** is off. Turn that switch on, under **When to count a reply as bad**.
-
-More: [Rows that come and go](settings.md#rows-that-come-and-go)
+It is hidden while **It looks like an accidental refusal** is off. Turn that switch on, under **When to count a reply as bad**. See [Rows that come and go](settings.md#rows-that-come-and-go).
 
 **Does a refusal retry change my prompt?**
 
-No. It sends the same request again. The only exception is **Send a note with a refusal retry**, which is off by default.
+No. It sends the same request again. The only exception is **Send a note with a refusal retry**, which is off by default. See [Accidental-refusal detection](detection.md#accidental-refusal-detection).
 
-More: [Accidental-refusal detection](detection.md#accidental-refusal-detection)
+**Why does my retry note not show in Prompt Breakdown?**
 
-**My retry note does not show in Prompt Breakdown.**
+That is normal. The note is not a message in your chat, so Prompt Breakdown may not list it. The Log on the on-screen panel says when a note was sent. See [Where to check that it went](detection.md#where-to-check-that-it-went).
 
-That is normal. The note is not a message in your chat, so Prompt Breakdown may not list it. The Log on the on-screen panel says when a note was sent.
+**Why are my notes never sent?**
 
-More: [Where to check that it went](detection.md#where-to-check-that-it-went)
-
-**My notes are never sent.**
-
-Notes need the `interceptor` permission. Also check that **Only send them on a regenerate or a swipe** is off, since most versions of Lumiverse never report a regenerate.
-
-More: [Why "Only send them on a regenerate or a swipe" is off](detection.md#why-only-send-them-on-a-regenerate-or-a-swipe-is-off)
+Notes need the `interceptor` permission. Also check that **Only send them on a regenerate or a swipe** is off, since most versions of Lumiverse never report a regenerate. See [Why "Only send them on a regenerate or a swipe" is off](detection.md#why-only-send-them-on-a-regenerate-or-a-swipe-is-off).
 
 ## Buttons
 
-**The retry pop-up shows, but nothing regenerates.**
+**Why does the retry pop-up show while nothing regenerates?**
 
-Auto Retry cannot find your regenerate or swipe button. Open **Buttons it clicks** in the settings, press **Pick it for me** next to that button, then press and hold the real button in Lumiverse.
+Auto Retry cannot find your regenerate or swipe button. Open **Buttons it clicks** in the settings, press **Pick it for me** next to that button, then press and hold the real button in Lumiverse. See [Setting a button without writing a selector](buttons.md#setting-a-button-without-writing-a-selector).
 
-More: [Setting a button without writing a selector](buttons.md#setting-a-button-without-writing-a-selector)
+**Why did a box asking for guidance open when it retried?**
 
-**A box asking for guidance opened when it retried.**
-
-That is Lumiverse's **Regeneration Feedback** box. Auto Retry presses **Skip** on it by itself. If the box stays open, your button may say a different word.
-
-More: [Regeneration Feedback](buttons.md#regeneration-feedback)
+That is Lumiverse's **Regeneration Feedback** box. Auto Retry presses **Skip** on it by itself. If the box stays open, your button may say a different word. See [Regeneration Feedback](buttons.md#regeneration-feedback).
 
 ## Money
 
 **Does it cost money?**
 
-Auto Retry itself is free. Checking a reply is free too, because no model is asked. A retry or a continue asks your model for a new reply, and your provider bills you for that reply as usual.
-
-More: [What costs money](costs.md)
+Auto Retry itself is free. Checking a reply is free too, because no model is asked. A retry or a continue asks your model for a new reply, and your provider bills you for that reply as usual. See [What costs money](costs.md).
 
 **What is the most one message can cost?**
 
-With the settings it starts with, up to 4 replies: the first one and 3 tries. A reply that is cut off every time can cost up to 12, since each of the 4 can be continued twice.
-
-More: [The most one message can cost](costs.md#the-most-one-message-can-cost)
+With the settings it starts with, up to 4 replies: the first one and 3 tries. A reply that is cut off every time can cost up to 12, since each of the 4 can be continued twice. See [The most one message can cost](costs.md#the-most-one-message-can-cost).
 
 **How do I spend less?**
 
-Lower **Most tries per message**, and keep **Several tries at once** off.
-
-More: [Spending less](costs.md#spending-less)
+Lower **Most tries per message**, and keep **Several tries at once** off. See [Spending less](costs.md#spending-less).
 
 **What is Several tries at once, and does it cost more?**
 
-From the second try, it asks for several replies at the same time and keeps the first good one. Yes, it costs more: each reply sent is a whole reply. It is off by default.
-
-More: [Several tries at once](tries-at-once.md) and [What it costs](tries-at-once.md#what-it-costs)
+From the second try, it asks for several replies at the same time and keeps the first good one. Yes, it costs more: each reply sent is a whole reply. It is off by default. See [Several tries at once](tries-at-once.md) and [What it costs](tries-at-once.md#what-it-costs).
 
 ## Settings and your data
 
-**I changed a setting and it went back.**
+**Why did a setting I changed go back?**
 
-Only **Save** keeps a change. Closing the settings with the X, or tapping outside them, throws the change away.
-
-More: [Saving](settings.md#saving)
+Only **Save** keeps a change. Closing the settings with the X, or tapping outside them, throws the change away. See [Saving](settings.md#saving).
 
 **Do my settings follow me to my phone?**
 
-Yes. Saved settings and presets are kept with your Lumiverse account.
+Yes. Saved settings and presets are kept with your Lumiverse account. See [Saving](settings.md#saving).
 
-More: [Saving](settings.md#saving)
+**I updated. Why did my settings not get the new defaults?**
 
-**I updated, but my settings did not get the new defaults.**
-
-Settings you already saved keep their values. When a default changes and you are still on the old value, the settings show a line that says so, with **Take it** and **Keep mine**. A value you set yourself is never changed. To get every default back for one part, open **Reset…**, tick that part, then press **Save**.
-
-More: [After an update](settings.md#after-an-update) and [Resetting](settings.md#resetting)
+Settings you already saved keep their values. When a default changes and you are still on the old value, the settings show a line that says so, with **Take it** and **Keep mine**. A value you set yourself is never changed. To get every default back for one part, open **Reset…**, tick that part, then press **Save**. See [After an update](settings.md#after-an-update) and [Resetting](settings.md#resetting).
 
 **How do I back up my settings or share them?**
 
-Open **Import / export** in the settings and press **Export to file**.
-
-More: [Import and export](import-export.md)
+Open **Import / export** in the settings and press **Export to file**. See [Import and export](import-export.md).
 
 **Does it send my chats anywhere?**
 
-No. Auto Retry makes no network calls of its own. With **Several tries at once** on, it asks Lumiverse to send your prompt to your own model connection, the same one your replies use.
-
-More: [Privacy](privacy.md#it-works-inside-your-own-lumiverse)
+No. Auto Retry makes no network calls of its own. With **Several tries at once** on, it asks Lumiverse to send your prompt to your own model connection, the same one your replies use. See [Privacy](privacy.md#it-works-inside-your-own-lumiverse).
 
 **Can it see my API keys?**
 
-No. Lumiverse does not give API keys to extensions.
-
-More: [What it cannot reach](privacy.md#what-it-cannot-reach)
+No. Lumiverse does not give API keys to extensions. See [What it cannot reach](privacy.md#what-it-cannot-reach).
 
 **Does it work with Auto Refine?**
 
-Yes. Auto Refine waits while Auto Retry is about to retry or continue a reply, so you do not pay to refine a reply that is about to be replaced.
-
-More: [With Auto Refine](settings.md#with-auto-refine)
+Yes. Auto Refine waits while Auto Retry is about to retry or continue a reply, so you do not pay to refine a reply that is about to be replaced. See [With Auto Refine](settings.md#with-auto-refine).
 
 ## Still stuck
 
@@ -271,9 +187,9 @@ More: [With Auto Refine](settings.md#with-auto-refine)
 3. Take out anything private, then copy it.
 4. Paste it in your report, with what you expected and what happened.
 
-More: [Debug info](troubleshooting.md#debug-info) and [Help and feedback](../README.md#help-and-feedback)
+See [Debug info](troubleshooting.md#debug-info) and [Help and feedback](../README.md#help-and-feedback).
 
-**My question is not here.**
+**What if my question is not here?**
 
 Read [Reporting a bug](troubleshooting.md) for more problems and fixes. Then ask in the places listed under [Help and feedback](../README.md#help-and-feedback).
 
