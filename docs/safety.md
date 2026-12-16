@@ -8,7 +8,7 @@ Adults.
 
 Lumiverse itself isn't an adult app. Anyone can use it, and it has no adult content of its own. My extensions are made for adults writing their own fiction. If you're under 18, these extensions aren't for you.
 
-I can't know someone's age unless they tell me, and I'm not going to pretend I can. If someone tells me they're under 18, I won't help them with anything, bugs and errors included. That rule is the same for everyone. It doesn't mean they did anything wrong. If you're under 18 and you're having a hard time, the support lines in [If some of that applies to you](#if-some-of-that-applies-to-you) are for you too.
+I can't know someone's age unless they tell me, and I'm not going to pretend I can. If someone tells me they're under 18, I won't help them with anything, bugs and errors included. I say no to everyone who tells me that, with no exceptions. It doesn't mean they did anything wrong. If you're under 18 and you're having a hard time, the support lines in [If some of that applies to you](#if-some-of-that-applies-to-you) are for you too.
 
 These extensions aren't for sexual content involving minors, and that includes fiction. I believe it can make harm to a child seem less wrong, and I won't make tools for it. That's why they're for adults. It isn't a guess about who you are.
 
