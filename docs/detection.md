@@ -1004,7 +1004,7 @@ The subjects are the things models refuse a roleplay over:
 
 ### About age
 
-The words about age are there for one mistake: an adult character, written as an adult, that a model has read as a minor. Auto Retry is not meant for sexual content involving minors, and I do not support anyone using it for that.
+The words about age are there for one mistake: an adult character, written as an adult, that a model has read as a minor. Auto Retry is not meant for sexual content involving minors, and I do not support anyone using it for that. Each person who uses it is responsible for what they write and make with it.
 
 What the extension does:
 
