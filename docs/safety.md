@@ -16,7 +16,7 @@ Auto Retry only reads the reply's text. It doesn't keep that text after checking
 
 ## The setting that asks before it turns on
 
-Under Refusal tuning, there's **Also catch it stopping to offer support**. It's off by default. When you turn it on, a warning opens and you have to accept it before the setting turns on. It's the only setting that requires you to accept a warning first.
+Under Refusal settings, there's **Also catch it stopping to offer support**. It's off by default. When you turn it on, a warning opens and you have to accept it before the setting turns on. It's the only setting that requires you to accept a warning first.
 
 This setting catches replies where the model stops the scene and starts talking to you instead. It might say your writing worries it, tell you to talk to someone, or give you a support line. If your character is in trouble, the model may treat the fictional situation as if it's happening to you.
 

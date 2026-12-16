@@ -98,13 +98,13 @@ No. A note has no character limit, and it is sent exactly as typed. One retry ca
 
 **Why did it miss a refusal?**
 
-Copy the words the model refused with into **Your own refusal phrases**, under **Refusal tuning**. Then paste the refusal into the box at the bottom of **Refusal tuning** and press **Check this text** to see if it is caught. See [Changing what counts](detection.md#changing-what-counts) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
+Copy the words the model refused with into **Your own refusal phrases**, under **Refusal settings**. Then paste the refusal into the box at the bottom of **Refusal settings** and press **Check this text** to see if it is caught. See [Changing what counts](detection.md#changing-what-counts) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
 
 **Why did it treat a line from my story as a refusal?**
 
-Paste the line into the box at the bottom of **Refusal tuning** and press **Check this text**. It names the rule that matched. Add the line, or a short part of it, to **Never treat these as a refusal**. See [Trying it on a reply](detection.md#trying-it-on-a-reply).
+Paste the line into the box at the bottom of **Refusal settings** and press **Check this text**. It names the rule that matched. Add the line, or a short part of it, to **Never treat these as a refusal**. See [Trying it on a reply](detection.md#trying-it-on-a-reply).
 
-**Where is Refusal tuning?**
+**Where are the Refusal settings?**
 
 It is hidden while **It looks like an accidental refusal** is off. Turn that switch on, under **When to count a reply as bad**. See [Rows that come and go](settings.md#rows-that-come-and-go).
 

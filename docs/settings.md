@@ -17,7 +17,7 @@ The panel has seven sections. Each one opens and closes with its heading: press 
 
 Four start closed. Nothing in them is needed to use the extension. A section you open or close stays that way until the page is reloaded.
 
-- **Refusal tuning**
+- **Refusal settings**
 - **Buttons it clicks**
 - **Debug info**
 - **Import / export**
@@ -27,7 +27,7 @@ The longer sections have headings inside them, each with a line saying what its 
 - **Basics**: **Retry with a note**, then **The on-screen panel**, then **Show in the Log**.
 - **How it retries**: **When it gives up**, then **How long it waits between tries**.
 - **When to count a reply as bad**: **Errors**, then **Broken replies**, then **Replies cut off**, then the other checks, then **Replies that freeze**.
-- **Refusal tuning**: **What counts as one**, **Wording you supply**, **How far it looks**, then the note rows.
+- **Refusal settings**: **What counts as one**, **Wording you supply**, **How far it looks**, then the note rows.
 
 Every section header is a button, so a closed section also opens with Enter or Space on a keyboard.
 
@@ -64,14 +64,14 @@ The lines close smoothly and the settings below move up with them. Each **?** fa
 
 A setting that does nothing until another one is switched on stays hidden until then.
 
-- Turning off **It looks like an accidental refusal** hides the whole **Refusal tuning** section, because nothing in it does anything while that is off.
+- Turning off **It looks like an accidental refusal** hides the whole **Refusal settings** section, because nothing in it does anything while that is off.
 - Turning on **Send a note with a refusal retry** shows the note rows.
 - Picking **Continue it** for **When a reply is cut off** shows the rows for a continue. A row can wait on a choice in a list as well as on a switch.
 - The switch that hides the rows never moves itself.
 
 The search box still finds a hidden setting by name. A row found that way says which switch, or which choice, it is waiting on.
 
-**Extra thinking tag names** is the one to know about. It hides with the rest of **Refusal tuning**, but the blank-reply and short-reply checks still read it to find where the reply starts. Type its name in the search box to reach it while the section is hidden.
+**Extra thinking tag names** is the one to know about. It hides with the rest of **Refusal settings**, but the blank-reply and short-reply checks still read it to find where the reply starts. Type its name in the search box to reach it while the section is hidden.
 
 ## Saving
 
@@ -272,7 +272,7 @@ The whole prompt that went to the model, after your settings, world info, person
 
 - Every message is listed in order, with its role, its size, and whether it came from your chat or was added around it. Tap one to read it. Nothing is cut: every message and every character is there.
 - **Your refusal notes are marked** in your accent color and opened for you. A line at the top says how many went and where they were added.
-- The button under the message count switches between **Rendered** and **Raw**. Rendered is the readable list. Raw is the prompt exactly as the model received it, with each message's role and text. **Copy** copies whichever you are looking at. Your choice is remembered.
+- The button under the message count switches between **Readable** and **Raw**. Readable is a list that is easy to read. Raw is the prompt exactly as the model received it, with each message's role and text. **Copy** copies whichever you are looking at. Your choice is remembered.
 
 **When it captures:** nothing is captured until you open this tab. After that it shows each new prompt while the panel is open, even on another tab. Close the panel and it stops. There is no separate switch for this.
 
@@ -386,14 +386,14 @@ These are the defaults for a new install.
 | refusalNoteStrictType | false | For the whole list, not one note: it decides whether any of them are sent at all. Only attach them when Lumiverse reports the generation as a regenerate or a swipe. Lumiverse reports most replies as "normal", even a regenerate, so this can stop notes going out at all. That is why it is off. Shown only while `refusalNote` is on. |
 | handNoteRole | system | The role of a note typed with **Retry with a note**: `system`, `user` or `assistant`. |
 | handNotePlacement | `after` | Where a note typed with **Retry with a note** goes: `after`, `before`, `start` or `end`, the same places as `refusalNotePlacement`. A saved blank, from before 5.30.2, takes the value of `refusalNotePlacement`. |
-| regenerateSelector | (see file) | Your regenerate button. See [Buttons it clicks](buttons.md). |
-| swipeNextSelector | (see file) | Your next / swipe button, which a retry presses first while `retryByNewReroll` is on. |
+| regenerateSelector | (see file) | Where the regenerate button is. See [Buttons it clicks](buttons.md). |
+| swipeNextSelector | (see file) | Where the next-swipe arrow is, which a retry presses first while `retryByNewReroll` is on. |
 | continueSelector | (see file) | Your Continue button, pressed to continue a cut-off reply. Shown only while `cutOffAction` is `continue`. |
 | confirmButtonsCustom | false | Lets you add your own dialog button words. Off: only the built-in list is used, and the box is hidden. |
 | confirmButtonLabels | (blank) | Extra dialog button labels it may press when a dialog appears after a retry, one per line. Tried before the built-in list, which is used as well. Shown and read only while `confirmButtonsCustom` is on. |
-| stopSelector | (see file) | Your stop button, used to stop a reply that has frozen. |
-| impersonateSelector | (see file) | Your Impersonate button, pressed to try an impersonation again. Shown only while `retryImpersonations` is on. |
-| inputSelector | (see file) | Your input box. What you had typed is put back here before an impersonation is tried again. Shown only while `retryImpersonations` is on. |
+| stopSelector | (see file) | Where the stop button is, used to stop a reply that has frozen. |
+| impersonateSelector | (see file) | Where the Impersonate button is, pressed to try an impersonation again. Shown only while `retryImpersonations` is on. |
+| inputSelector | (see file) | Where the input box is. What you had typed is put back here before an impersonation is tried again. Shown only while `retryImpersonations` is on. |
 | reduceMotion | false | Turn off every animation in Auto Retry: nothing moves or fades. A device set to reduce motion gets the same without this. |
 | showHelp | true | Show the **?** beside each setting and the lines that say what a part is for. Off hides them. Warnings and status lines still show. |
 | toast | true | Show the retry pop-up with its Cancel button. It counts down the wait and says what the retry is for and which try it is. It sits just above Lumiverse's input box, so it never covers where you type. With it off, most other notifications are left out too. Notifications about something you did, and a pause after repeated failures, always show. |

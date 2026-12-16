@@ -61,8 +61,8 @@ describe("a section that hangs off a switch", () => {
   const secs = sectionDependencies();
   const CONFIG = defaults();
 
-  test("refusal tuning hangs off the accidental refusal switch", () => {
-    const s = secs.find((x) => /refusal tuning/i.test(x.title));
+  test("refusal settings hang off the accidental refusal switch", () => {
+    const s = secs.find((x) => /refusal settings/i.test(x.title));
     expect(s && s.needs).toEqual(["retryOnRefusal"]);
   });
 

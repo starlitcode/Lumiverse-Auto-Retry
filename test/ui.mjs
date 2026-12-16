@@ -2141,7 +2141,7 @@ console.log("\nkeyboard and search");
           (s) => s.textContent === w && s.offsetParent !== null,
         ).length;
       const heads = [...modal.querySelectorAll('[role="button"][aria-expanded]')];
-      const refusal = heads.find((h) => /refusal tuning/i.test(h.textContent || ""));
+      const refusal = heads.find((h) => /refusal settings/i.test(h.textContent || ""));
       refusal.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       await frame();
       const afterEnter = { exp: refusal.getAttribute("aria-expanded"), vis: vis("Extra thinking tag names") };
@@ -9225,8 +9225,8 @@ console.log("\nnote presets from the account and the reset");
   const onOld = await movedPage(
     { [STORE]: JSON.stringify({ swipeNextSelector: OLD_SWIPE, inputSelector: 'textarea[name="chat-message"]' }) }, null, []);
   check("the old swipe and input box lists are told about, by name",
-    onOld.line.indexOf("Your next / swipe button") >= 0 && onOld.line.indexOf("Your input box") >= 0, onOld);
-  check("and a list nobody saved is not", onOld.line.indexOf("Your stop button") < 0, onOld);
+    onOld.line.indexOf("Where the next-swipe arrow is") >= 0 && onOld.line.indexOf("Where the input box is") >= 0, onOld);
+  check("and a list nobody saved is not", onOld.line.indexOf("Where the stop button is") < 0, onOld);
   const taken = await fresh(async ({ STORE, OLD_SWIPE }) => {
     localStorage.setItem(STORE, JSON.stringify({ swipeNextSelector: OLD_SWIPE }));
     const acts = {};
@@ -10604,7 +10604,7 @@ console.log("\nanything taken off the panel leaves smoothly");
   const openNotes = (page) =>
     page.evaluate(async () => {
       for (const b of [...document.querySelectorAll("#modal [aria-expanded]")])
-        if (/Refusal tuning/.test(b.textContent || "") && b.getAttribute("aria-expanded") === "false") b.click();
+        if (/Refusal settings/.test(b.textContent || "") && b.getAttribute("aria-expanded") === "false") b.click();
       await new Promise((r) => setTimeout(r, 400));
     });
   const KINDS = [
@@ -10683,7 +10683,7 @@ console.log("\nanything added to the panel arrives smoothly");
   const openNotes = (page) =>
     page.evaluate(async () => {
       for (const b of [...document.querySelectorAll("#modal [aria-expanded]")])
-        if (/Refusal tuning/.test(b.textContent || "") && b.getAttribute("aria-expanded") === "false") b.click();
+        if (/Refusal settings/.test(b.textContent || "") && b.getAttribute("aria-expanded") === "false") b.click();
       await new Promise((r) => setTimeout(r, 400));
     });
   // Presses the add and reads the new element, what is under it, and one
@@ -14451,7 +14451,7 @@ console.log("\na prompt is only shown for the chat you are in");
 }
 
 // ---- the Prompt tab draws the prompt two ways ----
-// Rendered is the default: a row per message with its role, its size, and
+// Readable is the default: a row per message with its role, its size, and
 // whether it came from the chat or was wrapped around it. Raw is the same prompt with all of that taken off, as the
 // data the model was handed, which is the form to read for structure and the
 // form to paste somewhere else.
@@ -14478,11 +14478,11 @@ console.log("\nthe Prompt tab has a rendered and a raw view");
     await wait(30);
     const viewBtn = () =>
       [...document.querySelectorAll("#__lvRetryLogBody button")]
-        .find((b) => /^(Raw|Rendered)$/.test((b.textContent || "").trim()));
+        .find((b) => /^(Raw|Readable)$/.test((b.textContent || "").trim()));
     const res = {};
     res.notInTheHeader =
       ![...document.querySelectorAll("#__lvRetryLog > div button")]
-        .some((b) => /^(Raw|Rendered)$/.test((b.textContent || "").trim()));
+        .some((b) => /^(Raw|Readable)$/.test((b.textContent || "").trim()));
     res.notOnTheLogTab = !viewBtn();
     [...document.querySelectorAll('#__lvRetryLog [role="tab"]')]
       .find((b) => (b.textContent || "").trim() === "Prompt").click();
@@ -14498,8 +14498,8 @@ console.log("\nthe Prompt tab has a rendered and a raw view");
     const body = () => document.getElementById("__lvRetryLogBody");
     const raw = () => body().querySelector("[data-ar-raw]");
 
-    // Rendered is where it starts, and it is the panel as it was.
-    res.startsRendered = (viewBtn().textContent || "").trim() === "Rendered";
+    // Readable is where it starts, and it is the panel as it was.
+    res.startsRendered = (viewBtn().textContent || "").trim() === "Readable";
     res.renderedHasRows = body().querySelectorAll("details").length === 2;
     res.renderedHasNoRawBlock = !raw();
     res.renderedMarksTheNote = /Auto Retry note/.test(body().textContent);
@@ -14547,7 +14547,7 @@ console.log("\nthe Prompt tab has a rendered and a raw view");
   await page.close();
   check("the switch stays out of the header the three tabs share", out.notInTheHeader, out);
   check("and is not drawn on a tab it means nothing on", out.notOnTheLogTab, out);
-  check("rendered is where it starts", out.startsRendered, out);
+  check("readable is where it starts", out.startsRendered, out);
   check("rendered is the panel as it was, rows and all", out.renderedHasRows && out.renderedHasNoRawBlock, out);
   check("with the note still marked", out.renderedMarksTheNote, out);
   check("the switch sits under the count on its own line", !!out.underTheCount, out);
@@ -15744,14 +15744,14 @@ console.log("\ndependent rows");
       const hiddenAfterClearing = shown("refusalNotePlacement");
 
       // A whole section can hang off a switch too. Turning off the accidental
-      // refusal option leaves nothing under refusal tuning that does anything,
+      // refusal option leaves nothing under refusal settings that does anything,
       // so the heading goes with the rows.
       //
       // Measured by whether things are actually rendered rather than by their
       // own display, because the section hides them from above.
       const rendered = (el) => !!el && el.getClientRects().length > 0;
       const tuningHead = () => [...document.querySelectorAll('[role="button"]')]
-        .find((h) => /refusal tuning/i.test(h.textContent || ""));
+        .find((h) => /refusal settings/i.test(h.textContent || ""));
       const tuningRow = () => document.querySelector('[data-ar-row="refusalUseBuiltins"]');
       const refusalBox = () => document.querySelector('[data-ar-row="retryOnRefusal"]')
         .querySelector("input[type=checkbox]");
@@ -16221,7 +16221,7 @@ console.log("\nhiding keeps everything");
       await new Promise((r) => setTimeout(r, 500));
       await frame();
       const head = () => [...document.querySelectorAll('[role="button"]')]
-        .find((h) => /refusal tuning/i.test(h.textContent || ""));
+        .find((h) => /refusal settings/i.test(h.textContent || ""));
       const box = (k) => document.querySelector('[data-ar-row="' + k + '"]')
         .querySelector("input[type=checkbox]");
       const phrases = () => document.querySelector('[data-ar-row="refusalExtraPhrases"]')
@@ -17518,7 +17518,7 @@ console.log("\nreset urgency");
 // ---- nothing is left behind ----
 console.log("\na section that hangs off a switch opens and closes smoothly");
 {
-  // Refusal tuning is a whole section that hangs off It looks like an
+  // Refusal settings is a whole section that hangs off It looks like an
   // accidental refusal. The settings scroll in a box, which may shrink a flex
   // item with its overflow hidden to nothing, so the section is measured by
   // where the next section sits on every frame. With a pattern on, each
@@ -18583,7 +18583,7 @@ console.log("\na note set that comes with it cannot be typed into");
     page.evaluate(async () => {
       for (const b of [...document.querySelectorAll("#modal [aria-expanded]")]) {
         const t = (b.textContent || "").trim();
-        if (/Refusal tuning/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
+        if (/Refusal settings/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
       }
       await new Promise((r) => setTimeout(r, 150));
       return !!document.querySelector("#modal select");
@@ -18687,7 +18687,7 @@ console.log("\na note in a built-in note set does not light up when tapped");
           // The section header, which holds a caret before its name.
           for (const b of [...document.querySelectorAll("#modal [aria-expanded]")]) {
             const t = (b.textContent || "").trim();
-            if (/Refusal tuning/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
+            if (/Refusal settings/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
           }
           await new Promise((r) => setTimeout(r, 700));
         });
@@ -18763,7 +18763,7 @@ console.log("\na note set that comes with it cannot be added to or taken from");
       page.evaluate(async () => {
         for (const b of [...document.querySelectorAll("#modal [aria-expanded]")]) {
           const t = (b.textContent || "").trim();
-          if (/Refusal tuning/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
+          if (/Refusal settings/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
         }
         await new Promise((r) => setTimeout(r, 150));
         const sel = [...document.querySelectorAll("#modal select")].find((s) =>
@@ -18806,7 +18806,7 @@ console.log("\nwhen the notes stop matching the set named in the picker");
     page.evaluate(async () => {
       for (const b of [...document.querySelectorAll("#modal [aria-expanded]")]) {
         const t = (b.textContent || "").trim();
-        if (/Refusal tuning/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
+        if (/Refusal settings/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
       }
       await new Promise((r) => setTimeout(r, 150));
       return !!document.querySelector("#modal select");
@@ -18902,7 +18902,7 @@ console.log("\nsaying the note sets have changed");
       const heads = [...document.querySelectorAll("#modal [aria-expanded]")];
       for (const b of heads) {
         const t = (b.textContent || "").trim();
-        if (/Refusal tuning/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
+        if (/Refusal settings/.test(t) && b.getAttribute("aria-expanded") === "false") b.click();
       }
       await new Promise((r) => setTimeout(r, 120));
       return !!document.querySelector('#modal [data-lvr-presetbar="notes"], #modal select');
@@ -19737,7 +19737,7 @@ console.log("\nan ending this tab did not hear is asked for before a reply is ca
       while (Date.now() - t0 < 600) {
         await new Promise((r) => realSetTimeout(r, 20));
         const t = document.getElementById("__lvRetryToast");
-        if (t && /Stuck|Stalled|Error|Rate limited/.test(t.textContent)) said = (t.textContent.match(/Stuck|Stalled|Error|Rate limited/) || [""])[0];
+        if (t && /No words came in time|The words stopped coming|Error|Rate limited/.test(t.textContent)) said = (t.textContent.match(/No words came in time|The words stopped coming|Error|Rate limited/) || [""])[0];
       }
       return { asked: sent.filter((m) => m.type === "how_ended").map((m) => m.generationId), clicks, stops, said };
     }, [answer, how]);
@@ -19759,13 +19759,13 @@ console.log("\nan ending this tab did not hear is asked for before a reply is ca
     check(how + ": a reply that finished is left alone", done.clicks === 0 && done.stops === 0 && !done.said, done);
     const unknown = await runOne({ known: false, how: "", error: "", hasText: false }, how);
     check(how + ": an ending the backend did not hear either is " + how + " as before",
-      unknown.clicks >= 1 && unknown.stops >= 1 && unknown.said === (how === "stuck" ? "Stuck" : "Stalled"), unknown);
+      unknown.clicks >= 1 && unknown.stops >= 1 && unknown.said === (how === "stuck" ? "No words came in time" : "The words stopped coming"), unknown);
     const silent = await runOne(null, how);
     check(how + ": with no answer from the backend it is " + how + " as before",
-      silent.clicks >= 1 && silent.stops >= 1 && silent.said === (how === "stuck" ? "Stuck" : "Stalled"), silent);
+      silent.clicks >= 1 && silent.stops >= 1 && silent.said === (how === "stuck" ? "No words came in time" : "The words stopped coming"), silent);
     const absent = await runOne("absent", how);
     check(how + ": a backend that never said it is there is not asked",
-      absent.asked.length === 0 && absent.clicks >= 1 && absent.said === (how === "stuck" ? "Stuck" : "Stalled"), absent);
+      absent.asked.length === 0 && absent.clicks >= 1 && absent.said === (how === "stuck" ? "No words came in time" : "The words stopped coming"), absent);
   }
   check("no console errors", errors.length === 0, errors);
 }

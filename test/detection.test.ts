@@ -1720,8 +1720,14 @@ describe("what a refusal is counted as", () => {
     // describes labels nobody will ever see.
     const SRC = readFileSync(new URL("../src/frontend.ts", import.meta.url), "utf8");
     const DOC = readFileSync(new URL("../docs/detection.md", import.meta.url), "utf8");
-    const texts = [...SRC.matchAll(/^const [A-Z_]*REASON = "([^"]+)";$/gm)].map((m) => m[1]);
-    expect(texts.length).toBe(4);
+    // A reason with a line in REASON_SAID is shown in those words instead.
+    const said = SRC.slice(SRC.indexOf("const REASON_SAID"), SRC.indexOf("const sayReason"));
+    const consts = [...SRC.matchAll(/^const ([A-Z_]*REASON) = "([^"]+)";$/gm)];
+    expect(consts.length).toBe(4);
+    const texts = consts.map(([, name, text]) => {
+      const m = said.match(new RegExp("\\[" + name + "\\]: \"([^\"]+)\""));
+      return m ? m[1] : text;
+    });
     const missing = texts.filter((t) => DOC.indexOf(t) < 0);
     expect(missing).toEqual([]);
   });
