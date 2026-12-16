@@ -117,6 +117,11 @@ Two skills are available. Load them before starting work.
   another extension or the browser, even on a fast phone. The browser
   check "rows under a switch keep moving after a busy moment" holds the page busy after a tap and reads where the rows
   are on every frame.
+- `stepFold` moves only the part that can be seen (`seenRoom`). A part
+  taller than the room below its top, such as a section taller than a
+  pop-up, opens mostly out of sight, and moved over its whole height the
+  part in sight jumps. The rest of the height is set at once, out of sight.
+  A browser check opens a tall part and reads what is in sight every frame.
 - `stepFold` sets the fade and the 4 pixel slide from the same step as the
   height. Opacity and transform are never left to a transition of their
   own: Chrome runs that on its own and keeps going while the page is busy,

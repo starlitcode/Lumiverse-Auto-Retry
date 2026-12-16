@@ -9068,6 +9068,50 @@ export function setup(ctx, opts) {
     // curve. done runs once, at the end, unless another move takes the box
     // first. A page that draws no frames, such as a tab in the background, is
     // given the end at once.
+    // How much of a moving part can be seen, in CSS pixels. room is from its
+    // top down to the lowest edge it can be seen above: the bottom of the box
+    // that scrolls it, once that box has grown as far as its own maximum
+    // height lets it, or the bottom of the window. below is how far the box
+    // that scrolls it can still scroll down. A part taller than the room opens
+    // and closes out of sight for most of its travel, so stepFold moves only
+    // the part that can be seen, and the rest is set at once where nobody
+    // sees it. Null when the box that scrolls it has no height.
+    function seenRoom(node) {
+        let sc = node.parentElement;
+        while (sc && sc !== document.body && sc !== document.documentElement) {
+            const o = getComputedStyle(sc).overflowY;
+            if (o === "auto" || o === "scroll")
+                break;
+            sc = sc.parentElement;
+        }
+        const top = node.getBoundingClientRect().top;
+        if (!sc || sc === document.body || sc === document.documentElement) {
+            // The page itself scrolls it.
+            const page = document.scrollingElement || document.documentElement;
+            const pr = document.documentElement.getBoundingClientRect();
+            const pz = document.documentElement.offsetHeight > 0 ? pr.height / document.documentElement.offsetHeight || 1 : 1;
+            return { room: Math.max(0, (window.innerHeight - top) / pz), below: Math.max(0, page.scrollHeight - page.scrollTop - page.clientHeight) };
+        }
+        if (!(sc.offsetHeight > 0))
+            return null;
+        const r = sc.getBoundingClientRect();
+        const z = r.height / sc.offsetHeight || 1;
+        let grow = 0;
+        for (let n = sc; n && n !== document.body; n = n.parentElement) {
+            const mh = getComputedStyle(n).maxHeight;
+            if (/px$/.test(mh)) {
+                grow = Math.max(0, parseFloat(mh) - n.offsetHeight);
+                break;
+            }
+        }
+        const bottom = Math.min(r.bottom + grow * z, window.innerHeight);
+        const room = Math.max(0, (bottom - top) / z);
+        const below = Math.max(0, sc.scrollHeight - sc.scrollTop - sc.clientHeight);
+        return { room, below };
+    }
+    // A little more than the room is moved, so the edge of what is set at once
+    // is never in sight.
+    const SEEN_SPARE = 24;
     const FOLD_FRAME_MS = 34;
     function curveAt(c, x) {
         if (x <= 0)
@@ -9090,6 +9134,24 @@ export function setup(ctx, opts) {
         const token = {};
         node._arStep = token;
         const [fromO, toO, fromY, toY, lead] = fade;
+        // Only the part that can be seen is moved. Opening, the height stops at
+        // the edge of the room and is set to its own once the move ends. Closing,
+        // what is out of sight below is taken off first, as far as the box can
+        // still scroll, so nothing in sight moves when it goes.
+        const tall = moves.find((m) => m[0] === "height");
+        if (tall) {
+            try {
+                const seen = seenRoom(node);
+                if (seen) {
+                    const edge = seen.room + SEEN_SPARE;
+                    if (tall[2] > tall[1] && tall[2] > edge)
+                        tall[2] = Math.max(tall[1], edge);
+                    else if (tall[1] > tall[2])
+                        tall[1] -= Math.max(0, Math.min(tall[1] - Math.max(tall[2], edge), seen.below));
+                }
+            }
+            catch (_) { }
+        }
         const put = (k) => {
             const e = curveAt(curve, k);
             for (const [name, a, b] of moves)
