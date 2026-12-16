@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.38.1
+
+_2026-12-15_
+
+### Fixed
+
+- **Fixed again: rows under a switch could open or close in one step.** 5.38.0 said this was fixed, but it missed one case. When the page was busy for a moment just after a tap, the rows under a switch and the parts that open and close in the settings could still jump the rest of the way at once. A phone can be busy for a moment even when it feels fast. Each frame now moves them a little, so a busy moment only pauses them.
+
+---
+
 ## 5.38.0
 
 _2026-12-15_
