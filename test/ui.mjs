@@ -19170,6 +19170,53 @@ console.log("\nthe words fade with the height, even on a busy page");
   check("no console errors", errors.length === 0, errors);
 }
 
+// A row under a switch that opens and closes while the page is busy. A
+// phone can be held up for a moment just after a tap, by Lumiverse, another
+// extension or the browser itself. The move carries on from where it was
+// after that, a little more each frame, and never jumps to the end.
+console.log("\nrows under a switch keep moving after a busy moment");
+for (const [busy, after] of [[300, 20], [150, 20], [300, 60]]) {
+  const { out, errors } = await inPanel(browser, { viewport: { width: 390, height: 800 }, touch: true, settings: { retryOnFast: true, fastTokensPerSec: 200 } }, async (page) => {
+    const found = await page.evaluate(() => {
+      const lab = [...document.querySelectorAll("[data-ar-row]")].find((r) => /It came in faster than a set speed/.test(r.textContent || "") && r.querySelector("input[type=checkbox]"));
+      const dep = [...document.querySelectorAll("[data-ar-row]")].find((r) => /Tokens a second that count as too fast/.test(r.textContent || ""));
+      if (!lab || !dep) return false;
+      lab.scrollIntoView({ block: "center" });
+      lab.querySelector("input[type=checkbox]").setAttribute("data-probe-box", "");
+      dep.setAttribute("data-probe-dep", "");
+      window.__hs = [];
+      const loop = () => {
+        const d = document.querySelector("[data-probe-dep]");
+        window.__hs.push([performance.now(), d ? d.getBoundingClientRect().height : -1]);
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+      return true;
+    });
+    if (!found) return { found };
+    const runs = [];
+    for (const way of ["close", "open"]) {
+      const t = await page.evaluate(([busy, after]) => {
+        document.addEventListener("change", () => setTimeout(() => { const t = performance.now(); while (performance.now() - t < busy) {} }, after), { once: true });
+        return performance.now();
+      }, [busy, after]);
+      await page.tap("[data-probe-box]");
+      await page.waitForTimeout(900);
+      const hs = await page.evaluate((t) => window.__hs.filter((h) => h[0] >= t).map((h) => h[1]), t);
+      const steps = hs.slice(1).map((v, i) => v - hs[i]).filter((d) => Math.abs(d) > 0.5);
+      const travel = Math.abs(hs[hs.length - 1] - hs[0]);
+      runs.push({ way, travel: Math.round(travel), steps: steps.map((d) => Math.round(d)) });
+    }
+    return { found, runs };
+  });
+  for (const r of out.runs || [{ way: "both", travel: 0, steps: [] }]) {
+    const biggest = r.steps.length ? Math.max(...r.steps.map(Math.abs)) : 0;
+    check("busy for " + busy + " ms, " + after + " ms after the tap: the row's " + r.way + " moves a little each frame (" + r.steps.join(",") + ")",
+      out.found && r.travel > 20 && r.steps.length >= 6 && biggest <= r.travel * 0.45, out);
+  }
+  check("no console errors", errors.length === 0, errors);
+}
+
 console.log("\nthe import and export lists fold away");
 // Each list of ticks under Import / export sits under a heading that folds it
 // shut, so ten ticks are not all on screen at once. Shut to begin with, and a
