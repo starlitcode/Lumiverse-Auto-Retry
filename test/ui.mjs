@@ -1478,22 +1478,15 @@ console.log("\nhints");
           again.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
           again.click();
         }
-        // The note has to be on its way from the first frame. A curve that
+        // The note has to be on its way from the first frames. A curve that
         // eases in holds still for its first few frames and then jumps, which
-        // on a phone reads as the note sticking. Read off the curve the
-        // browser is running rather than timed, since a timed sample moves
-        // with the machine's frame rate.
-        const atRest = (tf) => {
-          const first = String(tf || "").split(",")[0].trim();
-          const named = { ease: [0.25, 0.1], "ease-in": [0.42, 0], "ease-out": [0, 0], "ease-in-out": [0.42, 0], linear: [0, 0] };
-          const m = /^cubic-bezier\(([^,]+),([^,]+)/.exec(String(tf || "").replace(/\s/g, ""));
-          const p = m ? [Number(m[1]), Number(m[2])] : named[first];
-          // A first control point along the time axis with no rise is a curve
-          // that starts at a standstill.
-          return !p || (p[0] > 0 && p[1] === 0);
-        };
-        const going = around.find((x) => /height/.test(x.n.style.transition || ""));
-        const early = going ? { curve: getComputedStyle(going.n).transitionTimingFunction, rest: atRest(getComputedStyle(going.n).transitionTimingFunction) } : null;
+        // on a phone reads as the note sticking. Read off its height two
+        // frames in.
+        const going = around.find((x) => x.n.hasAttribute && x.n.hasAttribute("data-ar-folding"));
+        const from = going ? going.n.getBoundingClientRect().height : 0;
+        await frame();
+        const early = going ? { from: Math.round(from), at: Math.round(going.n.getBoundingClientRect().height) } : null;
+        if (early) early.rest = early.at >= early.from - 1;
         await frame();
         // Past the travel that closes its space.
         await new Promise((r) => setTimeout(r, 420));
@@ -19168,6 +19161,48 @@ console.log("\nthe words fade with the height, even on a busy page");
   });
   check("closing a section on a busy page, the words do not fade ahead of the space", out.found && out.marked && out.span > 100 && out.bad.length === 0, out);
   check("no console errors", errors.length === 0, errors);
+}
+
+// A section taller than the pop-up opens mostly out of sight, below the
+// pop-up's bottom edge. Moved over its whole height, everything that can be
+// seen happened in the first frame or two. Only the part in sight is moved,
+// so what is seen moves a little each frame. Read where the next heading is,
+// held to the bottom of the box that scrolls, on every frame.
+console.log("\na tall section opens and closes smoothly where it can be seen");
+for (const [label, viewport, touch] of [["phone", { width: 384, height: 782 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
+  const { out, errors } = await inPanel(browser, { viewport, touch }, async (page) =>
+    page.evaluate(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const heads = [...document.querySelectorAll("#modal [data-ar-sechead]")];
+      for (const h of heads) if (h.getAttribute("aria-expanded") === "true") h.click();
+      await new Promise((r) => setTimeout(r, 800));
+      const head = heads[0];
+      const next = heads[1];
+      const sc = head.closest("[data-ar-sec]").parentElement;
+      const rec = async () => {
+        const ys = [];
+        const t0 = performance.now();
+        while (performance.now() - t0 < 600) {
+          await new Promise((r) => requestAnimationFrame(r));
+          ys.push(Math.min(sc.getBoundingClientRect().bottom, next.getBoundingClientRect().top));
+        }
+        return ys;
+      };
+      head.click();
+      const opened = await rec();
+      head.click();
+      const shut = await rec();
+      return { opened, shut, tall: sc.scrollHeight };
+    }),
+  );
+  for (const [way, ys] of [["opening", out.opened], ["closing", out.shut]]) {
+    const steps = ys.slice(1).map((v, i) => v - ys[i]).filter((d) => Math.abs(d) > 0.5);
+    const travel = Math.abs(ys[ys.length - 1] - ys[0]);
+    const biggest = steps.length ? Math.max(...steps.map(Math.abs)) : 0;
+    check(label + ": " + way + " Basics, what can be seen moves a little each frame (" + steps.map(Math.round).join(",") + ")",
+      travel > 100 && steps.length >= 6 && biggest <= travel * 0.4, { travel });
+  }
+  check(label + ": no console errors", errors.length === 0, errors);
 }
 
 // A row under a switch that opens and closes while the page is busy. A
