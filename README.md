@@ -4,7 +4,7 @@
 
 # Auto Retry
 
-A Lumiverse extension. It re-runs an AI reply when it fails, comes back empty, stalls partway, or refuses by mistake. It finishes a reply that gets cut off mid-sentence. You do not have to catch it and press regenerate yourself.
+A Lumiverse extension. It re-runs an AI reply when it fails, comes back empty, stalls partway, or refuses by mistake. It finishes a reply that gets cut off mid-sentence. You do not have to watch for it and press regenerate yourself.
 
 **Have a question?** Read [Questions people ask](docs/questions.md) first. Most questions are answered there.
 
@@ -16,14 +16,14 @@ It watches each reply and tries again when:
 - the reply comes back empty, including one that "thinks" but never writes anything
 - the reply is one character over and over, like `!!!!!!!!` (see [One character over and over](docs/detection.md#one-character-over-and-over))
 - the reply turns into a jumble of words from several languages run together, words with no spaces, or broken characters (see [Garbled replies](docs/detection.md#garbled-replies))
-- the reply runs into the prompt's own format, such as `[/INST]` (see [Leaked prompt format](docs/detection.md#leaked-prompt-format))
+- the reply has the prompt's own format in it, such as `[/INST]` (see [Leaked prompt format](docs/detection.md#leaked-prompt-format))
 - the reply gets stuck repeating itself, or runs on with no punctuation, such as a long list of terms (see [Stuck repeating or rambling](docs/detection.md#stuck-repeating-or-rambling))
 - the reply is cut off mid-sentence (see [Cut-off detection](docs/detection.md#cut-off-detection))
-- the reply is an accidental out-of-character refusal, or the model breaks off mid-scene
+- the reply is an accidental out-of-character refusal, or the model stops the scene partway
   (see [Accidental-refusal detection](docs/detection.md#accidental-refusal-detection))
 - a reply never starts, or stops partway and nothing more comes for a while
 - (optional, off by default) the reply is very short
-- (optional, off by default) the reply streams in faster than a speed you set, which can mean the provider swapped in a different model (see [A reply that came in too fast](docs/detection.md#a-reply-that-came-in-too-fast))
+- (optional, off by default) the reply comes in, word by word, faster than a speed you set, which can mean the provider swapped in a different model (see [A reply that came in too fast](docs/detection.md#a-reply-that-came-in-too-fast))
 - (optional, off by default) the thinking breaks in one of those ways, even when the reply after it looks fine (see [The thinking](docs/detection.md#the-thinking))
 - (optional, off by default) the model leaves the scene to offer real-world support
   (see [Stopping to offer support](docs/detection.md#stopping-to-offer-support), and [Safety](docs/safety.md) before switching it on)
@@ -52,7 +52,7 @@ It works with no setup. Everything else is optional.
 ## You are in control
 
 - **Stop**, or **Cancel** on the retry pop-up, stops it right away. Any waiting retry is dropped, the count resets, and a stopped reply cannot start again by itself.
-- **Cancel** on the pop-up belongs to the extension, so it always works.
+- Auto Retry draws the **Cancel** button on the pop-up itself, so it works even when Lumiverse's buttons do not.
 - **Retry with a note** retries the newest reply once with a note you type, sent with the role and in the place you pick. It is in the settings and the floating button's menu, and in the **Extras** menu if you turn that on. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
 - To switch it off for one chat, or everywhere, see [Turning it off](docs/settings.md#turning-it-off-in-one-chat).
 
@@ -75,7 +75,7 @@ It works with no setup. Everything else is optional.
 
 **About it**
 
-- [Safety](docs/safety.md): who this is for, the one setting that asks before it turns on, and what the retry loop can turn into
+- [Safety](docs/safety.md): who this is for, the one setting that asks before it turns on, and what can go wrong when you retry many times
 - [Privacy](docs/privacy.md): what the extension can and cannot reach, what it keeps, and how to check any of it
 - [Security policy](SECURITY.md): how to report a security problem
 - [Changelog](CHANGELOG.md): what changed in every version
@@ -83,10 +83,10 @@ It works with no setup. Everything else is optional.
 ## How it works
 
 - Lumiverse tells it when a reply starts and ends. When a reply goes wrong, it presses your swipe or regenerate button to try again.
-- Pressing that button is the only part that depends on how the page is laid out. If a Lumiverse update moves the buttons, [Buttons it clicks](docs/buttons.md) shows how to point it at the new ones.
+- Pressing that button is the only part that depends on how the page is laid out. If a Lumiverse update moves the buttons, [Buttons it clicks](docs/buttons.md) shows how to tell it where the new ones are.
 - A small part of it runs on your Lumiverse server, not in your browser. It keeps your settings with your account, and holds the retry note for the one reply it is meant for.
 - With **Several tries at once** on, that part also asks Lumiverse to send the prompt to your model several times. It adds the reply that passes as a new reroll, or as a new reply when the failed turn saved none.
-- It makes no network calls of its own. [Privacy](docs/privacy.md) covers the six permissions it asks for and what still works without each one.
+- It does not connect to anything on the internet by itself. [Privacy](docs/privacy.md) covers the six permissions it asks for and what still works without each one.
 - The files Lumiverse loads are `dist/frontend.js` and `dist/backend.js`. They are plain JavaScript, written out in full, so anyone can read them. [Privacy](docs/privacy.md#checking-any-of-this-yourself) goes through the rest of the repo file by file.
 
 ## Help and feedback

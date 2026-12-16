@@ -636,7 +636,7 @@ const MOVED_DEFAULTS: Array<{ key: keyof typeof CONFIG; was: number | string | b
       '[title="Regenerate"], [data-action="regenerate"], [data-testid="regenerate"], ' +
       'button[aria-label*="regenerate" i], button[title*="regenerate" i]',
     label: "Your regenerate button",
-    why: "marks no Lumiverse button has were taken out of the built-in list.",
+    why: "marks that no Lumiverse button uses were taken out of the built-in list.",
   },
   {
     key: "swipeNextSelector",
@@ -645,7 +645,7 @@ const MOVED_DEFAULTS: Array<{ key: keyof typeof CONFIG; was: number | string | b
       'button[aria-label*="next swipe" i], button[aria-label*="swipe right" i], ' +
       'button[aria-label*="reroll" i], button[title*="swipe" i]',
     label: "Your next / swipe button",
-    why: "the built-in list now finds the arrow by the box Lumiverse puts the swipe arrows in, which works in every language. Marks no Lumiverse button has were taken out.",
+    why: "the built-in list now finds the arrow by the box Lumiverse puts the swipe arrows in, which works in every language. Marks that no Lumiverse button uses were taken out.",
   },
   {
     key: "stopSelector",
@@ -653,7 +653,7 @@ const MOVED_DEFAULTS: Array<{ key: keyof typeof CONFIG; was: number | string | b
       '[aria-label="Stop generation"], [data-action="stop"], [data-testid="stop"], ' +
       'button[aria-label*="stop" i], button[title*="stop" i], [class*="_sendBtnStop_"]',
     label: "Your stop button",
-    why: "marks no Lumiverse button has were taken out of the built-in list.",
+    why: "marks that no Lumiverse button uses were taken out of the built-in list.",
   },
   {
     key: "impersonateSelector",
@@ -869,11 +869,11 @@ const RUNS: Record<string, { title: string; note: string }> = {
   },
   givingUp: {
     title: "When it gives up",
-    note: "The limit on one message, and the switch that stops it everywhere after a run of failures. Nothing here changes what counts as a bad reply, only how long it keeps trying.",
+    note: "The limit on one message, and the switch that pauses it everywhere after several messages in a row use up all their tries. Nothing here changes what counts as a bad reply, only how long it keeps trying.",
   },
   waits: {
     title: "How long it waits between tries",
-    note: "The first wait, and how it grows from there. These only matter once a retry has been decided on. The defaults suit most providers; raise them if yours rate-limits you.",
+    note: "The first wait, and how much longer each wait gets. These only matter once a retry has been decided on. The defaults suit most providers. Raise them if your provider often says it is busy.",
   },
   whatCounts: {
     title: "What counts as one",
@@ -901,11 +901,11 @@ const RUNS: Record<string, { title: string; note: string }> = {
   },
   errors: {
     title: "Errors",
-    note: "A reply that failed outright, rather than one that arrived and was no good. Most errors are worth another try. The ones that will read the same next time are not, and the two rows under the switch are where that is decided.",
+    note: "A reply that failed outright, rather than one that arrived and was no good. Most errors are worth another try. Some come back the same every time, and the two rows under the switch say which of those are not retried.",
   },
   broken: {
     title: "Broken replies",
-    note: "A reply from a model that broke down: one character over and over, a jumble, the prompt's own format written into the reply, or a loop. A reply like this is never worth keeping, so the checks on the reply are on by default. The checks on the thinking are off by default.",
+    note: "A reply that went wrong: one character over and over, a jumble, the prompt's own format written into the reply, or the same words repeated to the end. A reply like this is never worth keeping, so the checks on the reply are on by default. The checks on the thinking are off by default.",
   },
   cutOff: {
     title: "Replies cut off",
@@ -913,7 +913,7 @@ const RUNS: Record<string, { title: string; note: string }> = {
   },
   frozen: {
     title: "Replies that freeze",
-    note: "The rows above are about a reply that arrived and was no good. These are about one that never finished. The two waits are in milliseconds, and both lean long so a slow connection is not read as a freeze. Lower them for quicker retries on a fast provider, or set either to 0 to switch that one off. The switch under them gives a slow model longer.",
+    note: "The rows above are about a reply that arrived and was no good. These are about one that never finished. The two waits are in milliseconds, and both are long, so a slow connection is not taken for a frozen reply. Lower them for quicker retries on a fast provider, or set either to 0 to switch that one off. The switch under them gives a slow model longer.",
   },
 };
 // The runs of switches that get All and None over them.
@@ -1057,7 +1057,7 @@ const SCHEMA: Group[] = [
         run: "logShow",
         label: "How each reply ended",
         type: "bool",
-        hint: "On by default. A line when a reply starts and ends, and how it was judged.",
+        hint: "On by default. A line when a reply starts and ends, and whether it passed the checks.",
       },
       {
         key: "logRetries",
@@ -1103,7 +1103,7 @@ const SCHEMA: Group[] = [
   },
   {
     title: "How it retries",
-    desc: "How persistent it is, how long it waits between tries, and which button it presses.",
+    desc: "How many times it tries, how long it waits between tries, and which button it presses.",
     fields: [
       {
         key: "maxRetries",
@@ -1147,7 +1147,7 @@ const SCHEMA: Group[] = [
         key: "breakerRuns",
         run: "givingUp",
         needs: ["pauseWhenFailing"],
-        label: "Failed runs before pausing",
+        label: "Failed messages before pausing",
         type: "num",
         int: true,
         min: 1,
@@ -1234,7 +1234,7 @@ const SCHEMA: Group[] = [
   },
   {
     title: "When to count a reply as bad",
-    desc: "Pick which kinds of bad reply should set off a retry, including a reply that freezes or never arrives.",
+    desc: "Pick which kinds of bad reply should start a retry, including a reply that freezes or never arrives.",
     fields: [
       {
         key: "retryOnError",
@@ -1256,7 +1256,7 @@ const SCHEMA: Group[] = [
         needs: ["ignoreHardErrors"],
         label: "Your own hard failures",
         type: "text",
-        hint: "Wording for an error that will not fix itself, one per line. Also checked against a reply, for providers that write their error as the reply.",
+        hint: "Wording for an error that comes back the same every time, one per line. Also checked against a reply, for providers that write their error as the reply.",
       },
       {
         key: "retryOnSpam",
@@ -1291,7 +1291,7 @@ const SCHEMA: Group[] = [
         run: "broken",
         label: "It leaked the prompt's format",
         type: "bool",
-        hint: "Retry when the reply runs into the prompt's own markers, such as [/INST], or a character card's data.",
+        hint: "Retry when the reply has the prompt's own markers in it, such as [/INST], or a character card's data.",
       },
       {
         key: "retryOnLoop",
@@ -1380,13 +1380,13 @@ const SCHEMA: Group[] = [
         int: true,
         min: 1,
         max: 100000,
-        hint: "Set it above your model's normal speed. A reply that streamed for under 3 seconds is not judged.",
+        hint: "Set it above your model's normal speed. A reply that took under 3 seconds, or has under 600 characters, is never called too fast.",
       },
       {
         key: "retryOnRefusal",
         label: "It looks like an accidental refusal",
         type: "bool",
-        hint: "Retry when the model steps out of the story to decline, such as saying it is an AI or cannot continue. A character saying no is left alone.",
+        hint: "Retry when the model steps out of the story to decline, such as saying it is an AI or cannot continue. A character who says no in the story does not count.",
       },
       {
         key: "retryImpersonations",
@@ -1402,7 +1402,7 @@ const SCHEMA: Group[] = [
         int: true,
         min: 0,
         max: 600000,
-        hint: "How long it waits for a reply's first words, " + defaultMs("stuckTimeoutMs") + " by default. With streaming off, it stops nothing once a reply has come back whole.",
+        hint: "How long it waits for a reply's first words, " + defaultMs("stuckTimeoutMs") + " by default. With streaming off, this wait is not used once a reply has come back whole.",
       },
       {
         key: "idleTimeoutMs",
@@ -1433,20 +1433,20 @@ const SCHEMA: Group[] = [
     // short checks through stripThinkingAlways. Searching finds it, because a
     // search ignores all of this.
     needs: ["retryOnRefusal"],
-    desc: "Only matters if the refusal option above is on. Fine-tunes what counts as a refusal.",
+    desc: "Only matters if the refusal option above is on. Changes what counts as a refusal.",
     fields: [
       {
         key: "refusalUseBuiltins",
         run: "whatCounts",
         label: "Use the built-in phrase list",
         type: "bool",
-        hint: "On by default, and it only controls the built-in list. Your own phrases below are used either way, so off leaves your phrases working alone.",
+        hint: "On by default. Off, only your own phrases below are used.",
       },
       {
         key: "refusalCatchDisengage",
         run: "whatCounts",
         needs: ["refusalUseBuiltins"],
-        label: "Also catch the model breaking off",
+        label: "Also catch the model stopping the scene",
         type: "bool",
         hint: "On by default. Catches a reply that ends by stopping the scene, like \"I'll stop here\". A character saying it in the story does not count.",
       },
@@ -1478,7 +1478,7 @@ const SCHEMA: Group[] = [
         needs: ["refusalUseBuiltins"],
         label: "Reword the built-in phrases",
         type: "text",
-        hint: "Optional. Changes the wording of the built-in phrases, one \"old => new\" rule per line, for example assist => help. It never changes a reply.",
+        hint: "Optional. Changes a word in every built-in phrase, one \"old => new\" rule per line, for example assist => help. Replies are never changed.",
       },
       {
         key: "refusalIgnorePhrases",
@@ -1502,7 +1502,7 @@ const SCHEMA: Group[] = [
         run: "howFar",
         label: "Use the thinking as a second sign",
         type: "bool",
-        hint: "On by default. A short reply that is a note, not the scene, counts as a refusal when the thinking decided to refuse.",
+        hint: "On by default. A short reply that talks to you instead of writing the scene counts as a refusal when the thinking decided to refuse.",
       },
       {
         key: "refusalStripThinking",
@@ -6021,7 +6021,7 @@ export function setup(ctx: Ctx, opts?: any) {
           log("setup", "settings loaded from account");
         } else {
           try {
-            if (typeof localStorage !== "undefined" && localStorage.getItem(STORE_KEY)) { saveToAccount(); log("setup", "settings migrated to account"); }
+            if (typeof localStorage !== "undefined" && localStorage.getItem(STORE_KEY)) { saveToAccount(); log("setup", "settings moved to account"); }
           } catch (_) {}
           // Nothing on the account and nothing here: a new install. It starts
           // on every default as it is now, so no moved default is about it.
@@ -7040,7 +7040,7 @@ export function setup(ctx: Ctx, opts?: any) {
 
     const total = stats.good + stats.retries;
     line("Replies that came back fine", String(stats.good));
-    line("Retries fired", String(stats.retries));
+    line("Retries made", String(stats.retries));
     line("Messages it gave up on", String(stats.gaveUp));
     if (cfg.refusalNote || stats.notesSent || stats.notesSkipped) {
       line("Refusal notes sent", String(stats.notesSent));
@@ -7557,7 +7557,7 @@ export function setup(ctx: Ctx, opts?: any) {
     const statsAsText = () => {
       const lines = [
         "Replies that came back fine: " + stats.good,
-        "Retries fired: " + stats.retries,
+        "Retries made: " + stats.retries,
         "Messages it gave up on: " + stats.gaveUp,
       ];
       if (cfg.refusalNote || stats.notesSent || stats.notesSkipped) {
@@ -11160,8 +11160,8 @@ export function setup(ctx: Ctx, opts?: any) {
     if (Date.now() - saidPageSlept > 1000) {
       saidPageSlept = Date.now();
       log("replies",
-        "this tab was asleep for part of the wait, so the reply starts its " +
-        "wait over rather than being counted as stuck",
+        "the browser paused this tab for part of the wait, so the wait starts " +
+        "again instead of the reply being counted as stuck",
       );
     }
     return true;
@@ -11953,11 +11953,11 @@ export function setup(ctx: Ctx, opts?: any) {
         "no " + (cfg.retryByNewReroll ? "next / swipe" : "regenerate") +
         " button on screen, so this retry used " + picked.via + " instead. " +
         (cfg.retryByNewReroll
-          ? "That is expected when no reply was saved. If a reply is on screen, check both selectors in the buttons section"
-          : "Check both selectors in the buttons section"),
+          ? "That is expected when no reply was saved. If a reply is on screen, check both buttons under Buttons it clicks"
+          : "Check both buttons under Buttons it clicks"),
       );
     if (!picked) {
-      log("retry", "no retry control found, set the button selectors in settings");
+      log("retry", "no retry button found, set your buttons under Buttons it clicks");
       showToast(
         "Auto Retry could not find your regenerate button. Set it in Auto Retry settings.",
         { kind: "error" },
@@ -12618,7 +12618,7 @@ export function setup(ctx: Ctx, opts?: any) {
     const btn = findNewConfirm(before);
     if (!btn) return false;
     if (confirmClicks >= CONFIRM_MAX_CLICKS) {
-      log("retry", "dialog did not respond to being confirmed; leaving it alone");
+      log("retry", "the dialog stayed open after it was confirmed, so it is not pressed again");
       clearConfirmWatch();
       return true;
     }
@@ -12704,7 +12704,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // start event is just slow. Clicking again here would stack a second
       // generation, so this waits a few more rounds before deciding.
       if (left > 0 && findStop()) {
-        log("retry", "retry click has not reported a start yet; waiting", chatId);
+        log("retry", "no reply has started since the retry press yet; waiting", chatId);
         armStartWatchdog(chatId, via, allowFallback, left - 1);
         return;
       }
@@ -12719,14 +12719,14 @@ export function setup(ctx: Ctx, opts?: any) {
           const beforeOther = confirmSnapshot();
           watchForConfirm(beforeOther);
           if (clickHostControl(other)) {
-            log("retry", "no generation after the " + via + " click, trying " + otherVia, chatId);
+            log("retry", "no reply started after the " + via + " press, trying " + otherVia, chatId);
             armStartWatchdog(chatId, otherVia, false);
             return;
           }
           s.expectingStart = 0;
         }
       }
-      log("retry", "retry click produced no generation; resetting stale state", chatId);
+      log("retry", "the retry press started no reply, so the retry was reset", chatId);
       disarmRefusalNote(chatId);
       s.selfTriggered = false;
       tellPage(RETRY_OFF_EVENT, chatId);
@@ -12785,7 +12785,7 @@ export function setup(ctx: Ctx, opts?: any) {
         // an unscoped note would attach itself to whichever generation ran
         // next, in any chat. The retry itself still goes ahead without it.
         if (chatId === NO_CHAT) {
-          log("notes", "no note this time: the host did not say which chat this is, and a note has to belong to one");
+          log("notes", "no note this time: Lumiverse did not say which chat this is, and a note has to belong to one");
           return resolve(false);
         }
         // An empty note is skipped rather than sent blank, so a half-filled list
@@ -12849,7 +12849,7 @@ export function setup(ctx: Ctx, opts?: any) {
         try {
           off = (ctx as any).onBackendMessage((msg: any) => {
             if (msg && msg.type === "note_armed" && msg.requestId === reqId) {
-              log("notes", msg.armed ? "note is in place for the next retry" : msg.why ? "no note this time: " + String(msg.why) : "backend accepted no note");
+              log("notes", msg.armed ? "note is in place for the next retry" : msg.why ? "no note this time: " + String(msg.why) : "Auto Retry's part on your server accepted no note");
               finish(!!msg.armed);
             }
           });
@@ -12929,7 +12929,7 @@ export function setup(ctx: Ctx, opts?: any) {
         const pauseMs = breakerPauseMs();
         pausedUntil = Date.now() + pauseMs;
         failedRuns = 0;
-        log("retry", "paused for " + sayTime(pauseMs) + " after " + runsNeeded + " failed runs");
+        log("retry", "paused for " + sayTime(pauseMs) + " after " + runsNeeded + (runsNeeded === 1 ? " message used up all its tries" : " messages in a row used up all their tries"));
         // Said the same way as the countdown that follows it on the panel, and
         // for the same reason the countdown grew hours: this pause can be set
         // to three hours, and "180 minutes" leaves you doing the division.
@@ -12939,7 +12939,7 @@ export function setup(ctx: Ctx, opts?: any) {
         // user who sees nothing has no way to tell this from the thing breaking.
         showToast(
           "Auto Retry paused for " + sayTime(pauseMs) +
-          ": the last " + runsNeeded + (runsNeeded === 1 ? " run" : " runs") + " failed.",
+          ": the last " + runsNeeded + (runsNeeded === 1 ? " message used up all its tries." : " messages used up all their tries."),
           { force: true, kind: "warning" },
         );
         // Pausing is the state that most looks like the extension having
@@ -13168,7 +13168,7 @@ export function setup(ctx: Ctx, opts?: any) {
   function standBy(chatId: string, reason: string, err?: any) {
     const s = st(chatId);
     if (s.attempts >= cfg.maxRetries) {
-      log("retry", "the tab that handles this reply has used every try, so this tab leaves it", chatId);
+      log("retry", "the tab that handles this reply has used every try, so this tab does not retry it", chatId);
       s.attempts = 0;
       return;
     }
@@ -13202,7 +13202,7 @@ export function setup(ctx: Ctx, opts?: any) {
       clearTimers(s);
       s.attempts += 1;
       s.awaitOther = true;
-      log("retry", "another tab sent several tries at once for this reply, so this tab leaves it to that tab");
+      log("retry", "another tab sent several tries at once for this reply, so this tab does not retry it");
       paintNow();
       return;
     }
@@ -13444,8 +13444,9 @@ export function setup(ctx: Ctx, opts?: any) {
   //
   // Every reason a try can have: the reply failed a check, stalled or never
   // started, or the provider sent an error. Coming in too fast is left out:
-  // tries at once come back whole, so their speed cannot be measured, and a
-  // reply from a swapped-in model would pass. A wait the provider
+  // tries at once come back whole, so they are timed from when they were
+  // sent. That time takes in the wait before the reply started, so a reply
+  // from a swapped-in model could read slow enough to pass. A wait the provider
   // asked for, such as for a rate limit, is still waited out first.
   const AT_ONCE_REASONS = new Set<string>([
     "error",
@@ -13567,7 +13568,7 @@ export function setup(ctx: Ctx, opts?: any) {
   async function runAtOnce(chatId: string, reason: string) {
     const s = st(chatId);
     if (!ctx || typeof (ctx as any).sendToBackend !== "function" || typeof (ctx as any).onBackendMessage !== "function") {
-      log("atonce", "several tries at once needs the backend, which is not there, so pressing the retry button instead");
+      log("atonce", "several tries at once needs Auto Retry's part on your server, which is not running, so pressing the retry button instead");
       return clickRetry(chatId, reason);
     }
     const attempt = s.attempts;
@@ -13634,13 +13635,13 @@ export function setup(ctx: Ctx, opts?: any) {
     } catch (_) {
       return fallBack("the panel could not listen for the replies");
     }
-    run.timer = setTimeout(() => fallBack("the backend did not answer"), AT_ONCE_ACK_MS);
+    run.timer = setTimeout(() => fallBack("Auto Retry's part on your server did not answer"), AT_ONCE_ACK_MS);
     showAtOnceBar(chatId, run);
     paintNow();
     try {
       (ctx as any).sendToBackend({ type: "try_at_once", requestId: requestId, chatId: chatId, count: count });
     } catch (e: any) {
-      fallBack("the panel could not reach the backend (" + ((e && e.message) || String(e)) + ")");
+      fallBack("the panel could not reach Auto Retry's part on your server (" + ((e && e.message) || String(e)) + ")");
     }
   }
   // The bar for tries at once, with its Cancel. Ticked like the countdown
@@ -13689,7 +13690,7 @@ export function setup(ctx: Ctx, opts?: any) {
       endAtOnce(s, false);
       hideToast();
       s.attempts = 0;
-      log("atonce", "tries at once are already out for this chat in another tab, so this tab leaves the retry to it");
+      log("atonce", "another tab has already sent tries at once for this chat, so this tab does not retry it");
       return;
     }
     if (msg.stage === "failed") return fallBack(String(msg.why || "no reason was given"));
@@ -13750,7 +13751,7 @@ export function setup(ctx: Ctx, opts?: any) {
           showToast(
             REASONING_BLOCK.test(String(msg.error))
               ? REASONING_BLOCK_SAID
-              : "Auto Retry did not retry: that error will not fix itself, so trying again would not help.",
+              : "Auto Retry did not retry: that error comes back the same every time, so trying again would not help.",
             { kind: "warning" },
           );
           return;
@@ -13840,8 +13841,8 @@ export function setup(ctx: Ctx, opts?: any) {
       // No answer about the add. The reply may be in the chat already, so
       // another try could be a reroll paid for on a reply that passed.
       if (unsure) {
-        endedAs(run, "a reply passed, and the backend did not say whether it was added, so no more tries were made");
-        log("atonce", "a reply passed, but the backend did not say whether it was added, so no more tries are made");
+        endedAs(run, "a reply passed, and Auto Retry's part on your server did not say whether it was added, so no more tries were made");
+        log("atonce", "a reply passed, but Auto Retry's part on your server did not say whether it was added, so no more tries are made");
         if (!current) return;
         s.attempts = 0;
         tellPage(RETRY_OFF_EVENT, chatId);
@@ -13899,7 +13900,7 @@ export function setup(ctx: Ctx, opts?: any) {
         if (msg && msg.type === "reroll_added" && msg.requestId === reqId) finish(!!msg.ok, String(msg.why || "no reason was given"), msg, !!msg.changed);
       });
     } catch (_) {}
-    timer = setTimeout(() => finish(false, "the backend did not answer", undefined, false, true), AT_ONCE_ACK_MS);
+    timer = setTimeout(() => finish(false, "Auto Retry's part on your server did not answer", undefined, false, true), AT_ONCE_ACK_MS);
     try {
       (ctx as any).sendToBackend({
         type: "add_reroll",
@@ -13912,7 +13913,7 @@ export function setup(ctx: Ctx, opts?: any) {
         reasoning: thought,
       });
     } catch (_) {
-      finish(false, "the panel could not reach the backend");
+      finish(false, "the panel could not reach Auto Retry's part on your server");
     }
   }
 
@@ -13939,10 +13940,10 @@ export function setup(ctx: Ctx, opts?: any) {
     // that died after nothing but those is the case this watchdog exists for.
     const gotText = String(s.buf || "").trim().length > 0;
     if (!gotText && s.sawReasoning)
-      log("replies", "the model went quiet while thinking, for longer than the wait for the first words");
+      log("replies", "no new thinking came for longer than the wait for the first words");
     if (gotText && !cfg.retryOnTruncated) {
       clearTimers(s);
-      log("replies", "a reply stopped partway and was left alone: cut-off replies are switched off");
+      log("replies", "a reply stopped partway and was not retried: cut-off replies are switched off");
       return;
     }
     abortAndRetry(chatId, "stalled");
@@ -13960,8 +13961,8 @@ export function setup(ctx: Ctx, opts?: any) {
       s.live = false;
       s.screenAtStart = "";
       log("replies",
-        "the reply is on the page but this tab never heard it arrive, so it " +
-        "was left alone rather than counted as " + reason,
+        "the reply is on the page but this tab missed the message that it " +
+        "arrived, so it was not retried as " + reason,
       );
       paintNow();
       return;
@@ -14073,8 +14074,8 @@ export function setup(ctx: Ctx, opts?: any) {
       if (!s.impWatched) {
         s.ignored.add(p.generationId);
         log("replies", s.atOnce && cfg.retryImpersonations && pressed
-          ? "an impersonation started while tries at once are out for a reply, so it is left alone"
-          : "an impersonation started, which writes your turn into the input box, so it is left alone");
+          ? "an impersonation started while tries at once are still coming back for a reply, so it is not checked"
+          : "an impersonation started, which writes your turn into the input box, so it is not checked");
         return;
       }
       if (!ownImpersonation) {
@@ -14142,7 +14143,7 @@ export function setup(ctx: Ctx, opts?: any) {
       s.buf = "";
       s.thinkBuf = "";
       resetSpeed(s);
-      log("replies", "a reply started that another tab handles, so this tab leaves it to that tab");
+      log("replies", "a reply started that another tab handles, so this tab does not retry it");
       paintNow();
       return;
     }
@@ -14177,13 +14178,13 @@ export function setup(ctx: Ctx, opts?: any) {
       // A continue waits on a timer too, and is called off the same way.
       const what = s.contNext ? "continue" : "retry";
       log("retry",
-        "the " + what + " of " + was + "'s reply was called off, because Lumiverse started " + next +
+        "the " + what + " of " + was + "'s reply was canceled, because Lumiverse started " + next +
           "'s reply. " + was + "'s reply is still in the chat. Swipe it to try again by hand.",
       );
       s.pending = false;
       hideToast();
       showToast(
-        "The " + what + " of " + was + "'s reply was called off, because " + next + "'s reply started. Swipe it to try again.",
+        "The " + what + " of " + was + "'s reply was canceled, because " + next + "'s reply started. Swipe it to try again.",
         { force: true, kind: "warning" },
       );
     }
@@ -14660,7 +14661,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // A reply that was stopped is not a failed one. Lumiverse reports a stop
     // as a stop, and this is for an ending that reads as a stop all the same.
     if (STOP_ERROR.test(words.trim())) {
-      log("replies", "the reply was stopped, so it is left alone:", words);
+      log("replies", "the reply was stopped, so it is not retried:", words);
       s.attempts = 0;
       return;
     }
@@ -14671,7 +14672,7 @@ export function setup(ctx: Ctx, opts?: any) {
       showToast(
         REASONING_BLOCK.test(words)
           ? REASONING_BLOCK_SAID
-          : "Auto Retry did not retry: that error will not fix itself, so trying again would not help.",
+          : "Auto Retry did not retry: that error comes back the same every time, so trying again would not help.",
         { kind: "warning" },
       );
       s.attempts = 0;
@@ -14730,14 +14731,14 @@ export function setup(ctx: Ctx, opts?: any) {
       if (r.how === "stopped" && lumiverseGaveUp(s, genId, null, !!r.hasText)) {
         retryAfterLumiverseGaveUp(chatId);
       } else if (r.how === "stopped") {
-        log("replies", "the reply was stopped, and this tab did not hear it, so it is left alone");
+        log("replies", "the reply was stopped, and this tab missed the message, so it is not retried");
         s.attempts = 0;
         tellPage(RETRY_OFF_EVENT, chatId);
       } else if (r.error) {
-        log("replies", "the reply ended with an error this tab did not hear:", String(r.error));
+        log("replies", "the reply ended with an error that this tab missed:", String(r.error));
         endedWithError(chatId, String(r.error));
       } else {
-        log("replies", "the reply ended and this tab did not hear it, so it is left alone");
+        log("replies", "the reply ended and this tab missed the message, so it is not retried");
         s.attempts = 0;
         tellPage(RETRY_OFF_EVENT, chatId);
       }
@@ -14786,7 +14787,7 @@ export function setup(ctx: Ctx, opts?: any) {
     const genId = genKey(p.generationId);
     if (genId) {
       if (s.judged.has(genId)) {
-        log("replies", "that reply had already been dealt with, so this ending was ignored");
+        log("replies", "that reply had already been checked, so this ending was ignored");
         return;
       }
       s.judged.add(genId);
@@ -14855,7 +14856,7 @@ export function setup(ctx: Ctx, opts?: any) {
     if (s.ignored.has(p.generationId)) return; // aborted gen's trailing event, retry already scheduled
     clearTimers(s);
     if (Date.now() < s.suppressUntil || (genId && s.stoppedByYou === genId)) {
-      log("replies", "the reply ended after you stopped it, so it is left alone");
+      log("replies", "the reply ended after you stopped it, so it is not retried");
       s.attempts = 0;
       return;
     } // user just stopped; do not retry
@@ -14898,7 +14899,7 @@ export function setup(ctx: Ctx, opts?: any) {
       return;
     }
     if (content.length === 0) {
-      log("replies", "the reply ended with no text to read, so leaving it alone");
+      log("replies", "the reply ended with no text to read, so it is not checked");
       s.attempts = 0;
       return;
     }
@@ -14966,7 +14967,7 @@ export function setup(ctx: Ctx, opts?: any) {
         showToast(
           REASONING_BLOCK.test(errorText(p.error))
             ? REASONING_BLOCK_SAID
-            : "Auto Retry did not retry the impersonation: that error will not fix itself, so trying again would not help.",
+            : "Auto Retry did not retry the impersonation: that error comes back the same every time, so trying again would not help.",
           { kind: "warning" },
         );
         s.attempts = 0;
@@ -15158,13 +15159,13 @@ export function setup(ctx: Ctx, opts?: any) {
     // The waits for a frozen reply switched off mean you want these left.
     const waitOn = Number(gotText ? cfg.idleTimeoutMs : cfg.stuckTimeoutMs) > 0;
     if (!waitOn) {
-      log("replies", "Lumiverse stopped the reply after ten minutes with no new words, and it was left alone: the wait for a frozen reply is switched off");
+      log("replies", "Lumiverse stopped the reply after ten minutes with no new words, and it was not retried: the wait for a frozen reply is switched off");
       s.attempts = 0;
       tellPage(RETRY_OFF_EVENT, chatId);
       return;
     }
     if (gotText && !cfg.retryOnTruncated) {
-      log("replies", "Lumiverse stopped the reply after ten minutes with no new words, and it was left alone: cut-off replies are switched off");
+      log("replies", "Lumiverse stopped the reply after ten minutes with no new words, and it was not retried: cut-off replies are switched off");
       s.attempts = 0;
       tellPage(RETRY_OFF_EVENT, chatId);
       return;
@@ -16241,11 +16242,11 @@ export function setup(ctx: Ctx, opts?: any) {
         (cfg.enabled === false
           ? "off in settings"
           : cfg.pauseWhenFailing && pauseLeftMs > 0
-            ? "PAUSED by the failure breaker, " +
+            ? "PAUSED after repeated failures, " +
               Math.ceil(pauseLeftMs / 1000) +
               "s left"
             : "active") +
-        " (failed runs in a row: " + failedRuns + " of " + breakerRuns() + ")",
+        " (messages in a row that used up all their tries: " + failedRuns + " of " + breakerRuns() + ")",
     );
     if (inc(o.settings)) {
       // Each one by its label and its name in the code, with the default
@@ -16335,7 +16336,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // are the same three zeroes and mean opposite things.
       lines.push("  watching for: " + sayTime(Date.now() - stats.since));
       lines.push("  replies that came back fine: " + stats.good);
-      lines.push("  retries fired: " + stats.retries);
+      lines.push("  retries made: " + stats.retries);
       if (stats.extraReplies) lines.push("  more replies sent at once: " + stats.extraReplies);
       lines.push("  messages it gave up on: " + stats.gaveUp);
       // Only when the feature is in use, so a report from someone who has never
@@ -18162,8 +18163,7 @@ export function setup(ctx: Ctx, opts?: any) {
               (parts.length ? "" : " Press Save to keep it.");
           if (presetCount.same)
             msg +=
-              " " + presetCount.same + (presetCount.same === 1 ? " preset was" : " presets were") +
-              " already here and left alone.";
+              " " + presetCount.same + (presetCount.same === 1 ? " preset was already here and the same, so it was not changed." : " presets were already here and the same, so they were not changed.");
           tell(msg.trim());
         });
       });
@@ -18673,18 +18673,18 @@ export function setup(ctx: Ctx, opts?: any) {
         // or switching away and back, and so does the run of questions a panel
         // just built asks while the backend comes up behind it.
         ? outsideAnyChat()
-          ? "No chat is open, so there is nothing to switch off here. Open a chat and this is ready. Every chat carries on as it is."
-          : "Waiting to find out which chat this is. Send a message, or switch to another chat and back, and this is ready. Every other chat carries on as it is."
+          ? "No chat is open, so there is nothing to switch off here. Open a chat and this is ready. Every chat still gets retries."
+          : "Waiting to find out which chat this is. Send a message, or switch to another chat and back, and this is ready. Every other chat still gets retries."
         : isCardless(lastChatId)
           // A temporary chat, so the switch is real but lasts only as long as
           // the chat does. Said plainly, since the wording for an ordinary chat
           // promises it is remembered and here it is not.
           ? off
-            ? "Auto Retry is off in this temporary chat. Every other chat carries on as it is. This lasts while the chat is open and is not remembered, since the chat itself is not kept."
-            : "Switch Auto Retry off for this temporary chat, to watch what the model does without anything re-rolling it. This lasts while the chat is open and is not remembered, since the chat itself is not kept."
+            ? "Auto Retry is off in this temporary chat. Every other chat still gets retries. This lasts while the chat is open and is not remembered, since the chat itself is not kept."
+            : "Switch Auto Retry off for this temporary chat, to watch what the model does without any retries. This lasts while the chat is open and is not remembered, since the chat itself is not kept."
           : off
-            ? "Auto Retry is switched off in this chat. Every other chat carries on as it is. This is remembered on your account, so it follows you to other devices."
-            : "Switch Auto Retry off in this chat alone, for a scene where the model is meant to refuse. Every other chat carries on as it is.";
+            ? "Auto Retry is switched off in this chat. Every other chat still gets retries. This is remembered on your account, so it follows you to other devices."
+            : "Switch Auto Retry off in this chat alone, for a scene where the model is meant to refuse. Every other chat still gets retries.";
     };
     act.addEventListener("click", () => {
       const off = chatIsOff(lastChatId);
@@ -19747,7 +19747,7 @@ export function setup(ctx: Ctx, opts?: any) {
       "flex:none;font-size:12px;line-height:1.45;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
     keeps.textContent =
       "Never touched by any of this: your chats, your replies and your characters. " +
-      "Auto Retry only ever reads replies, and a reset does not go near them. " +
+      "Auto Retry only ever reads replies, and a reset does not change them. " +
       "Your saved presets are kept too unless you tick the box above, and that one deletes them straight away rather than waiting for Save.";
 
     const status = saidLineEl("flex:none;font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
@@ -20753,7 +20753,7 @@ export function setup(ctx: Ctx, opts?: any) {
           askForPermissions();
           askForBackendVersion();
           if (promptsAsked) {
-            log("problem", "backend restarted, asking it for prompts again");
+            log("problem", "Auto Retry's part on your server restarted, so prompts are asked for again");
             askForPrompts(true);
           }
           return;
@@ -20764,7 +20764,7 @@ export function setup(ctx: Ctx, opts?: any) {
           // on every backend restart, and a line saying the halves agree is one
           // the reader has no use for.
           if (said && said !== backendVersion && said !== VERSION)
-            log("problem", "the backend is running " + said + ", this panel is " + VERSION);
+            log("problem", "Auto Retry's part on your server is running " + said + ", this panel is " + VERSION);
           backendVersion = said;
           return;
         }

@@ -19,7 +19,7 @@
 | What happens | When | Replies paid for |
 | --- | --- | --- |
 | A retry | A reply fails a check | 1 for each try, up to **Most tries per message**, 3 by default |
-| A continue | A reply is cut off, with **When a reply is cut off** on Continue, as it starts | 1 for each continue, up to **Most continues in a row**, 2 by default |
+| A continue | A reply is cut off, with **When a reply is cut off** on Continue, the default | 1 for each continue, up to **Most continues in a row**, 2 by default |
 | **Several tries at once** | From the second try on, with it switched on. Off by default. | 1 for each reply sent at once. See [What it costs](tries-at-once.md#what-it-costs). |
 | **Retry with a note** | You press it | 1 |
 
@@ -27,7 +27,7 @@ A provider that turns a request away, such as when you sent too many requests to
 
 ## The most one message can cost
 
-Continues are not tries, so they have a limit of their own. With the settings it starts with:
+Continues are not tries, so they have a limit of their own. With the default settings:
 
 - A message that fails every check costs up to 4 replies: the first one and 3 tries.
 - A message cut off every time costs up to 12: each of the 4 replies can be continued twice.
@@ -38,10 +38,10 @@ A message that passes the first time costs nothing extra.
 ## Spending less
 
 - Lower **Most tries per message**. 1 or 2 catches most bad replies.
-- Keep **Several tries at once** off, as it starts.
+- Keep **Several tries at once** off, the default.
 - For a reply that is cut off, keep **When a reply is cut off** on Continue. A continue writes only the rest of the reply, while a retry writes the whole reply again and runs into the same limit.
 - Raise the longest answer on your connection's preset in Lumiverse, so fewer replies are cut off.
-- Switch off a check that catches replies you would keep. Each catch is a reply paid for again.
+- Switch off a check that catches replies you would keep. Each reply it catches is paid for again.
 - Use a local model, which has no cost per reply.
 
 ---

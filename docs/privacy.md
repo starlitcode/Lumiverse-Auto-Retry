@@ -19,7 +19,7 @@ It asks Lumiverse for six permissions. On a server shared by several accounts, e
 | `generation` | Seeing replies start, come in and end, in your browser and on the server. Reading your list of connections: the thinking markers saved on one, and, for **Fit the wait to the model**, its address and thinking level. | It cannot see replies at all. This is the one it needs. |
 | `ui_panels` | The floating on/off button, and the on-screen panel when it floats over the chat. It gives screen space, not access to your data. | Everything works, with no floating button. A panel in the sidebar drawer needs no permission. |
 | `chats` | Asking which chat you are looking at. On a server shared by several accounts, checking that a chat the panel names is on your account before it is read, written or given a retry note. Reading which connection a chat is set to, for **Fit the wait to the model**. With **Several tries at once** on, also reading whether a chat is a group chat, and which connection and model it is set to. | Everything works. **Turn off here** waits to be told which chat you are in. With **Several tries at once** on, a try after an error that came before any text presses the retry button instead. A chat the panel names cannot be checked to be yours. |
-| `characters` | Turning a chat's card id into a name, so the panel can say who a chat is with. It reads one card, for the chat you are in. In a group chat, reading the name of the character a failed reply was for, to find their button in the member bar. | Everything works. The panel says "This chat" instead of a name. In a group chat, a character with an alternate name falls back to regenerate. |
+| `characters` | Turning a chat's card id into a name, so the panel can say who a chat is with. It reads one card, for the chat you are in. In a group chat, reading the name of the character a failed reply was for, to find their button in the member bar. | Everything works. The panel says "This chat" instead of a name. In a group chat, a character with an alternate name gets regenerate pressed instead. |
 | `interceptor` | Adding the retry note to a prompt, and showing the whole prompt on the panel's **Prompt** tab. With Several tries at once on, it also finds the failed reply in a prompt Lumiverse builds, so it can be left out, and learns which connection the chat's replies use. Learning which connection each reply is written by, for **Fit the wait to the model**. | Everything works. No retry note is sent, and the Prompt tab stays empty and says so. Several tries at once finds the failed reply by its words only, and uses your default connection unless the chat is set to its own. The waits are fitted to the chat's own connection, or your default one. |
 | `chat_mutation` | In a group chat, reading the newest message before a retry, so the retry is written by the same character. **Several tries at once**: reading the messages in the chat to find the failed reply, and adding the reply that passed to it as a new reroll. When the failed turn saved no reply, the reply that passed is added after your message as a new reply. | Everything works. In a group chat, a retry after a reply Lumiverse deleted presses regenerate, which writes as the chat's own character, the one the group chat was started from. With **Several tries at once** on, each try presses the retry button instead. |
 
@@ -81,7 +81,7 @@ A new feature can need a new permission. If that happens, this page says so befo
 
 A new permission is a real cost, because every user has to approve it again, so it is only asked for when a feature truly needs it.
 
-Two things will never change: the extension will not make network calls of its own, and it will not send anything anywhere except to the model connection you set up in Lumiverse, and only with **Several tries at once** on.
+Two things will never change: the extension will not connect to anything on the internet by itself, and it will not send anything anywhere except to the model connection you set up in Lumiverse, and only with **Several tries at once** on.
 
 ## What it cannot reach
 
@@ -120,7 +120,7 @@ The chat ids, the marks and what is kept in this browser only are not in an expo
 - counters for the session: good replies, retries, their reasons, retries per chat, and notes sent and skipped. Per-chat counts use the chat id, never anything a reply said.
 - **the last prompt**, only while you have the panel's **Prompt** tab open. It is the text of your chat, so it is only kept after you open that tab. One prompt at a time. Close the panel and nothing is kept.
 
-None of these is written to disk, synced, or sent anywhere.
+None of these is written to disk, copied to your account, or sent anywhere.
 
 **Replies a retry replaced**, if **Keep the reply a retry replaced** is on:
 
@@ -140,7 +140,7 @@ None of these is written to disk, synced, or sent anywhere.
 
 Nothing here leaves your device by itself. The risk is only in what you copy and where you paste it.
 
-- **Debug info** gathers your settings, button selectors, browser string, whether the page is secure, session counters and recent activity. The activity log can contain short pieces of a reply. Read what you copied before pasting it in public, and untick any section you would rather keep private.
+- **Debug info** gathers your settings, button selectors, your browser's name and version, whether the page is secure, session counters and recent activity. The activity log can contain short pieces of a reply. Read what you copied before pasting it in public, and untick any section you would rather keep private.
 - **Copy**, on the on-screen panel, copies everything the tab shows. On **Replaced**, that is a whole reply. On **Log**, the whole activity log. On **Prompt**, the whole prompt, which is most of your chat. **Stats** is the safe one: only counters and reasons.
 - **The refusal tester**, in the settings, only reads the text in its box. **Use my last reply** fills the box with the reply on the page. The check runs on your device, and nothing is sent or stored.
 

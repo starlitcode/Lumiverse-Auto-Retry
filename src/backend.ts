@@ -881,12 +881,12 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
   const count = Math.max(1, Math.min(MAX_AT_ONCE, Math.round(Number(payload.count)) || 1));
   const say = (m: any) => replyTo(userId, Object.assign({ type: 'at_once', requestId: requestId }, m));
   if (!requestId) return;
-  if (!chatId) return say({ stage: 'failed', why: 'the host did not say which chat this is' });
+  if (!chatId) return say({ stage: 'failed', why: 'Lumiverse did not say which chat this is' });
   const who = watcherKey(userId);
   const holdKey = keptKey(who, chatId);
   const held = atOnceHolds.get(holdKey);
   if (held && held.requestId !== requestId && Date.now() - held.at < AT_ONCE_HOLD_MS)
-    return say({ stage: 'failed', busy: true, why: 'tries at once are already out for this chat, from another tab' });
+    return say({ stage: 'failed', busy: true, why: 'another tab has already sent tries at once for this chat' });
   atOnceHolds.set(holdKey, { requestId: requestId, at: Date.now() });
   const release = () => {
     const now = atOnceHolds.get(holdKey);
@@ -994,7 +994,7 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
       notes = built.length;
     } else {
       // Said, the same as when the interceptor leaves an old note out.
-      replyTo(userId, { type: 'note_skipped', reason: 'it was armed too long ago to still belong to this try' });
+      replyTo(userId, { type: 'note_skipped', reason: 'it was set up too long ago, so it was not sent with this retry' });
     }
   }
 
@@ -1080,12 +1080,12 @@ async function addReroll(payload: any): Promise<{ ok: boolean; why?: string; cha
   if ('why' in target) return { ok: false, why: target.why };
   const asked = payload.kind === 'reply' ? 'reply' : 'reroll';
   if (target.kind !== asked || target.id !== String(payload.messageId || ''))
-    return { ok: false, changed: true, why: 'the chat changed while the tries were out' };
+    return { ok: false, changed: true, why: 'the chat changed before the tries came back' };
   let messageId = target.id;
   let swipe = 0;
   if (target.kind === 'reroll') {
     if (target.swipes.length !== Number(payload.swipeCount))
-      return { ok: false, changed: true, why: 'the reply changed while the tries were out' };
+      return { ok: false, changed: true, why: 'the reply changed before the tries came back' };
     try {
       await spindle.chat.updateMessage(chatId, target.id, {
         swipes: target.swipes.concat([text]),
@@ -1680,13 +1680,13 @@ const promptInterceptor = async (messages: any[], context: any) => {
       // something else, and only one of those is fixable by the user. The
       // note stays armed: with the strict check on, the point is to wait for
       // a generation the host does call a retry.
-      try { replyTo(who, { type: 'note_skipped', reason: 'the strict check is on and the host called this generation "' + type + '"' }, refusalNote.tab); } catch (__) {}
+      try { replyTo(who, { type: 'note_skipped', reason: 'Only send them on a regenerate or a swipe is on, and Lumiverse called this reply "' + type + '"' }, refusalNote.tab); } catch (__) {}
       return messages;
     }
     const armed = refusalNote;
     refusalNotes.delete(armed.chatId); // one generation, collected or not
     if (Date.now() - armed.at > NOTE_MAX_AGE_MS) {
-      try { replyTo(who, { type: 'note_skipped', reason: 'it was armed too long ago to still belong to this generation' }, armed.tab); } catch (__) {}
+      try { replyTo(who, { type: 'note_skipped', reason: 'it was set up too long ago, so it was not sent with this retry' }, armed.tab); } catch (__) {}
       snapshotPrompt(messages, context, who);
       return messages;
     }

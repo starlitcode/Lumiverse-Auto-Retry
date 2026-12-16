@@ -6,7 +6,7 @@ Your settings and saved presets already follow your Lumiverse account to other b
 
 ## How to do it
 
-In the settings window, open **Import / export**. It has two lists of ticks. Each one is folded shut until you tap its heading:
+In the settings window, open **Import / export**. It has two lists of ticks. Each one is closed until you tap its heading:
 
 - **What goes in the file** decides what **Export to file** saves.
 - **What to take from a file** decides what **Import from files** is allowed to change.
@@ -16,7 +16,7 @@ The two lists are separate, so you can export everything but import only one par
 **Import from files** can take several files at once:
 
 - They are applied as one import, with one count at the end.
-- They are applied in the order you picked them, so if two files set the same thing, the last one wins.
+- They are applied in the order you picked them, so if two files set the same thing, the last one is used.
 - If one file cannot be read, nothing is imported, and the panel says which file it was.
 
 ## What you can tick
@@ -27,7 +27,7 @@ The two lists are separate, so you can export everything but import only one par
 - **Panel and pop-up**: the on-screen panel and the message on each retry
 - **All presets**, both kinds at once
 
-Together these cover every setting, so an export is a full backup. A setting that is not in a named group is saved with retry behavior, so a newer option is never left out.
+Together these cover every setting, so an export is a full backup. A setting that is not in a named group is saved with **Retrying and its buttons**, so a newer option is never left out.
 
 To share a refusal setup, tick only **Refusals and notes**. Button selectors in particular depend on one person's version of Lumiverse.
 
@@ -38,7 +38,7 @@ To share a refusal setup, tick only **Refusals and notes**. Button selectors in 
 
 ## What importing does
 
-- Imported settings are filled into the window but not saved yet. Press **Save** to keep them, or close the window to throw them away.
+- Imported settings are filled into the window but not saved yet. Press **Save** to keep them. Close the window and they are not kept.
 - Imported presets are the exception. They are saved straight away. A preset with the same name as one of yours replaces it. New ones are added.
 - If a file replaces the preset a picker names, its new version is filled into the window, the same as picking it. Press **Save** to keep it. If the file also carries its own settings for that preset, those are used instead.
 - Every imported value is checked the same way your normal settings are. A file can only set known options to safe values. Anything it does not recognize is ignored.
