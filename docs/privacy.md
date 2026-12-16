@@ -36,7 +36,7 @@ Behind those permissions it uses these Lumiverse features and nothing else:
 - seeing replies start, come in and end
 - asking which chat is open
 - reading the name on one character card
-- counting how long a prompt is, in tokens (the small pieces of text a model reads)
+- counting how long a prompt, or the start of a reply, is, in tokens (the small pieces of text a model reads)
 - reading your list of connections
 - reading its own settings
 - saving its own settings

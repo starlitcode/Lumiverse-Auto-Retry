@@ -42,6 +42,7 @@ if (!existsSync(bundle)) {
   process.exit(1);
 }
 const SOURCE = readFileSync(bundle, "utf8") + "\nwindow.__setup = setup;\nwindow.__moved = __testing.MOVED_DEFAULTS;\n";
+const PANEL_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 // The setting whose description is longest, out of the ones that are on screen
 // without turning something on first. Worked out from the schema rather than
@@ -3391,7 +3392,10 @@ console.log("\nretrying");
 console.log("\na reply that came in too fast");
 {
   const BAR = '<div id=modal></div><div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span></div>';
-  const ask = (settings) =>
+  // counted: the characters to a token the stand-in backend counts, as
+  // Lumiverse's tokenizer would. Without it there is no backend, and the
+  // speed is worked out at 4 characters to a token.
+  const ask = (settings, counted = 0) =>
     inPanel(
       browser,
       {
@@ -3400,14 +3404,29 @@ console.log("\na reply that came in too fast");
           toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false }, settings),
       },
       (page) =>
-        page.evaluate(async () => {
+        page.evaluate(async ({ counted, version }) => {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const h = window.__handlers;
           let regen = 0;
+          let asked = 0;
           document.getElementById("regen").addEventListener("click", () => regen++);
+          if (counted) {
+            const push = window.__sent.push.bind(window.__sent);
+            window.__sent.push = (m) => {
+              push(m);
+              if (m && m.type === "count_tokens") {
+                asked++;
+                setTimeout(() => window.__fromBackend({ type: "tokens_counted", requestId: m.requestId, ok: true, tokens: Math.round(m.text.length / counted) }), 0);
+              }
+            };
+            window.__fromBackend({ type: "backend_version", version });
+          }
+          // The clock moves only as the stream says, so a real wait for the
+          // count to come back does not change the speed.
+          const base = Date.now();
           const realNow = Date.now.bind(Date);
           let shift = 0;
-          Date.now = () => realNow() + shift;
+          Date.now = () => base + shift;
           // Varied prose, so no check on the text itself catches the reply
           // before its speed is read. Each batch is 100 characters.
           const WORDS = ("ferry horn harbor crates rope gull tide lantern dock salt plank chain anchor mist rail cargo deck bell " +
@@ -3436,6 +3455,9 @@ console.log("\na reply that came in too fast");
               const p = piece();
               all += p;
               h.STREAM_TOKEN_RECEIVED({ chatId, generationId: id, token: p, type: "content" });
+              // A real reply streams over seconds, so the count asked for
+              // partway through is back before the reply ends.
+              if (i === 8) await wait(30);
             }
             h.GENERATION_ENDED({ chatId, generationId: id, content: all.trim() + "." });
             await wait(150);
@@ -3451,8 +3473,8 @@ console.log("\na reply that came in too fast");
           const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
           if (tab) tab.click();
           await wait(150);
-          return { fast, slow, burst, log: document.body.innerText };
-        }),
+          return { fast, slow, burst, asked, log: document.body.innerText };
+        }, { counted, version: PANEL_VERSION }),
     );
   const on = await ask({ retryOnFast: true, fastTokensPerSec: 160 });
   check("a reply faster than the set speed is retried", on.out.fast === 1, on.out);
@@ -3464,6 +3486,13 @@ console.log("\na reply that came in too fast");
   const off = await ask({});
   check("with the switch off, a fast reply is kept", off.out.fast === 0 && off.out.slow === 0, off.out);
   check("and the Log still gives its speed, so the number can be picked", /about 225 tokens a second/.test(off.out.log), off.out.log.slice(-1200));
+  // With Lumiverse's tokenizer counting 3 characters to a token, the same
+  // 5,400 characters in 6 seconds is 300 tokens a second, and in 22.5
+  // seconds 80.
+  const counted = await ask({ retryOnFast: true, fastTokensPerSec: 160 }, 3);
+  check("Lumiverse's tokenizer is asked to count a piece of each reply", counted.out.asked >= 2, counted.out);
+  check("the speed uses its count", /came in at about 300 tokens a second, over your 160/.test(counted.out.log) && /about 80 tokens a second/.test(counted.out.log), counted.out.log.slice(-1200));
+  check("no console errors with the tokenizer", counted.errors.length === 0, counted.errors);
 }
 
 // ---- continuing a cut-off reply ----

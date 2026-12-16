@@ -107,6 +107,13 @@ Two skills are available. Load them before starting work.
   as their id with `.bin`.
 - A new check has to be seen failing: break the rule it guards in `dist`, watch
   that check fail, then put `dist` back.
+- A part that opens and closes with its height takes its fade and its
+  4 pixel slide from its drawn height on every frame (`fadeWithHeight`).
+  Opacity and transform are never in the CSS transition beside the height.
+  A busy phone runs an opacity transition on its own and moves a height
+  only when the page is free, so the words fade out while the space stays
+  open, and then the space shuts at once. The browser check "the words fade with the height, even on a busy page"
+  holds the page busy after a tap and reads the frames Chrome draws.
 - A timer kept beside `transitionend` as a backstop waits while the
   transition still runs (`waitWhileMoving`). A busy phone starts a
   transition late, so a timer counted from the moment the style was set

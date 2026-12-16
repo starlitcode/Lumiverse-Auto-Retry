@@ -2427,7 +2427,22 @@ describe("no busy status sits still", () => {
 // How fast a reply streamed in. The first batch marks the start, and its own
 // characters are left out, since they were written before it arrived.
 describe("a reply that came in too fast", () => {
-  const { streamSpeed, FAST_WHY } = __testing as any;
+  const { streamSpeed, FAST_WHY, charsPerTokenOf } = __testing as any;
+
+  test("with Lumiverse's tokenizer at 3 characters to a token, the docs example is 300 tokens a second", () => {
+    expect(Math.round(streamSpeed(5500, 100, 1000, 7000, 3))).toBe(300);
+  });
+  test("with no count yet, it works at 4 characters to a token", () => {
+    expect(Math.round(streamSpeed(5500, 100, 1000, 7000, 0))).toBe(225);
+    expect(Math.round(streamSpeed(5500, 100, 1000, 7000, NaN))).toBe(225);
+  });
+  test("characters to a token come from the count, held to the range a real tokenizer gives", () => {
+    expect(charsPerTokenOf(900, 300)).toBe(3);
+    expect(charsPerTokenOf(900, 9000)).toBe(1.5);
+    expect(charsPerTokenOf(900, 10)).toBe(8);
+    expect(charsPerTokenOf(900, 0)).toBe(0);
+    expect(charsPerTokenOf(0, 30)).toBe(0);
+  });
 
   test("the docs example: 5,400 characters after the first batch, in 6 seconds, is about 225 tokens a second", () => {
     expect(Math.round(streamSpeed(5500, 100, 1000, 7000))).toBe(225);

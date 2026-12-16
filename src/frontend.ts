@@ -4710,8 +4710,10 @@ function thinkingProblem(content: string, thought: string, cfg: any): string {
 // reply that comes back from several tries at once, so both are judged the same,
 // and for an impersonation with the very short and no-punctuation checks off.
 const HARD_FAILURE = "hard failure";
-// How fast a reply streamed in, in tokens a second, at about 4 characters to
-// a token, thinking included. Lumiverse sends the text in small batches, so
+// How fast a reply streamed in, in tokens a second, thinking included.
+// Characters are turned into tokens at charsPerToken: the chat's own figure,
+// counted by Lumiverse's tokenizer for the chat's model, or 4 until that
+// count is in. Lumiverse sends the text in small batches, so
 // the first batch marks the start, and its own characters are left out: they
 // were written before it arrived. 0 when too little streamed to judge, under
 // FAST_MIN_MS from the first batch to the last, or under FAST_MIN_CHARS after
@@ -4720,11 +4722,19 @@ const HARD_FAILURE = "hard failure";
 const FAST_MIN_MS = 3000;
 const FAST_MIN_CHARS = 600;
 const FAST_WHY = "came in faster than your set speed";
-function streamSpeed(chars: number, firstChars: number, firstAt: number, lastAt: number): number {
+function streamSpeed(chars: number, firstChars: number, firstAt: number, lastAt: number, charsPerToken = 4): number {
   const ms = lastAt - firstAt;
   const after = chars - firstChars;
   if (!(firstAt > 0) || !(ms >= FAST_MIN_MS) || !(after >= FAST_MIN_CHARS)) return 0;
-  return after / 4 / (ms / 1000);
+  const per = charsPerToken > 0 && Number.isFinite(charsPerToken) ? charsPerToken : 4;
+  return after / per / (ms / 1000);
+}
+// Characters to a token from a count of a piece of text, held to a range a
+// real tokenizer gives, so one odd count cannot make every reply read as too
+// fast or too slow. 0 when the count says nothing.
+function charsPerTokenOf(chars: number, tokens: number): number {
+  if (!(chars > 0) || !(tokens > 0)) return 0;
+  return Math.min(8, Math.max(1.5, chars / tokens));
 }
 
 function replyProblem(content: string, thought: string, cfg: any): string {
@@ -14362,21 +14372,76 @@ export function setup(ctx: Ctx, opts?: any) {
   }
 
   // The clock for a reply's speed, from what streams in. See streamSpeed.
+  // The chat's characters to a token, s.charsPerToken, outlasts a reply:
+  // it belongs to the chat's tokenizer, not to one reply.
   function resetSpeed(s: any) {
     s.speedChars = 0;
     s.speedFirstChars = 0;
     s.speedFirstAt = 0;
     s.speedLastAt = 0;
+    s.speedText = "";
+    s.speedAsked = false;
   }
-  function timeBatch(s: any, n: number) {
+  function timeBatch(s: any, text: string) {
+    const n = text.length;
     if (!(n > 0)) return;
     const now = Date.now();
     if (!s.speedFirstAt) {
       s.speedFirstAt = now;
       s.speedFirstChars = n;
+    } else if (!s.speedAsked) {
+      // The text after the first batch, the same text the speed is worked
+      // out from, is counted once there is enough of it to say how long
+      // this model's tokens are. It is asked while the reply still streams,
+      // so the count is in by the time the reply is judged. It is asked with
+      // the check off too, so the speed the Log shows, which is how a speed
+      // to set is picked, is the same one the check would use.
+      s.speedText = (s.speedText || "") + text;
+      if (s.speedText.length >= FAST_MIN_CHARS) {
+        s.speedAsked = true;
+        const sample = s.speedText;
+        s.speedText = "";
+        askTokenCount(sample).then((tokens) => {
+          const per = charsPerTokenOf(sample.length, tokens);
+          if (per) s.charsPerToken = per;
+        });
+      }
     }
     s.speedLastAt = now;
     s.speedChars = (s.speedChars || 0) + n;
+  }
+  // How many tokens a piece of text is, by Lumiverse's tokenizer for the
+  // chat's model. 0 when the backend cannot say in time, and the speed is then
+  // worked out at 4 characters to a token. Why it could not is logged once.
+  const TOKEN_ASK_MS = 3000;
+  let tokenCountSaid = false;
+  function askTokenCount(text: string): Promise<number> {
+    return new Promise((resolve) => {
+      if (!backendVersion || !ctx || typeof (ctx as any).sendToBackend !== "function" || typeof (ctx as any).onBackendMessage !== "function")
+        return resolve(0);
+      const requestId = "ar-tokens-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+      let off: any = null;
+      let timer: any = null;
+      const done = (r: any) => {
+        try { off && off(); } catch (_) {}
+        clearTimeout(timer);
+        if (r && r.ok && Number(r.tokens) > 0) return resolve(Number(r.tokens));
+        if (!tokenCountSaid) {
+          tokenCountSaid = true;
+          log("replies", "could not count tokens with Lumiverse, so a reply's speed is worked out at about 4 characters to a token:", r && r.why ? String(r.why) : "no answer in time");
+        }
+        resolve(0);
+      };
+      try {
+        off = (ctx as any).onBackendMessage((msg: any) => {
+          if (msg && msg.type === "tokens_counted" && msg.requestId === requestId) done(msg);
+        });
+        timer = setTimeout(() => done(null), TOKEN_ASK_MS);
+        (ctx as any).sendToBackend({ type: "count_tokens", requestId: requestId, text: text });
+      } catch (_) {
+        done(null);
+      }
+    });
   }
 
   function onToken(p: any) {
@@ -14420,7 +14485,7 @@ export function setup(ctx: Ctx, opts?: any) {
           s.buf = s.buf.slice(-STREAM_BUF_MAX);
       }
     }
-    timeBatch(s, tokenText(p).length);
+    timeBatch(s, tokenText(p));
     // Another tab times its own reply. Timed here too, a stall would be
     // stopped and retried by both tabs.
     if (s.othersReply) return;
@@ -14760,7 +14825,7 @@ export function setup(ctx: Ctx, opts?: any) {
     }
     // Judged once nothing else is wrong with the reply. A continue streams only
     // what it adds, so it is not timed.
-    const speed = wasContinue ? 0 : streamSpeed(s.speedChars, s.speedFirstChars, s.speedFirstAt, s.speedLastAt);
+    const speed = wasContinue ? 0 : streamSpeed(s.speedChars, s.speedFirstChars, s.speedFirstAt, s.speedLastAt, s.charsPerToken);
     resetSpeed(s);
     const speedSaid = speed ? ", about " + Math.round(speed) + " tokens a second" : "";
     if (cfg.retryOnFast && speed > cfg.fastTokensPerSec) {
@@ -20886,6 +20951,7 @@ export function setup(ctx: Ctx, opts?: any) {
 export const __testing = {
   streamSpeed,
   FAST_WHY,
+  charsPerTokenOf,
   LOG_KINDS,
   isLocalUrl,
   fitWait,

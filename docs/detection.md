@@ -611,8 +611,12 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 
 ### How the speed is measured
 
-- Auto Retry watches the text as it streams in. Nothing extra is sent anywhere.
-- A token is a piece of a word. It is counted as about 4 characters, thinking included.
+- Auto Retry watches the text as it streams in, thinking included.
+- A token is a piece of a word. Tokens are counted with Lumiverse's own tokenizer for the chat's model. A tokenizer is the tool that splits text into tokens.
+- Once 600 characters have arrived after the first batch, Auto Retry asks Lumiverse to count them. That says how many characters make one token for this model. The whole reply is turned into tokens at that rate.
+- The count is asked while the reply still streams, so it is ready when the reply ends. The chat keeps the rate for its next replies.
+- Until the first count comes back, or if Lumiverse cannot count, a token is taken as about 4 characters. The Log says so once.
+- The text that is counted stays on your Lumiverse server. Counting is free and calls no model.
 - Lumiverse sends the text in small batches. The time runs from the first batch to the last. The first batch's own characters are not counted, since they were written before it arrived.
 - A reply that streamed for under 3 seconds, or sent under 600 characters after the first batch, is not judged. A short burst says too little about speed.
 
@@ -620,7 +624,7 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 
 Teo uses a model that writes at about 60 to 80 tokens a second. On a busy night, the provider sometimes answers with a faster model that writes at about 250. Teo sets **Tokens a second that count as too fast** to 160.
 
-A reply streams for 6 seconds. After the first batch, 5,400 more characters arrive. That is 5,400 ÷ 4 = 1,350 tokens in 6 seconds, about 225 tokens a second. It is over 160, so Auto Retry retries it. The Log says:
+A reply streams for 6 seconds. After the first batch, 5,400 more characters arrive. Lumiverse's tokenizer counts the start of it and finds 4 characters to a token for Teo's model. So 5,400 characters is 5,400 ÷ 4 = 1,350 tokens, in 6 seconds, about 225 tokens a second. It is over 160, so Auto Retry retries it. The Log says:
 
 - the reply came in at about 225 tokens a second, over your 160
 
@@ -630,6 +634,7 @@ The next reply comes from Teo's usual model, at about 70 tokens a second, and is
 
 - Speed is only a sign. A provider can also be fast on a quiet night with the right model. If good replies are retried, raise the number.
 - Speed changes with the length of the prompt and how busy the provider is. Leave room above your normal speed.
+- The tokenizer is the one Lumiverse uses for the model you picked. A provider can count tokens a little differently, so a speed here may not match the one the provider shows. Set the number from the speeds in the Log.
 - A continued reply is not timed, since only the added part streams.
 - [Several tries at once](tries-at-once.md) is not used for this reason. Those replies come back whole, so their speed cannot be measured.
 - A reply that does not stream, such as one from a connection with streaming turned off, is not judged.

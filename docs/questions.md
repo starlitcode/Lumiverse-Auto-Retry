@@ -110,6 +110,12 @@ Sometimes. A swapped-in model often writes much faster. Turn on **It came in fas
 
 More: [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast)
 
+**Why is the speed in the Log not the same as my provider's?**
+
+Auto Retry counts tokens with Lumiverse's tokenizer for the model you picked. Your provider can count them a little differently, and it times the reply on its own side. Set the speed from the numbers in the Log, not the provider's.
+
+More: [How the speed is measured](detection.md#how-the-speed-is-measured)
+
 **Does it retry Impersonate?**
 
 Yes, when you start it with the **Impersonate** button and **Check an impersonation too** is on. What you had typed is put back first.
