@@ -802,7 +802,7 @@ const RUNS = {
     },
     noteRetry: {
         title: "Retry with a note",
-        note: "Retries the newest reply once, with a note you type. The first two rows below set how your note is sent, and the switch under them adds it to the Extras menu. The button at the end opens the box for your note, which has the same two choices. The floating button's menu opens it too.",
+        note: "Retries the newest reply once with a note you type. The first two rows below set how your note is sent, and the switch under them adds it to the Extras menu. The button at the end opens the box for your note, which has the same two choices. The floating button's menu opens it too.",
     },
     panelLook: {
         title: "The on-screen panel",
@@ -7336,7 +7336,7 @@ export function setup(ctx, opts) {
         body.style.whiteSpace = "pre-wrap";
         if (!cfg.keepReplaced) {
             body.textContent =
-                "Keeping replaced replies is switched off, under How it retries. With it on, the reply a retry throws away is kept here. A reload keeps it.";
+                "Keeping replaced replies is switched off under How it retries. With it on, the reply a retry throws away is kept here. A reload keeps it.";
             return;
         }
         const r = replacedHere();
@@ -20683,7 +20683,7 @@ export function setup(ctx, opts) {
         title.style.cssText = "flex:none;font-size:14px;font-weight:600";
         const desc = document.createElement("div");
         desc.textContent =
-            "Retries the newest reply in this chat once, with this note. The note is sent exactly as typed, with the role and in the place picked below. It is not written to your chat.";
+            "Retries the newest reply in this chat once with this note. The note is sent exactly as typed, with the role and in the place picked below. It is not written to your chat.";
         desc.style.cssText = "flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-text-muted,rgba(255,255,255,.7))";
         // Help, so Show help off leaves it out.
         if (!helpOn())

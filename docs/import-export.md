@@ -15,7 +15,7 @@ The two lists are separate, so you can export everything but import only one par
 
 **Import from files** can take several files at once:
 
-- They are applied as one import, with one count at the end.
+- They are applied as one import with one count at the end.
 - They are applied in the order you picked them, so if two files set the same thing, the last one is used.
 - If one file cannot be read, nothing is imported, and the panel says which file it was.
 

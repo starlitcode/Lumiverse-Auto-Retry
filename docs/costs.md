@@ -3,7 +3,7 @@
 ## In short
 
 - Auto Retry itself is free. It charges nothing, and it has no account or server of its own.
-- Finding a bad reply is free. Every check runs in code, in your browser. No model is asked whether a reply failed.
+- Finding a bad reply is free. Every check runs in code in your browser. No model is asked whether a reply failed.
 - What can cost money is a new reply. A retry or a continue asks your chat model again, through the connection the chat uses, and your provider bills you for it, the same as for any reply.
 - A local model, on your own computer, costs nothing per reply.
 - Auto Retry uses no model of its own, and no other connection.

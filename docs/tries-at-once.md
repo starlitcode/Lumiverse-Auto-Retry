@@ -103,7 +103,7 @@ Every reason for a retry uses it. That covers replies that failed a check, refus
 
 An error on a reply sent at once follows the same settings as an error on a normal reply.
 
-- **An error that will not fix itself**, such as a wrong API key, a missing model or a `reasoning_extraction` decline (see [Errors](detection.md#errors)), stops these tries when **Skip hard failures** is on. The other replies are stopped, and no more tries are made.
+- **An error that will not fix itself**, such as a wrong API key, missing model or `reasoning_extraction` decline (see [Errors](detection.md#errors)), stops these tries when **Skip hard failures** is on. The other replies are stopped, and no more tries are made.
 - **When every reply is an error**, it is retried only when **It came back as an error** is on. The next try is an error retry.
 - **A wait an error asks for**, such as after too many requests, is waited out before the next tries. This holds even when other replies came back with text.
 - A refusal sent as an error by the provider, such as `prohibited_content`, is a refusal, the same as a reply that ends with one.
@@ -113,7 +113,7 @@ An error on a reply sent at once follows the same settings as an error on a norm
 Some errors stop a turn before any text comes back, such as `prohibited_content` before the first word. Lumiverse then saves no reply, so the last message in the chat is yours.
 
 - The tries still go out at once.
-- The prompt is built for a new reply, from the chat as it stands.
+- The prompt is built for a new reply from the chat as it stands.
 - The reply that passes is added after your message as a new reply.
 
 ### When a normal retry is used

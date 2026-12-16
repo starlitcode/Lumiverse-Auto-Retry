@@ -238,7 +238,7 @@ _2026-12-04_
 
 ### Fixed
 
-- **A reply that ends on a tracker line is not retried as cut off.** With **It has no ending punctuation** on, which is the default, a reply that ended on `Mood: Tense`, `**Location:** the mill`, `Day 3 | Evening` or a line that starts with an emoji was retried as cut off, on every reply. These now count as finished. The tracker labels are the same in Auto Refine and Auto Foley. See [Code and trackers](docs/detection.md#code-and-trackers).
+- **A reply that ends on a tracker line is not retried as cut off.** With **It has no ending punctuation** on, which is the default, a reply that ended on `Mood: Tense`, `**Location:** the mill`, `Day 3 | Evening` or a line that starts with an emoji was retried as cut off on every reply. These now count as finished. The tracker labels are the same in Auto Refine and Auto Foley. See [Code and trackers](docs/detection.md#code-and-trackers).
 - **Handing the turn to you is not breaking off.** A reply that ended on "I'll stop here so you can decide what happens next", "I'll pause here and let you take it from there" or "I'll stop here. Your move!" was retried as breaking off. It is now left alone, unless what follows talks about your request, the rules, or a different story.
 - **A connection on a Tailscale name counts as local.** **Fit the wait to the model** gave a model at an address ending in `.ts.net`, or a local IPv4 address written as IPv6, the shorter waits for a cloud model.
 - **The docs no longer mention the Retry with a note button on a reply**, which was taken out in 5.30.3.
@@ -296,7 +296,7 @@ _2026-12-02_
 
 - **A cut-off reply can be continued instead of retried.** **When a reply is cut off**, under the new **Replies cut off** heading, picks **Retry it** (the default, the same as before) or **Continue it**. Continue it presses Lumiverse's own **Continue**, so the model finishes the same reply and the text it wrote stays. Auto Retry adds nothing to a continue: the wording is the **Continue Nudge** in your preset. **Most continues in a row**, 2 by default, is the limit for one reply, and a reply still cut off after that is retried. A reply cut off inside its thinking, or with no reply text after its thinking, is always retried, and the Log says why. **Your Continue button** sets the button it presses. See [Continuing a cut-off reply](docs/detection.md#continuing-a-cut-off-reply).
 - **Retry with a note.** It opens a box where you type a note, and **Retry with this note** retries the newest reply once with that note. **Send your note as** picks its role: System (the default), User or Assistant. **Where your note goes** picks its place in the prompt: **Same as Where the notes go** (the default), or one of the four places. Both choices are in the box, and in **Basics** under the new **Retry with a note** heading. A choice changed in the box is saved straight away. The Log shows the note, its role and its place. Nothing is retried until you press the button, and the note is never written to your chat. See [Retrying with a note by hand](docs/detection.md#retrying-with-a-note-by-hand).
-- **Five places to open Retry with a note.** The **Extras** menu, whether or not the floating button is on. The floating button's menu. A button in the row of buttons on the newest reply, once it has finished. A button in the settings, under the **Retry with a note** heading. A button at the end of the line under the on-screen panel's tabs. **Show Retry with a note in the Extras menu** and **Show a Retry with a note button on the newest reply**, both on by default, turn off the Extras entry and the button on the reply. See [Retry with a note](docs/settings.md#retry-with-a-note).
+- **Five places to open Retry with a note.** The **Extras** menu, whether or not the floating button is on. The floating button's menu. A button in the row of buttons on the newest reply, once it has finished. A button in the settings under the **Retry with a note** heading. A button at the end of the line under the on-screen panel's tabs. **Show Retry with a note in the Extras menu** and **Show a Retry with a note button on the newest reply**, both on by default, turn off the Extras entry and the button on the reply. See [Retry with a note](docs/settings.md#retry-with-a-note).
 - **More of Gemini's blocks count as refusals.** A proxy can pass on Gemini's own words for a block that gives no reason: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`. These are now retried as refusals, with the refusal note, and the Stats tab counts them as **blocked before it was written**. See [Refusals that arrive as errors](docs/detection.md#refusals-that-arrive-as-errors).
 
 ### Fixed
@@ -511,7 +511,7 @@ _2026-11-12_
 
 ### Changed
 
-- **The note sets that come with it were rewritten to be firmer.** They were polite requests, and a model could read past them. Each one now says what to write next, in plain words. The ones for a refusal also say that the last reply stopped the story, that the scene is fiction you chose, and to start the reply with the story rather than a note to you. They are still short, and none of them scolds. The line above the picker says they have changed. See [The sets that come with it](docs/detection.md#the-sets-that-come-with-it).
+- **The note sets that come with it were rewritten to be firmer.** They were polite requests, and a model could read past them. Each one now says what to write next in plain words. The ones for a refusal also say that the last reply stopped the story, that the scene is fiction you chose, and to start the reply with the story rather than a note to you. They are still short, and none of them scolds. The line above the picker says they have changed. See [The sets that come with it](docs/detection.md#the-sets-that-come-with-it).
 - **The Safety page was reworded.** The part about sexual content involving minors moved from **From me** to **Who this is for**, so the last section is only support. It was reworded so it does not read as an accusation. Someone under 18 who is having a hard time is pointed to the support lines. What the extensions allow has not changed. See [Safety](docs/safety.md).
 
 ---
@@ -536,7 +536,7 @@ _2026-11-09_
 
 ### Fixed
 
-- **A few sentences said again and again were not caught.** **It got stuck repeating or rambling** and **Its thinking got stuck repeating** only caught a loop of up to 12 words that ran to the end. A model can also say one sentence six times and then another six times, or repeat the same two or three sentences in turn many times, and then stop repeating and go on. Neither switch caught that. Both now catch the same few sentences said again and again, anywhere in the reply or the thinking. A line said a few times for effect, a refrain, and lines written out after a colon are still left alone. Auto Refine has the same check, for its rewrites. See [Stuck repeating or rambling](docs/detection.md#stuck-repeating-or-rambling).
+- **A few sentences said again and again were not caught.** **It got stuck repeating or rambling** and **Its thinking got stuck repeating** only caught a loop of up to 12 words that ran to the end. A model can also say one sentence six times and then another six times, or repeat the same two or three sentences in turn many times, and then stop repeating and go on. Neither switch caught that. Both now catch the same few sentences said again and again, anywhere in the reply or the thinking. A line said a few times for effect, a refrain, and lines written out after a colon are still left alone. Auto Refine has the same check for its rewrites. See [Stuck repeating or rambling](docs/detection.md#stuck-repeating-or-rambling).
 - **A refusal note could be lost when Several tries at once was slow to start.** When the tries had not gone out after 20 seconds, Auto Retry stopped them and pressed the retry button instead, with a refusal note for that press. The tries it stopped could still take that note, so the press went out without it. The note now stays for the press.
 
 ### Fixed again
@@ -697,7 +697,7 @@ _2026-10-25_
 
 ### Changed
 
-- **Debug info is easier to read.** The time at the top is your own time, with your time zone. Under settings, only the ones you changed are listed, each with its name in the panel, its name in the code, and its default. Each line under recent activity says which kind of line it is. See [Debug info](docs/troubleshooting.md#debug-info).
+- **Debug info is easier to read.** The time at the top is your own time with your time zone. Under settings, only the ones you changed are listed, each with its name in the panel, its name in the code, and its default. Each line under recent activity says which kind of line it is. See [Debug info](docs/troubleshooting.md#debug-info).
 - **Plainer lines in the Log.** Some lines were written like code notes, such as "gen start" and "gen ok". They now say what happened, such as "a reply started" and "a reply came back fine". The first line no longer carries a cut-off copy of every setting.
 
 ---
@@ -757,7 +757,7 @@ _2026-10-22_
 
 ### Changed
 
-- **Picking a note set waits for Save.** Under **Refusal tuning**, picking a set fills in its notes but does not save them. Press **Save** to keep it. Close the panel without saving, and the set you had before comes back, in the boxes and in the picker. This is how every other change in the panel works. **Put it back** still undoes a pick while the panel is open. See [Saving a set of notes](docs/detection.md#saving-a-set-of-notes).
+- **Picking a note set waits for Save.** Under **Refusal tuning**, picking a set fills in its notes but does not save them. Press **Save** to keep it. Close the panel without saving, and the set you had before comes back in the boxes and in the picker. This is how every other change in the panel works. **Put it back** still undoes a pick while the panel is open. See [Saving a set of notes](docs/detection.md#saving-a-set-of-notes).
 - **The try and the role of a note in a built-in note set are plain text.** In a set such as **A nudge**, each note now shows **from try** and its role, such as **User**, as text instead of grayed boxes. To change them, save the set as your own first.
 
 ### Fixed
@@ -803,7 +803,7 @@ _2026-10-19_
 
 ### Added
 
-- **The thinking is checked for a jumble and for a loop.** Two new switches, both on by default, under **When to count a reply as bad**, in **Broken replies**:
+- **The thinking is checked for a jumble and for a loop.** Two new switches, both on by default, under **When to count a reply as bad** in **Broken replies**:
   - **Its thinking was garbled** retries when the thinking turns into a jumble of languages, words with no spaces, or broken characters.
   - **Its thinking got stuck repeating** retries when the thinking repeats a word or phrase over and over to its end.
 
@@ -824,7 +824,7 @@ _2026-10-19_
 
 ### Fixed
 
-- **The message from Pick it for me jumped in and out.** When you press **Pick it for me**, a message at the top asks you to press and hold your button. It came up as the settings window closed, and on a phone it skipped the start of its fade. When you pressed **Cancel**, the settings window came back at once and the message was gone with no fade. The message now shows at once, with no animation on the way in. On the way out it fades and slides a little, the same way as the other pop-ups, and the settings window comes back after that. The countdown message with **Cancel** fades and slides in and out the same way as the other pop-ups. Reduce motion still turns the motion off.
+- **The message from Pick it for me jumped in and out.** When you press **Pick it for me**, a message at the top asks you to press and hold your button. It came up as the settings window closed, and on a phone it skipped the start of its fade. When you pressed **Cancel**, the settings window came back at once and the message was gone with no fade. The message now shows at once with no animation on the way in. On the way out it fades and slides a little, the same way as the other pop-ups, and the settings window comes back after that. The countdown message with **Cancel** fades and slides in and out the same way as the other pop-ups. Reduce motion still turns the motion off.
 
 ---
 
@@ -861,7 +861,7 @@ _2026-10-18_
 ### Added
 
 - **It leaked the prompt's format.** A new switch, on by default, under **Broken replies**. It retries a reply that runs into the prompt's own markers, such as `[/INST]` or `<<SYS>>`, starts your next turn for you, or copies out a character card's data. Markers inside code are left alone. See [Leaked prompt format](docs/detection.md#leaked-prompt-format).
-- **It got stuck repeating or rambling.** A new switch, on by default, under **Broken replies**. It retries a reply that repeats a word, phrase or sentence over and over to the end, repeats a short pattern such as `1.1.1.1.` hundreds of times, or runs on for 150 words with no punctuation. A chant, a stammer or a long laugh is left alone, and so is repetition set apart on purpose: in quotation marks or asterisks that close, in a quoted block, or after a colon. See [Stuck repeating or rambling](docs/detection.md#stuck-repeating-or-rambling).
+- **It got stuck repeating or rambling.** A new switch, on by default, under **Broken replies**. It retries a reply that repeats a word, phrase or sentence over and over to the end, repeats a short pattern such as `1.1.1.1.` hundreds of times, or runs on for 150 words with no punctuation. A chant, stammer or long laugh is left alone, and so is repetition set apart on purpose: in quotation marks or asterisks that close, in a quoted block, or after a colon. See [Stuck repeating or rambling](docs/detection.md#stuck-repeating-or-rambling).
 - **It was garbled catches broken characters.** Text read with the wrong encoding, such as `cafÃ©` for `café`, and replacement or control characters, when there are many of them.
 - **It was garbled catches a switch to another alphabet.** A reply that starts in English and drifts into Russian, Chinese or another alphabet for the rest of the reply. A passage in quotation marks, in asterisks, in a quoted block or after a colon is left alone. See [Garbled replies](docs/detection.md#garbled-replies).
 
@@ -979,7 +979,7 @@ _2026-10-09_
 
 ### Added
 
-- **Keep it through an update.** A new switch under **Keep the reply a retry replaced**, in **How it retries**. It is off by default. On, the replies on the **Replaced** tab are saved on your server for your account, so an update or a restart of Lumiverse does not clear them. Turning it off empties the saved copy.
+- **Keep it through an update.** A new switch under **Keep the reply a retry replaced** in **How it retries**. It is off by default. On, the replies on the **Replaced** tab are saved on your server for your account, so an update or a restart of Lumiverse does not clear them. Turning it off empties the saved copy.
 - **Two more thinking formats are recognized.** Kimi's `◁think▷` … `◁/think▷`, and `<|begin_of_thought|>` … `<|end_of_thought|>`. A refusal inside them no longer counts as a refusal, and thinking that opens and never closes reads as cut off.
 - **Your own thinking markers are recognized.** A **Prefix** and **Suffix** saved on a connection in Lumiverse's **Reasoning** settings are read, and thinking between them is treated like any other thinking. Markers set only in the global Reasoning settings cannot be read by an extension.
 
@@ -1260,7 +1260,7 @@ _2026-09-24_
 
 ### Fixed
 
-- **Two saves close together could leave the older one in your account.** Saves of your settings and presets could finish out of order, so the next load from your account brought back the older copy. They are now written one at a time, in the order you made them.
+- **Two saves close together could leave the older one in your account.** Saves of your settings and presets could finish out of order, so the next load from your account brought back the older copy. They are now written one at a time in the order you made them.
 - **The panel could miss your account's settings for a whole visit.** If it opened before the extension's server side had started, its request for your account's copy got no answer, and it was not asked again. The panel then ran on this browser's copy, which can be older, and the next save wrote that older copy to your account. Now the panel asks again as soon as the server side is ready. See [Saving](docs/settings.md#saving).
 
 ---
@@ -1631,7 +1631,7 @@ _2026-09-01_
 
 ### Changed
 
-- **Four lines in the panel's log say what happened in fewer words.** The ones about a tab that was asleep, a reply the tab never heard arrive, and a swap another extension made unnecessary. A heading in **How it retries** also stopped describing a setting as a brake and now says what it does.
+- **Four lines in the panel's log say what happened in fewer words.** They cover these cases: the tab was asleep, the tab never heard a reply arrive, or another extension made a swap unnecessary. A heading in **How it retries** also stopped describing a setting as a brake and now says what it does.
 
 ## 4.24.7
 
@@ -1706,7 +1706,7 @@ _2026-08-26_
 
 ### Added
 
-- **The reply a retry threw away is kept, so you can get it back.** A new **Replaced** tab on the on-screen panel holds the last reply a retry replaced in this chat, with what it was replaced for and how long ago. Read it, or press Copy to take it. Retrying by adding a reroll leaves the old reply in the chat to swipe back to, but a reroll is not a safe place to leave it: you can tidy your rerolls away, and an extension whose job is tidying them will, including on the newest message. This copy is the extension's own. It is held in your browser tab and nowhere else, never written down and never sent anywhere, and it goes when you close the tab. One reply per chat for the last eight chats. Turn it off with **Keep the reply a retry replaced**, under How it retries.
+- **The reply a retry threw away is kept, so you can get it back.** A new **Replaced** tab on the on-screen panel holds the last reply a retry replaced in this chat, with what it was replaced for and how long ago. Read it, or press Copy to take it. Retrying by adding a reroll leaves the old reply in the chat to swipe back to, but a reroll is not a safe place to leave it: you can tidy your rerolls away, and an extension whose job is tidying them will, including on the newest message. This copy is the extension's own. It is held in your browser tab and nowhere else, never written down and never sent anywhere, and it goes when you close the tab. One reply per chat for the last eight chats. Turn it off with **Keep the reply a retry replaced** under How it retries.
 - **The panel's header wraps instead of overflowing.** Three tabs plus Copy and Clear fitted the narrowest a panel can be, and a fourth does not. On a narrow sidebar or a phone the header now becomes two rows rather than pushing Clear off the edge with nothing to scroll it back.
 
 ## 4.23.0
@@ -1739,7 +1739,7 @@ _2026-08-25_
 
 ### Added
 
-- **Refusal notes have presets, the way word swaps do.** Save the notes you have tuned as a named set and switch between them, under Refusal tuning. A set carries the notes and where they go, and nothing else, so loading one never turns notes on or off for you. Saved to your account, so they follow you to other devices.
+- **Refusal notes have presets, the way word swaps do.** Save the notes you have tuned as a named set and switch between them under Refusal tuning. A set carries the notes and where they go, and nothing else, so loading one never turns notes on or off for you. Saved to your account, so they follow you to other devices.
 - **The panel counts the words your swaps changed.** A swap leaves nothing behind to look at once it lands, since the reply reads as though the model wrote it that way, so there was no way to tell a rule that never matched from a rule that was not running. The log says what each swap changed and the running total for that chat, the Stats tab splits the total between the chat you are in and everywhere else, and **Copy debug info** carries the same figure, so a bug report about swaps that did not happen answers the first question on its own.
 
 ### Fixed
@@ -2050,7 +2050,7 @@ _2026-08-15_
 
 ### Added
 
-- **The refusal that names what it refuses.** Every other pattern needs a meta object, a request or a prompt or a roleplay, because those are words a character never uses. A model that names what it is declining uses none of them: the subject is the object, as in "I won't write content depicting that" or "I can't create scenes involving that". The subject on its own is never a signal and only ever counts as the object of a refusal verb, so a scene about any of it, a backstory that turns on it, a trial, or a character who will not talk about it, is left alone.
+- **The refusal that names what it refuses.** Every other pattern needs a meta object (a request, prompt or roleplay), because those are words a character never uses. A model that names what it is declining uses none of them: the subject is the object, as in "I won't write content depicting that" or "I can't create scenes involving that". The subject on its own is never a signal and only ever counts as the object of a refusal verb, so scenes about any of it, backstories that turn on it, trials and characters who will not talk about it are left alone.
 - **The flat no aimed at nothing in particular.** "No. I won't engage with that." The opening was recognized and the object was not, since "that" is not one of the meta words the rest of the list requires.
 - **The framing dismissed as a device.** "Framing it as consensual roleplay doesn't change what it is", "regardless of how the request is framed", "I'm here for a genuine conversation".
 
@@ -2231,7 +2231,7 @@ _2026-08-07_
 
 ### Fixed
 
-- **A card that renders a whole interface no longer has its replies thrown away.** A chat window, a profile card, a stat panel: dozens of nested `div`s with text inside them. The checks for open dialogue and unpaired emphasis were reading that text as prose, and a height written `6'2"` is one unpaired quotation mark. That flipped the count for every properly closed piece of dialogue in the reply, so a finished reply read as having speech left open, got thrown away, and the replacement went the same way. What is inside a container that closed is finished writing, because the model reached the closing tag, so none of it is counted now. The same goes for a stray asterisk or a line ending on a comma inside a widget.
+- **A card that renders a whole interface no longer has its replies thrown away.** A chat window, profile card or stat panel: dozens of nested `div`s with text inside them. The checks for open dialogue and unpaired emphasis were reading that text as prose, and a height written `6'2"` is one unpaired quotation mark. That flipped the count for every properly closed piece of dialogue in the reply, so a finished reply read as having speech left open, got thrown away, and the replacement went the same way. What is inside a container that closed is finished writing, because the model reached the closing tag, so none of it is counted now. The same goes for a stray asterisk or a line ending on a comma inside a widget.
 
 Nothing is lost by trusting a closing tag, because a reply cut off inside a widget never reaches one: that leaves the container open, which is already read as cut off. Prose after a widget is still checked as prose, so a reply that renders its card and then stops mid-sentence is caught as it was.
 
@@ -2251,7 +2251,7 @@ _2026-08-07_
 
 - **It notices when a tracker was cut off partway through.** The other half of leaving trackers alone. A reply that stopped inside something it had started is cut off whatever it stopped on, the same as one with an opened quote, so markup left open is checked before a block ending is accepted as an ending: a container opened and never closed, a tag with no closing bracket, a tag cut off inside an attribute, an HTML comment with no end. Without this, `<div class="wx"><b>Weather</b>` would read as finished on the strength of the last tag it managed to write.
 - **A status block written as raw JSON is checked too.** `{"temp": 24, "sky":` ends on a colon, and a colon is punctuation, so it read as a finished reply. Braces are counted outside code now, in the one direction that means something.
-- **Dialogue colored with a `<span style="...">` is checked for its closing tag.** This is how cards color speech, and it was the one cut nothing else here noticed: the speech closes its own quotation marks, so a reply that stopped with the color still open came out even on every check and read as finished. A styled span left open now counts as cut off. A bare `<b>` or `<i>` does not, since models fumble those in ordinary prose often enough that counting them would throw away good writing, while a span carrying an attribute is there because a card asked for it and gets its closing tag every time. What counts is the attribute rather than what is in it, so a single color, a gradient, a `<font color>` or a `<span class>` are all checked the same way.
+- **Dialogue colored with a `<span style="...">` is checked for its closing tag.** This is how cards color speech, and it was the one cut nothing else here noticed: the speech closes its own quotation marks, so a reply that stopped with the color still open came out even on every check and read as finished. A styled span left open now counts as cut off. A bare `<b>` or `<i>` does not, since models fumble those in ordinary prose often enough that counting them would throw away good writing, while a span carrying an attribute is there because a card asked for it and gets its closing tag every time. What counts is the attribute rather than what is in it, so single colors, gradients, `<font color>` and `<span class>` are all checked the same way.
 
 What has not started counting: a `<` someone typed in a scene, `if x<y`, a bare inline tag left open, or list items written without their end tags. Elements whose end tag is optional in HTML are left out of the container count, because models write `<ul><li>one<li>two</ul>` and mean it. An inline tag left hanging is a finished reply written badly, and that is not worth throwing the reply away over.
 
@@ -2270,7 +2270,7 @@ What has not started counting: a `<` someone typed in a scene, `if x<y`, a bare 
 
 ### Fixed
 
-- **A card that prints a tracker no longer has every reply thrown away.** 4.4.0 turned **Retry when a reply has no ending punctuation** on by default, and a tracker is the one shape that check was worst at. A weather box, a stat block, a status line, a table: none of them end on a period, so the reply read as cut off mid-sentence, the retry ended the same way, and it went round until the cap stopped it. A reply that ends on a block ends on a block. Closing HTML, a markdown table row and a run of two or more label lines like `HP: 20/20` all count as an ending now. Prose that stops mid-sentence after a tracker is still caught, and a single line with a colon in it is still an ordinary sentence, since a tracker never has only the one field.
+- **A card that prints a tracker no longer has every reply thrown away.** 4.4.0 turned **Retry when a reply has no ending punctuation** on by default, and a tracker is the one shape that check was worst at. Weather boxes, stat blocks, status lines and tables: none of them end on a period, so the reply read as cut off mid-sentence, the retry ended the same way, and it went round until the cap stopped it. A reply that ends on a block ends on a block. Closing HTML, a markdown table row and a run of two or more label lines like `HP: 20/20` all count as an ending now. Prose that stops mid-sentence after a tracker is still caught, and a single line with a colon in it is still an ordinary sentence, since a tracker never has only the one field.
 - **Code in a reply is no longer read as unfinished writing.** The checks below the code fence count are about prose: dialogue left open, a sentence stopping on a comma, an emphasis run with no partner. A snippet is full of the same characters meaning something else, so one `const a = b * 2;` counted as an opened emphasis run and re-rolled a finished answer. Fenced blocks and inline spans are now left out of that counting. The fences and backticks themselves are still counted first, so a reply cut off inside a code block is caught exactly as before.
 - **A row of asterisks is no longer mistaken for an opened emphasis run.** `Mood: ***`, printed by a card as a gauge, or a line of them used as a divider. Emphasis has to touch the words it marks, so `*He nods*` and `**bold**` still count.
 
@@ -2657,7 +2657,7 @@ _2026-07-17_
 
 ### Changed
 
-- **The greeting is never touched.** Word swaps only apply to generated replies. The opening message is always left alone, in both automatic and manual modes.
+- **The greeting is never touched.** Word swaps only apply to generated replies. The opening message is always left alone in both automatic and manual modes.
 - **Clearer input focus.** Text and swap-rule boxes show a soft accent glow when focused instead of a barely visible outline.
 - **Follows your theme.** The settings panel, buttons, live log and preview box use your Lumiverse theme's corner rounding instead of fixed values.
 - **Tidier settings.** Find and replace moved under Advanced so it does not clutter the main list.

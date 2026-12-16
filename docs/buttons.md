@@ -57,7 +57,7 @@ The button is found by the character's own name, so a character with an alternat
 
 For example, a group chat has Mira, then Tobin. You send a message, Tobin's reply fails with an error before any text, and Lumiverse deletes it. Your message is now the newest one, so Auto Retry presses Tobin's button, and the new reply is Tobin's.
 
-**Retry with a note** works the same way. If the last reply was deleted, it presses that character's button, with your note sent along. If that character is muted, it says so and presses nothing.
+**Retry with a note** works the same way. If the last reply was deleted, it presses that character's button with your note sent along. If that character is muted, it says so and presses nothing.
 
 ### A muted character
 
@@ -130,7 +130,7 @@ If a retry happens (the pop-up shows) but nothing regenerates, fix the selector:
 
 1. Open your browser's developer tools (F12) with an AI message on screen.
 2. Right-click the regenerate button and choose **Inspect**.
-3. Find a part of it that does not change between updates: a mark that starts with `data-`, an `aria-label` or a `title`. Write a selector that matches it.
+3. Find a part of it that does not change between updates: a mark that starts with `data-`, an `aria-label` or `title`. Write a selector that matches it.
 4. Paste it into the regenerate setting, and press **Test** with an AI message on screen. Save when it says it matches.
 
 "No match" does not always mean the selector is wrong. A button only exists while it is showing. The **stop** button, for example, only appears while a reply is being written, so test it then.

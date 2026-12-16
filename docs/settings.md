@@ -44,7 +44,7 @@ Press **?** to read what an option does. The description opens in a small box ju
 
 ## Show help
 
-**Show help** is in Basics, under **Reduce motion**. It is on by default. Turn it off once you know what each setting does.
+**Show help** is in Basics under **Reduce motion**. It is on by default. Turn it off once you know what each setting does.
 
 Off, it hides:
 
@@ -128,7 +128,7 @@ A button in the chat input's Extras menu. It takes up no room on screen.
 
 ## Retry with a note
 
-**Retry with a note** retries the newest reply once, with a note you type. How it works is in [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
+**Retry with a note** retries the newest reply once with a note you type. How it works is in [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
 
 Its rows are in **Basics**, under the **Retry with a note** heading:
 
@@ -288,13 +288,13 @@ The prompt stays on your device. It is not sent anywhere or written to disk, and
 
 The reply the last retry in this chat replaced, with the reason and how long ago. Use it when a retry was a mistake: read the old reply, or press **Copy** to take it.
 
-A retry that adds a reroll already leaves the old reply to swipe back to. But rerolls can be deleted, by you or by another extension. This tab keeps its own copy.
+A retry that adds a reroll already leaves the old reply to swipe back to. But rerolls can be deleted by you or by another extension. This tab keeps its own copy.
 
-- It keeps one reply per chat, for the last eight chats.
+- It keeps one reply per chat for the last eight chats.
 - A reload keeps it. Your Lumiverse server holds a copy in memory for your account.
-- An update or a restart of Lumiverse clears it, unless **Keep it through an update** is on, under **How it retries**.
+- An update or a restart of Lumiverse clears it, unless **Keep it through an update** is on under **How it retries**.
 - **Clear** removes the one you are looking at.
-- Turn it off with **Keep the reply a retry replaced**, under **How it retries**.
+- Turn it off with **Keep the reply a retry replaced** under **How it retries**.
 
 ## Notifications while you are away
 
@@ -381,7 +381,7 @@ These are the defaults for a new install.
 | refusalStripThinking | true | Only check the reply for a refusal, not the thinking. Off: the thinking is checked too. |
 | refusalThinkTags | (blank) | Extra thinking tag names, one per line or several with commas, for a model that uses an unusual tag. See [Thinking and reasoning](detection.md#thinking-and-reasoning). |
 | refusalNote | false | Send a note with a refusal retry, and only a refusal retry. Needs the `interceptor` permission. |
-| refusalNotes | one empty note | The notes themselves. Each carries its own role (system, user or assistant) and its own first try, so later notes can be firmer. Up to ten. The notes whose first try has been reached are sent together, in order. Empty ones are skipped, and nothing is sent while they all are. Shown only while `refusalNote` is on. |
+| refusalNotes | one empty note | The notes themselves. Each carries its own role (system, user or assistant) and its own first try, so later notes can be firmer. Up to ten. The notes whose first try has been reached are sent together in order. Empty ones are skipped, and nothing is sent while they all are. Shown only while `refusalNote` is on. |
 | refusalNotePlacement | after | For the whole list, not one note. Where the notes whose first try has been reached go: after the last message, before it, at the very end (after anything Lumiverse adds after the chat), or at the very start. Shown only while `refusalNote` is on. |
 | refusalNoteStrictType | false | For the whole list, not one note: it decides whether any of them are sent at all. Only attach them when Lumiverse reports the generation as a regenerate or a swipe. Lumiverse reports most replies as "normal", even a regenerate, so this can stop notes going out at all. That is why it is off. Shown only while `refusalNote` is on. |
 | handNoteRole | system | The role of a note typed with **Retry with a note**: `system`, `user` or `assistant`. |
@@ -463,7 +463,7 @@ With the council on, the council works before the reply's first words. Each step
 | Thinking set to extra high or max | 3 times |
 
 - A model counts as on your own computer or network when its connection's address is `localhost`, a private address such as `192.168.1.40` or `10.0.0.7`, an address a VPN such as Tailscale gives out (`100.64` to `100.127`), a name with no dot, or a name ending in `.local`, `.lan`, `.home`, `.internal` or `.home.arpa`.
-- The thinking level is the connection's **Reasoning Effort**, in Lumiverse's Reasoning settings. It counts only while **API Reasoning** is on for that connection.
+- The thinking level is the connection's **Reasoning Effort** in Lumiverse's Reasoning settings. It counts only while **API Reasoning** is on for that connection.
 - Both can apply. A local model with high thinking gets 2 × 5 = 10 times as long: 40 minutes to start, and 15 minutes when words stop coming. The wait is never more than an hour.
 - The Log says when a reply is given longer, and why.
 - 0 stays off. With the switch off, the waits are used as they are.
