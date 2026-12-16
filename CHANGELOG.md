@@ -14,7 +14,7 @@ _2026-12-14_
 
 ### Added
 
-- **Retry a reply that came in too fast.** A new check under **When to count a reply as bad**, off by default: **It came in faster than a set speed**. Some providers answer with a smaller, faster model than the one you picked when they are busy, and the speed is the one sign of it Auto Retry can see. Turn it on and type a speed in **Tokens a second that count as too fast**, and a reply that streams in faster than that is retried. The Log now shows how fast each reply came in, so you can see what is normal for your model. See [A reply that came in too fast](docs/detection.md#a-reply-that-came-in-too-fast). Suggested by a Discord user.
+- **Retry a reply that came in too fast.** A new check under **When to count a reply as bad**, off by default: **It came in faster than a set speed**. Some providers answer with a smaller, faster model than the one you picked when they are busy, and the speed is the one sign of it Auto Retry can see. Turn it on and type a speed in **Tokens a second that count as too fast**, and a reply that streams in faster than that is retried. Tokens are counted with Lumiverse's own tokenizer for the chat's model. The Log now shows how fast each reply came in, so you can see what is normal for your model. See [A reply that came in too fast](docs/detection.md#a-reply-that-came-in-too-fast). Suggested by a Discord user.
 
 ### Fixed
 

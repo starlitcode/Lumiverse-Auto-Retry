@@ -1354,6 +1354,22 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
     // opened at any point after that missed the announcement.
     // Whose message is newest in a chat, for a retry in a group chat: its
     // role, and the character that wrote it when it is a reply.
+    // How many tokens a piece of a reply is, by the tokenizer Lumiverse uses
+    // for the chat's model. The panel turns the characters it timed into
+    // tokens with it, for the speed check. The text stays on the server.
+    if (payload.type === 'count_tokens') {
+      const say = (m: any) => replyTo(userId, { type: 'tokens_counted', requestId: payload.requestId, ...m });
+      if (!spindle.tokens || typeof spindle.tokens.countText !== 'function')
+        return say({ ok: false, why: 'this version of Lumiverse does not let an extension count tokens' });
+      try {
+        const got = await spindle.tokens.countText(String(payload.text || ''), { userId: userId });
+        const tokens = Number(got && got.total_tokens);
+        if (!(tokens > 0)) return say({ ok: false, why: 'Lumiverse counted no tokens' });
+        return say({ ok: true, tokens: tokens, approximate: !!(got && got.approximate), tokenizer: String((got && got.tokenizer_name) || '') });
+      } catch (e) {
+        return say({ ok: false, why: 'Lumiverse could not count the tokens: ' + sayError(e) });
+      }
+    }
     if (payload.type === 'newest_reply') {
       const say = (m: any) => replyTo(userId, Object.assign({ type: 'newest_is', requestId: payload.requestId }, m));
       if (!spindle.chat || typeof spindle.chat.getMessages !== 'function')
