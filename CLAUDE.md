@@ -192,6 +192,12 @@ shown in Lumiverse.
   takes both spellings, such as `fulfill?`, and the old name of a saved
   setting is read once to move it to its new name.
 - No em dashes, and no en dash used as one.
+- No comma before a short tail that reads the same without it: "under 18
+  with anything", "the Mixer on the Stage tab". Keep the comma where the
+  tail belongs to the whole clause, or where it would read wrong without it.
+- No list where every item starts with "a" or "an", such as "a person, a
+  mood, a sound". Write "a person, mood or sound", or reword. A quoted
+  phrase and a list of literal clichés stay as written.
 - No clichés, no metaphors, no grand phrasing.
 - Never the word "ship", in any form.
 - No contractions in docs, the changelog, the README or text shown in the panel.
