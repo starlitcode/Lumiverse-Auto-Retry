@@ -31,6 +31,15 @@ for (const k of Object.keys(CONFIG)) {
   const v = (CONFIG as any)[k];
   if (typeof v === "number") DEFAULT_NUMBERS.add(String(v));
 }
+// Fixed limits a hint names that are not settings: the shortest reply the
+// speed check times. Read from the source, so the hint fails here if the
+// limit moves and the hint does not.
+for (const name of ["FAST_MIN_CHARS"]) {
+  const m = readFileSync(new URL("../src/frontend.ts", import.meta.url), "utf8").match(
+    new RegExp("const " + name + " = (\\d+);"),
+  );
+  if (m) DEFAULT_NUMBERS.add(m[1]);
+}
 
 // The settings whose hint promises to name their own default. Listed rather
 // than inferred: a hint may mention a number that is not a default at all

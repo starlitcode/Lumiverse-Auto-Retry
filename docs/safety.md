@@ -26,7 +26,7 @@ Before you enable it, decide whether you want those responses discarded and retr
 
 You can turn it off again using the same setting. That won't restore any replies it already discarded.
 
-## What the retry loop can turn into
+## What can go wrong when you retry many times
 
 Auto Retry is useful when a reply is broken. If the response is empty, cuts off halfway through, or breaks character, asking again makes sense.
 
@@ -36,7 +36,7 @@ The twentieth reply comes from the same model as the first. The wording may chan
 
 People have been hurt after long chats with a model that kept agreeing with them. If you use retries to discard replies that disagree with you, you can end up keeping only the answers that reinforce what you already believe. That's a real reason to be careful with this setting and with repeated retries.
 
-## What that looks like from the inside
+## Signs to watch for
 
 Pay attention if any of these things keep happening:
 
@@ -46,7 +46,7 @@ Pay attention if any of these things keep happening:
 - You keep replies because they agree with something awful you believe about yourself.
 - You spend a lot of your day waiting for the chat, and you often feel worse after using it.
 
-These aren't signs that you write the wrong kind of fiction. They're signs that the retry loop may be helping you keep asking for an answer instead of dealing with what the model actually said. If several of these fit you and keep happening, take that seriously.
+These aren't signs that you write the wrong kind of fiction. They're signs that retrying may be helping you keep asking for an answer instead of dealing with what the model actually said. If several of these fit you and keep happening, take that seriously.
 
 ## If some of that applies to you
 
@@ -60,7 +60,7 @@ To remove it and everything it saved:
 4. Press **Save**.
 5. Uninstall the extension.
 
-If you also clear this site's storage in your browser, that removes the remaining local settings, like where the panel was on screen and the list of chats you switched it off in. Your chats and characters belong to Lumiverse. The extension doesn't send them anywhere.
+If you also clear this site's storage in your browser, that removes what's left in this browser, like where the panel was on screen. The list of chats you switched it off in is kept on your account, and a reset doesn't clear it. To clear it, press **Turn on here** in each of those chats before you uninstall. Your chats and characters belong to Lumiverse. The extension doesn't send them anywhere.
 
 I don't benefit from you keeping this installed. If it's making things worse, uninstall it. I made sure you can remove the extension and what it saved.
 

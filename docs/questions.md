@@ -14,7 +14,7 @@ No. It works as soon as it is installed. Every setting is optional. See [All set
 
 **Does it work with my model or provider?**
 
-Yes. It reads each reply as Lumiverse shows it, so it does not depend on one model or provider. It started with a model that often cut replies short, but it checks every reply the same way. See [When it retries](detection.md).
+Yes. It reads each reply as Lumiverse shows it, so it does not depend on one model or provider. It checks every reply the same way. See [When it retries](detection.md).
 
 **Why does it do nothing after I installed it?**
 
@@ -52,11 +52,11 @@ The first retry waits 2 seconds. Each wait after that is about twice as long, up
 
 **Why did it retry a slow reply that was still coming?**
 
-It waits 4 minutes for a reply to start, and 90 seconds when text stops coming in. **Fit the wait to the model** makes both waits longer for a model on your own computer or network, and for high thinking. If your model is slower still, raise the two waits. See [How long it waits](settings.md#how-long-it-waits) and [The two waits for a frozen reply](settings.md#the-two-waits-for-a-frozen-reply).
+It waits 4 minutes for a reply to start, and 90 seconds when text stops coming in. **Fit the wait to the model** makes both waits longer for a model on your own computer or network, and for a model set to think more. If your model is slower still, raise the two waits. See [How long it waits](settings.md#how-long-it-waits) and [The two waits for a frozen reply](settings.md#the-two-waits-for-a-frozen-reply).
 
 **Why did it call a reply stuck after I came back to the tab?**
 
-A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page before it acts, and time the tab spent asleep does not count. See [It called a reply stuck after you came back to the tab](troubleshooting.md#it-called-a-reply-stuck-after-you-came-back-to-the-tab).
+A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page before it acts, and time while the browser paused the tab does not count. See [It called a reply stuck after you came back to the tab](troubleshooting.md#it-called-a-reply-stuck-after-you-came-back-to-the-tab).
 
 **What happens with the same chat open in two tabs, or on my phone and my computer?**
 
@@ -98,7 +98,7 @@ No. A note has no character limit, and it is sent exactly as typed. One retry ca
 
 **Why did it miss a refusal?**
 
-Copy the words the model refused with into **Your own refusal phrases**, under **Refusal tuning**. Then paste the refusal into the box at the bottom of **Refusal tuning** and press **Check this text** to see if it is caught. See [Tuning it](detection.md#tuning-it) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
+Copy the words the model refused with into **Your own refusal phrases**, under **Refusal tuning**. Then paste the refusal into the box at the bottom of **Refusal tuning** and press **Check this text** to see if it is caught. See [Changing what counts](detection.md#changing-what-counts) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
 
 **Why did it treat a line from my story as a refusal?**
 
@@ -152,7 +152,7 @@ From the second try, it asks for several replies at the same time and keeps the 
 
 **Why did a setting I changed go back?**
 
-Only **Save** keeps a change. Closing the settings with the X, or tapping outside them, throws the change away. See [Saving](settings.md#saving).
+Only **Save** keeps a change. Closing the settings with the X, or tapping outside them, does not keep the change. See [Saving](settings.md#saving).
 
 **Do my settings follow me to my phone?**
 
@@ -168,7 +168,7 @@ Open **Import / export** in the settings and press **Export to file**. See [Impo
 
 **Does it send my chats anywhere?**
 
-No. Auto Retry makes no network calls of its own. With **Several tries at once** on, it asks Lumiverse to send your prompt to your own model connection, the same one your replies use. See [Privacy](privacy.md#it-works-inside-your-own-lumiverse).
+No. Auto Retry does not connect to anything on the internet by itself. With **Several tries at once** on, it asks Lumiverse to send your prompt to your own model connection, the same one your replies use. See [Privacy](privacy.md#it-works-inside-your-own-lumiverse).
 
 **Can it see my API keys?**
 
@@ -178,7 +178,7 @@ No. Lumiverse does not give API keys to extensions. See [What it cannot reach](p
 
 Yes. Auto Refine waits while Auto Retry is about to retry or continue a reply, so you do not pay to refine a reply that is about to be replaced. See [With Auto Refine](settings.md#with-auto-refine).
 
-## Still stuck
+## More help
 
 **How do I report a bug?**
 

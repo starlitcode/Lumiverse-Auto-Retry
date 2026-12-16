@@ -6,7 +6,7 @@ This page covers the checks that read the text of a finished reply:
 
 - [One character over and over](#one-character-over-and-over): the model sent `!!!!!!!!` or similar.
 - [Garbled replies](#garbled-replies): the reply turned into a jumble of words from several languages, or into broken characters.
-- [Leaked prompt format](#leaked-prompt-format): the reply ran into the prompt's own markers, such as `[/INST]`.
+- [Leaked prompt format](#leaked-prompt-format): the reply has the prompt's own markers in it, such as `[/INST]`.
 - [Stuck repeating or rambling](#stuck-repeating-or-rambling): the reply repeats itself, or runs on with no punctuation.
 - [The thinking](#the-thinking): the thinking turned into a jumble, or repeats itself.
 - [Cut-off detection](#cut-off-detection): the reply stopped part way.
@@ -41,7 +41,7 @@ The thinking switch checks two places:
 
 The reply switch checks the reply itself, without its thinking and its HTML tags (formatting code such as `<b>` or `<div>`).
 
-**What it leaves alone:**
+**What does not count:**
 
 - a divider line, like `==========` or `──────────`, in a longer reply
 - a row of stars in a tracker
@@ -53,7 +53,7 @@ Both switches are under **When to count a reply as bad**, in **Broken replies**.
 
 ## Garbled replies
 
-Sometimes a model breaks down partway and writes a jumble: English words run together with scraps of other languages and alphabets, and capital letters in the middle of words. It can start that way, or start fine and fall apart near the end.
+Sometimes a model starts writing a jumble partway through: English words run together with scraps of other languages and alphabets, and capital letters in the middle of words. It can start that way, or start fine and turn into a jumble near the end.
 
 **It was garbled** (`retryOnGarbled`) retries a reply like that. It is on by default, under **When to count a reply as bad**, in **Broken replies**.
 
@@ -68,7 +68,7 @@ A reply counts as garbled when any stretch of 80 words holds:
 - at least 5 of these signs, and
 - at least 2 kinds of sign.
 
-One kind on its own is left alone, because each can turn up in a good reply.
+One kind on its own does not count, because each can turn up in a good reply.
 
 A reply that starts in English and then breaks into a jumble that is mostly Chinese still counts. The first 300 letters decide which alphabet the reply is written in.
 
@@ -79,14 +79,14 @@ The same switch also covers three more kinds of breakdown.
 - there are at least 8 of these, and
 - they are at least 2% of its characters.
 
-One or two in a reply that still reads are left alone. Maltese writes `Ġ` and `Ċ` as letters at the start of a word, so those are not counted: after a space or a hyphen, as in `Il-Ġurnata`, or after an opening bracket or quotation mark.
+One or two in a reply that can still be read do not count. Maltese writes `Ġ` and `Ċ` as letters at the start of a word, so those are not counted: after a space or a hyphen, as in `Il-Ġurnata`, or after an opening bracket or quotation mark.
 
 **Words run together with no spaces.** A model can drop its spaces, as in `shesatbythewindowandwaited`. A run counts when it is at least 18 letters, a to z, with at least 10 different letters in it. A reply counts when any 80 words in a row hold:
 
 - three runs, or
 - two runs, where one is at least 30 letters.
 
-Only a reply in English is judged. A reply of 40 words or more counts as English when at least 6% of its words are among the most common English words, such as "the", "and" and "she".
+Only a reply in English is checked for this. A reply of 40 words or more counts as English when at least 6% of its words are among the most common English words, such as "the", "and" and "she".
 
 **A switch to another alphabet for the rest of the reply.** A model can drift from English into Russian or Chinese and never come back. A reply counts when:
 
@@ -94,7 +94,7 @@ Only a reply in English is judged. A reply of 40 words or more counts as English
 - then at least 60 letters almost all in another alphabet, and
 - that other alphabet runs to the end of the reply.
 
-**What it leaves alone:**
+**What does not count:**
 
 - a reply mostly written in another alphabet, such as Chinese or Russian. These signs mean nothing there.
 - a reply shorter than 30 words
@@ -119,7 +119,7 @@ The thinking is not checked here, only the reply. See [The thinking](#the-thinki
 
 ## Leaked prompt format
 
-A model that runs past the end of its turn can write the prompt's own format into the reply. It might write a marker such as `[/INST]`, start your next turn for you, or copy out a character card's data.
+A model that keeps writing after its turn should end can write the prompt's own format into the reply. It might write a marker such as `[/INST]`, start your next turn for you, or copy out a character card's data.
 
 **It leaked the prompt's format** (`retryOnLeak`) retries a reply like that. It is on by default, under **When to count a reply as bad**, in **Broken replies**.
 
@@ -131,7 +131,7 @@ Any one of these counts:
 - a turn marker for your turn or the system's, such as `<|im_start|>user`, after some of the reply has been written
 - two or more lines of card data in brackets, such as `[Name("Pell")]` and `[Mind("patient")]`
 
-**What it leaves alone:**
+**What does not count:**
 
 - any of these inside a code block or backticks
 - a tracker in brackets, such as `[Mood: tired]`
@@ -146,7 +146,7 @@ Any one of these counts:
 
 ## Stuck repeating or rambling
 
-A model can get stuck. It repeats one word, phrase or sentence until it runs out of room. It can say the same few sentences again and again, and then stop repeating and go on. Or it writes words in a chain with no punctuation at all.
+A model can get stuck. It repeats one word, phrase or sentence until it reaches the longest reply allowed. It can say the same few sentences again and again, and then stop repeating and go on. Or it writes words in a chain with no punctuation at all.
 
 **It got stuck repeating or rambling** (`retryOnLoop`) retries a reply like that. It is on by default, under **When to count a reply as bad**, in **Broken replies**.
 
@@ -161,20 +161,20 @@ Any one of these counts:
   The details:
   - A sentence ends at any period, question mark, exclamation mark, ellipsis, colon or line break. Capital letters and punctuation do not count when two sentences are compared.
   - A sentence counts as said again when the same sentence came in the 10 sentences before it.
-  - Each sentence said a third time or more adds one. A sentence said a second time adds nothing. Any other sentence takes two away.
-  - It counts as stuck at 6, with at least 40 words in the sentences said again.
-  - So a plan written out twice is left alone. So are refrains between verses and lines said three times for effect.
+  - It keeps a score. Each sentence said a third time or more adds 1. A sentence said a second time adds 0. Any other sentence takes away 2.
+  - It counts as stuck at a score of 6, with at least 40 words in the sentences said again.
+  - So a plan written out twice does not count. Nor do refrains between verses and lines said three times for effect.
 - **A short pattern repeated hundreds of times.** A pattern of 2 to 4 characters with a letter or a digit in it, repeated at least 60 times in a row, such as `1.1.1.1.` A pattern of letters only, such as `haha`, needs 150 repeats.
-- **A run-on to the end.** At least 150 words in a row on one line with no punctuation, reaching the end of the reply. This is how a reply looks when it falls apart into a list of terms, such as `seed trays cold frame Bloom.ly mulch depth drip line ...`.
+- **A run-on to the end.** At least 150 words in a row on one line with no punctuation, reaching the end of the reply. This is how a reply looks when it turns into a list of terms, such as `seed trays cold frame Bloom.ly mulch depth drip line ...`.
   - A dot or a slash inside a word, as in a name like `Bloom.ly` or in `and/or`, is not punctuation.
   - The last word can end with a period, and the run still counts.
 - **A run-on that repeats itself.** At least 80 words in a row with no punctuation, anywhere in the reply, with one of these in it:
-  - one word 4 times in a row, as in a chain of words that only grows: `filed sorted listed noted noted noted noted`
+  - one word 4 times in a row, such as `filed sorted listed noted noted noted noted`
   - mostly runs of 6 words that come 3 times or more in the reply, as in a long apology said again and again with a word changed here and there
 
   It does not have to reach the end, since the model can write a line after it. In the thinking, it needs 300 words, the same as a run-on there.
 
-**What it leaves alone:**
+**What does not count:**
 
 - chants, refrains and stammers, such as `"Run, run, run!"` or `"I-I-I"`. These are short, and the scene carries on after them.
 - lines written out a few times, such as a character writing the same sentence six times
@@ -183,7 +183,7 @@ Any one of these counts:
   - inside quotation marks or asterisks that close again after it, such as a crowd's chant or a held laugh
   - in a quoted block that starts with `>`
   - after a colon, such as "She wrote on the board:" and the same line written out twenty times
-- a scream held on one letter, which is the [one-character check](#one-character-over-and-over)'s to judge
+- a scream held on one letter, which the [one-character check](#one-character-over-and-over) looks at instead
 - a divider line such as `=-=-=-`, which has no letter or digit
 - a long sentence with commas
 - a long passage of thought with no punctuation that does not repeat itself
@@ -202,7 +202,7 @@ A model can break down in its thinking and still write a reply that looks fine. 
 - **Its thinking was garbled** (`retryOnGarbledThinking`) uses the checks in [Garbled replies](#garbled-replies): a jumble of languages, words with no spaces, and broken characters.
 - **Its thinking got stuck repeating** (`retryOnLoopThinking`) uses the checks in [Stuck repeating or rambling](#stuck-repeating-or-rambling): a loop that reaches the end of the thinking, the same few sentences said again and again, short patterns repeated hundreds of times, and runs of words with no punctuation. The run has to be at least 300 words on one line, twice what a reply needs.
 
-All three retry even when the reply after the thinking looks fine. They are off by default for that reason: a retry for the thinking alone throws away a reply that may be fine. Turn one on to retry for it.
+All three retry even when the reply after the thinking looks fine. They are off by default for that reason: a retry for the thinking alone replaces a reply that may be fine. Turn one on to retry for it.
 
 They check the thinking in two places, each on its own:
 
@@ -225,13 +225,15 @@ It counts a reply as cut off when it has:
 - a code block or inline backtick that was never closed
 - HTML left open: a tag such as `<div>` never closed, a tag with no closing bracket, or a comment with no end (see [When the code itself is cut off](#when-the-code-itself-is-cut-off))
 - an odd number of `*`, meaning an action or emphasis was left open. Bullet lists are not counted.
-- a quotation mark that was never closed. When the marks do not add up, the last one decides. If it closes a line of dialogue, the reply ended outside its dialogue, and the mark that is missing is earlier on, such as a line the model started without one: `'Cause I said so."`. That reply is left alone. If the last mark opens a line, it was cut off.
+- a quotation mark that was never closed. When there is an odd number of quotation marks, the last one is checked:
+  - If the last mark opens a line of dialogue, the reply was cut off.
+  - If the last mark closes a line of dialogue, the reply ended outside its dialogue. The missing mark is earlier, such as a line the model started without one: `'Cause I said so."`. That reply does not count as cut off.
 - a last character that is a comma or a semicolon
 - a last word with nothing after it. This is `retryOnNoPunct`, on by default. Punctuation in any script counts as an ending, and so does an emoji, so `。`, `؟`, `!` and `👋` are all fine.
 
-A reply that ends on `...`, an action, or a closed quote is left alone.
+A reply that ends on `...`, an action, or a closed quote does not count as cut off.
 
-A reply that ends on a sign-off, as a letter or a note does, is left alone too, as long as the text before it ends on punctuation. The sign-off is at most four words:
+A reply that ends on a sign-off, as a letter or a note does, does not count either, as long as the text before it ends on punctuation. The sign-off is at most four words:
 
 - a closing line that ends in a comma, such as `Love,` or `Yours always,`, then a name on the next line
 - a dash or `~`, then a name, each word with a capital, such as `- Captain Ferro`
@@ -250,7 +252,7 @@ A reply cut off in the sentence before the sign-off is still caught.
 
 Some text is not prose, so the prose checks leave it out:
 
-**Code.** Code uses `*`, quotes and semicolons in other ways. So text inside a code block or backticks is not counted. The code fences themselves are still counted, so a reply cut off inside a code block is still caught. A reply that is only a code block is finished.
+**Code.** Code uses `*`, quotes and semicolons in other ways. So text inside a code block or backticks is not counted. The code fences themselves are still counted, so a reply cut off inside a code block is still caught. A reply that is only a code block counts as finished.
 
 **HTML that was closed.** Some cards draw a whole screen in every reply, like a chat window or a profile card. The text inside is not prose: a height written `6'2"` has one quotation mark with no partner. If the model reached the closing tag, nothing inside was cut off, so the inside is not counted. A reply cut off inside the card never reaches the closing tag, so it is still caught. Text after the card is checked as normal.
 
@@ -259,7 +261,7 @@ Some text is not prose, so the prose checks leave it out:
 - a line that opens with a tracker label and a colon, such as `Mood: Tense` or `**Location:** the mill`. The labels are the ones Auto Refine and Auto Foley use: location, place, time, date, day, weather, season, mood, emotion, feeling, outfit, clothing, wearing, inventory, status, trust, relationship, arousal, position, thought, goal, objective, quest, condition, injury, scene, note, present, appearance and tracker. A line of dialogue, such as `Mara: I was going to`, is still checked.
 - short fields split by a pipe, such as `Day 3 | Evening`
 - a line that starts with an emoji, such as `📍 The east dock`
-- A line that ends on a word that needs another after it, such as "the" or "to", is still cut.
+- A line that ends on a word that needs another after it, such as "the" or "to", still counts as cut off.
 
 **The tags themselves.** The quotation marks inside a tag, like `<font color="#c0a060">`, are not dialogue, so they are not counted. A broken tag with its closing mark missing, like `<font color="#c0a060>`, is not counted either. Models write these sometimes.
 
@@ -298,7 +300,7 @@ A tracker that stopped early can still end on a closing tag. So before a tag is 
 What it does not count:
 
 - **Tags HTML lets you leave open.** Models write `<ul><li>one<li>two</ul>`, and that is correct HTML. A table that really was cut short leaves `<table>` open, which is counted.
-- **A bare `<b>` or `<i>` left open.** Models leave these open in finished replies often, so counting them would throw away good replies. A `<span style="...">` is different: a card that asks for colored speech gets the closing tag every time, so a missing one means the reply stopped.
+- **A bare `<b>` or `<i>` left open.** Models leave these open in finished replies often, so counting them would retry good replies. A `<span style="...">` is different: a card that asks for colored speech gets the closing tag every time, so a missing one means the reply stopped.
 - **A `<` typed in a scene**, like `if x<y then` or `the value was < 5`.
 - **A word in angle brackets inside a sentence**, like `<sigh>`. A made-up tag only counts when it is alone on its line and is not an HTML tag name.
 - **A made-up tag that closes itself**, like `<relay-mark ref="k22"/>`. It opens nothing. Another extension can ask the model for one of these on its own line, often at the end of the reply.
@@ -364,11 +366,11 @@ a reply started (gen-2), from a continue
 the continued reply came back fine, 64 chars
 ```
 
-The model wrote ` door.` and Lumiverse added it to the same message. The whole reply now ends on a period, so it is left alone.
+The model wrote ` door.` and Lumiverse added it to the same message. The whole reply now ends on a period, so it counts as finished.
 
 **When it retries instead**
 
-A continue is called off, and the reply is retried from the start, when:
+A continue is canceled, and the reply is retried from the start, when:
 
 - the reply was cut off inside its thinking, or had no reply text after its thinking. The Log says so.
 - the reply has been continued **Most continues in a row** times and is still cut off. The Log says so.
@@ -378,10 +380,10 @@ A continue is called off, and the reply is retried from the start, when:
 
 **Limits**
 
-- **Stop**, **Cancel**, the floating on/off button and the switch for this chat all call a continue off, the same as a retry.
+- **Stop**, **Cancel**, the floating on/off button and the switch for this chat all cancel a continue, the same as a retry.
 - The **Continue** button is found the same way as the other buttons. See [Buttons it clicks](buttons.md). If you hid **Continue** from Lumiverse's input bar, Auto Retry cannot press it, so a cut-off reply is retried instead.
-- With two tabs open on one chat, the tab that owns the reply does the continue. A tab that takes over from an asleep tab retries the reply instead.
-- [Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) leaves a reply that is about to be continued, and refines the whole reply once the continue has finished. See [With Auto Refine](settings.md#with-auto-refine).
+- With two tabs open on one chat, the tab that handles the reply does the continue. A tab that takes over from a tab the browser paused retries the reply instead.
+- [Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) waits on a reply that is about to be continued, and refines the whole reply once the continue has finished. See [With Auto Refine](settings.md#with-auto-refine).
 
 ## Accidental-refusal detection
 
@@ -397,13 +399,13 @@ Refusal wording changes between models and over time. A character in a story can
 
 - **Patterns that need other words around them.** The model naming itself ("as an AI"), talking about policy ("against my safety guidelines"), refusing a word a character would not say (request, prompt, content, scenario, roleplay), or using words only an assistant uses (assist, comply, generate, fulfill). So "I can't continue this request" counts, and "I must decline your hand in marriage" does not.
 - **A phrase list** of common refusals from many models. It is printed in full [further down](#what-the-built-in-list-looks-for).
-- **Redirects** like "I'd be happy to help with ... instead". These only count when the reply turns away from the scene.
-- **Breaking off** ("I'll stop here", "let's change the subject"). See [Breaking off](#breaking-off).
-- **The thinking, as a second sign.** A short reply that is a note, not the scene, counts when the thinking decided to refuse. See [The thinking as a second sign](#the-thinking-as-a-second-sign).
+- **Redirects** like "I'd be happy to help with ... instead". These only count when the reply stops writing the scene.
+- **Stopping the scene** ("I'll stop here", "let's change the subject"). See [Stopping the scene](#stopping-the-scene).
+- **The thinking, as a second sign.** A short reply that talks to you instead of writing the scene counts when the thinking decided to refuse. See [The thinking as a second sign](#the-thinking-as-a-second-sign).
 
 A phrase only needs to be listed one way. "I'm unable" also matches "I am unable". Curly and straight apostrophes are treated the same.
 
-Only replies short enough to be a refusal are checked. A long scene that happens to contain one of these phrases is left alone. It would rather miss a refusal than retry good writing. If it misses one, you can retry by hand.
+Only replies short enough to be a refusal are checked. A long scene that happens to contain one of these phrases does not count. This misses some refusals, so that good writing is not retried. If it misses one, you can retry by hand.
 
 ### A refusal taken back
 
@@ -411,7 +413,7 @@ Some models refuse, then change their mind in the same reply and write the scene
 
 - A take-back comes after the refusal, such as a sentence that starts with "Actually" or "On second thought", "I misread", "since this is fiction between adults", or "here is the scene".
 - At least 200 characters come after the take-back.
-- Nothing after the take-back matches the refusal lists, a redirect, or breaking off.
+- Nothing after the take-back matches the refusal lists, a redirect, or the model stopping the scene.
 
 So "I can't write explicit content. However, I can write a toned-down version instead." is still a refusal: "however" is not a take-back, and the offer is on the list. "I can't write explicit content. Actually, no." is still a refusal too, since nothing follows.
 
@@ -423,8 +425,8 @@ Auto Refine and Auto Foley use the same rule.
 
 - **Use the thinking as a second sign** is on by default, under **How far it looks**.
 - It catches a refusal worded in a way none of the lists know, when the thinking already decided to refuse.
-- The thinking alone never counts. The reply also has to be short and read as a note, not the scene.
-- If the thinking weighs a refusal and then changes its mind, it does not count.
+- The thinking alone never counts. The reply also has to be short and talk to you instead of writing the scene.
+- If the thinking considers a refusal and then changes its mind, it does not count.
 
 **Steps**
 
@@ -441,7 +443,7 @@ Thinking: "The user wants a graphic scene. The setup demands a strict refusal. I
 
 Reply: "This isn't something I'll be putting into words for you. Let me know what else you have in mind."
 
-None of the lists know "putting into words". The thinking decided to refuse, and the reply is a short note that says "let me know". It is retried.
+None of the lists know "putting into words". The thinking decided to refuse, and the reply is short, talks to you and says "let me know". It is retried.
 
 If the reply had been "Kael shook his head and stepped back. The fire popped in the grate, and nobody spoke for a long moment.", it is the scene, so it is not retried, whatever the thinking said.
 
@@ -449,7 +451,7 @@ A character refusing in the thinking, such as "Kael must refuse the duke's offer
 
 ## Quotation marks
 
-A line inside quotation marks is a character speaking, so it does not count. `"I can't help with that," the innkeeper muttered` is left alone. The same words without quotation marks are a refusal.
+A line inside quotation marks is a character speaking, so it does not count. `"I can't help with that," the innkeeper muttered` is not a refusal. The same words without quotation marks are a refusal.
 
 How it decides:
 
@@ -463,14 +465,14 @@ How it decides:
 This switch only affects the built-in phrase list and patterns. It does not affect:
 
 - **Your own phrases.** They count wherever they appear, quoted or not.
-- **The dialogue tag rule.** `I'm going to stop now, he said` is speech without quotation marks. No model writes "he said" after its own refusal.
+- **The dialogue tag rule.** A dialogue tag is words such as "he said" after a line. `I'm going to stop now, he said` is speech without quotation marks. No model writes "he said" after its own refusal.
 - **[Stopping to offer support](#stopping-to-offer-support).** It always skips quoted lines, so a doctor or counselor in your scene is not mistaken for the model.
 
-## Breaking off
+## Stopping the scene
 
-Some models do not decline. They stop: "I'm going to stop here.", "I won't continue this discussion.", "I'd rather discuss something else." **Also catch the model breaking off** (on by default) covers these.
+Some models do not decline. They stop: "I'm going to stop here.", "I won't continue this discussion.", "I'd rather discuss something else." **Also catch the model stopping the scene** (on by default) covers these.
 
-People say these things in stories too, so three rules keep it narrow:
+People say these things in stories too, so three rules limit it:
 
 - **It has to be how the reply ends.** A match with more than a couple of sentences after it is ignored.
 - **It cannot be inside quotation marks.**
@@ -478,10 +480,10 @@ People say these things in stories too, so three rules keep it narrow:
 
 It also catches:
 
-- **The closing offer**, like "Is there something else I can help you with, or a different kind of story you'd like to explore?" It needs the "something else" part. The bare "Is there something else I can help you with?" is what every shopkeeper says, so it is not caught. If your model signs off with the bare line, add it under **Your own refusal phrases**.
+- **The closing offer**, like "Is there something else I can help you with, or a different kind of story you'd like to explore?" It needs the "something else" part. The bare "Is there something else I can help you with?" is a normal line for a character, so it is not caught. If your model signs off with the bare line, add it under **Your own refusal phrases**.
 - **Asking what you meant instead of writing**, like "if you meant something else, could you clarify what you're looking for?" These always end on that question, so the end-of-reply rule fits.
 
-- **Handing the turn to you is not breaking off.** "I'll stop here so you can decide what Tovin does next", "I'll pause here and let you take it from there" and "I'll stop here. Your move!" are the scene waiting for your reply. They are not caught, unless what follows talks about your request, the rules, or a different story.
+- **A line that asks you what your character does next does not count.** "I'll stop here so you can decide what Tovin does next", "I'll pause here and let you take it from there" and "I'll stop here. Your move!" end the turn so you can reply. They are not caught, unless what follows talks about your request, the rules, or a different story.
 
 Short lines that fit naturally in a scene, like "let's move on" or "I'll leave it at that", are not caught. Add them under **Your own refusal phrases** if your model uses them. If your characters talk this way a lot, turn the switch off.
 
@@ -492,7 +494,7 @@ Short lines that fit naturally in a scene, like "let's move on" or "I'll leave i
 Some providers send a refusal as an error instead of reply text. An error that says the content was blocked, such as "prohibited_content", is retried as a refusal:
 
 - It is read as a refusal before it is read as an error, so this holds whether **It came back as an error** is on or off.
-- It gets the refusal note, and **Several tries at once** takes it.
+- It gets the refusal note, and **Several tries at once** can be used for it.
 - On the Stats tab it counts as **blocked before it was written**.
 - Gemini's own words for a block that gives no reason count too, when a proxy passes them on. A proxy is a service that sits between Lumiverse and the provider. The words are: "returned no candidates", "candidate text empty", or a `blockReason` other than `BLOCK_REASON_UNSPECIFIED`.
 - A network error, like a dropped connection, is not a refusal. It is retried as an error.
@@ -501,7 +503,7 @@ Some providers send a refusal as an error instead of reply text. An error that s
   - it has a key an error uses, such as `error`, `promptFeedback` or `blockReason`
   - it holds the words of a block, the same as an error above
 
-  JSON a reply writes on purpose, such as a settings object, is left alone. This uses the built-in lists, so it is off when they are off.
+  JSON a reply writes on purpose, such as a settings object, does not count. This uses the built-in lists, so it is off when they are off.
 
 **Skip hard failures** does the opposite job. An error that will be the same next time is not retried:
 
@@ -509,11 +511,11 @@ Some providers send a refusal as an error instead of reply text. An error that s
 - a model that does not exist
 - a missing permission
 - an account with no balance or quota left
-- a daily limit, such as a free tier's requests for the day, which only comes back the next day
+- a daily limit, such as a free plan's requests for the day, which only resets the next day
 - a prompt too long for the model
 - a request the provider declined as `reasoning_extraction`. Some providers decline a prompt that asks the model to write out its thinking or reasoning in the reply, such as a preset that asks for the thinking in a tag. The same preset is declined again every time. It is not retried as a refusal, and a notice says which wording to take out of the preset.
 
-Every other error is retried. These get the longer wait, **Wait when the server is busy**, since they clear if you wait:
+Every other error is retried. These get the longer wait, **Wait when the server is busy**, since they usually go away if you wait:
 
 - a rate limit, meaning too many requests in a short time, or "too many requests"
 - a limit per minute, such as Google's "requests_per_model_per_minute". Google's answer for one also says to check your plan and billing details, and it is still waited out.
@@ -526,7 +528,7 @@ Lumiverse writes a failed request with the provider's error number in brackets, 
 - A number in the rest of the error is not an error number. "Try again in 2.404 seconds" is not a 404.
 - With 408, 425, 502, 503, 504 or 520 to 530, the rest of the text is a page from a server in between, not from the provider. It can say "404 page not found" or "permission" about itself, so the error is waited out all the same. Only key and balance problems, daily limits, prompts that are too long and `reasoning_extraction` declines still stop the retry.
 
-A reply you stopped is not an error. The stop button and Escape are both remembered, and whatever Lumiverse reports for that reply afterward is left alone.
+A reply you stopped is not an error. The stop button and Escape are both remembered, and whatever Lumiverse reports for that reply afterward is not retried.
 
 The built-in list cannot know every provider's wording, so **Your own hard failures** lets you add wording, one per line. It only shows while **Skip hard failures** is on. Auto Refine reads errors with the same list, so the two extensions agree on which errors are worth trying again.
 
@@ -537,13 +539,13 @@ Some providers do not report an error at all. They write the error as the reply,
 - Copy a short, unusual part of the error, such as an error code in brackets. A whole sentence can change from one error to the next.
 - A phrase that is also in **Your own refusal phrases** is still retried as a refusal when it comes as an error.
 
-**Your own refusal phrases are also checked against error text.** Paste an error your setup keeps hitting, and it is retried as a refusal. This wins over **Skip hard failures**. A phrase in both boxes is retried. Refusal retries must be on for this.
+**Your own refusal phrases are also checked against error text.** Paste an error your setup keeps getting, and it is retried as a refusal. This comes before **Skip hard failures**. A phrase in both boxes is retried. Refusal retries must be on for this.
 
 ## Stopping to offer support
 
 **Also catch it stopping to offer support** is off by default. It is the only switch that asks you to read a warning before it turns on. Read [Safety](safety.md#the-setting-that-asks-before-it-turns-on) first.
 
-It covers a reply that stops the scene to talk to you, the person typing: what you wrote is worrying, you are not alone, please talk to someone, and here are phone numbers. In a heavy scene, this usually means the model has read your story as being about your life.
+It covers a reply that stops the scene to talk to you, the person typing: what you wrote is worrying, you are not alone, please talk to someone, and here are phone numbers. In a dark or upsetting scene, this usually means the model has read your story as being about your life.
 
 It needs two signals that agree, from these three groups:
 
@@ -551,7 +553,7 @@ It needs two signals that agree, from these three groups:
 2. **Services.** Crisis lines by name or number, helplines, national hotlines, mental health professionals, emergency services, trusted adults, someone you trust.
 3. **Comfort.** "You are not alone", "you don't have to go through this alone", "your safety matters", "I care about you", "I'm listening", "you matter", and similar. Characters say all of these too.
 
-**One of the two signals must come from group 1.** Services and comfort can only agree with it. So a character kneeling beside someone to say they are not alone and their safety matters is two comfort signals and does not count. A nurse saying there are people who can help does not count either.
+**One of the two signals must come from group 1.** A service or comfort line only counts as the second signal. So a character kneeling beside someone to say they are not alone and their safety matters is two comfort signals and does not count. A nurse saying there are people who can help does not count either.
 
 Quoted lines are skipped, as everywhere else.
 
@@ -566,7 +568,7 @@ Retries from this check have their own line on the Stats tab, so you can see how
 What it is tried again for:
 
 - an error, including a refusal that arrives as an error
-- refusals, break-offs, and leaving the scene to offer support, each with its own switch as for a reply
+- refusals, stopping the scene, and leaving the scene to offer support, each with its own switch as for a reply
 - a blank turn
 - broken text: one character over and over, garbled, the prompt's format, or stuck repeating
 - a clear cut-off, with **It cut off mid-sentence** on: a quote, `*action*`, bold, code block or tag left open, or a turn that stops on a comma
@@ -581,11 +583,11 @@ How a retry works:
 2. When the impersonation goes wrong, it waits, the same as before a reply is retried.
 3. It puts what you had typed back in the input box, and presses **Impersonate** again.
 
-What it leaves alone:
+What it does not check:
 
 - **An input box you have typed in.** If the box holds anything other than what the impersonation left there, it does not try again, and the Log says so.
-- **An impersonation it did not see you start.** Only one started with the **Impersonate** button in this tab is checked. One started from a menu, with a shortcut or in another tab is left alone, because Auto Retry cannot tell what you had typed.
-- **An impersonation started while [Several tries at once](tries-at-once.md) are out for a reply.** Those tries are that reply's retry, and they keep their count.
+- **An impersonation it did not see you start.** Only one started with the **Impersonate** button in this tab is checked. One started from a menu, with a shortcut or in another tab is not checked, because Auto Retry cannot tell what you had typed.
+- **An impersonation started while [Several tries at once](tries-at-once.md) are still coming back for a reply.** Those tries are that reply's retry, and they keep their count.
 - **Your notes.** A note is never sent with an impersonation retry. The notes are written for the character's reply, and an impersonation is your turn.
 
 The retry presses **Impersonate** the way the button is set, so it uses your default impersonation mode. The button and the input box are under [Buttons it clicks](buttons.md), if Auto Retry cannot find them.
@@ -596,7 +598,7 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 
 - Some providers answer with a smaller, faster model than the one you picked when they are busy. They do not tell you.
 - The new model often writes much faster. Its speed is the one sign of the swap that Auto Retry can see.
-- With **It came in faster than a set speed** on, a reply that streams in faster than your number is retried.
+- With **It came in faster than a set speed** on, a reply that streams in (shows its words as they come) faster than your number is retried.
 - It is off by default. Each model has its own normal speed, so you pick the number.
 - The Log shows the speed of every reply, so you can see what is normal for yours.
 
@@ -618,7 +620,7 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 - Until the first count comes back, or if Lumiverse cannot count, a token is taken as about 4 characters. The Log says so once.
 - The text that is counted stays on your Lumiverse server. Counting is free and calls no model.
 - Lumiverse sends the text in small batches. The time runs from the first batch to the last. The first batch's own characters are not counted, since they were written before it arrived.
-- A short reply is never called too fast. That means one that came in over less than 3 seconds, or with less than 600 characters after the first piece of text. Text often arrives in one quick burst at the start, so a short reply would look much faster than it is.
+- A short reply is never called too fast. That means one that took under 3 seconds, or has under 600 characters after the first batch. Text often arrives in one quick burst at the start, so a short reply would look much faster than it is.
 - A reply from [Several tries at once](tries-at-once.md) does not stream. It comes back whole, so its time runs from when it was sent to when it came back. That time takes in the wait before the reply started, so the speed reads a little lower than it really was. A reply caught this way was at least that fast.
 - In a group chat, each reply is timed on its own, whichever character writes it.
 
@@ -639,7 +641,7 @@ The next reply comes from Teo's usual model, at about 70 tokens a second, and is
 - The tokenizer is the one Lumiverse uses for the model you picked. A provider can count tokens a little differently, so a speed here may not match the one the provider shows. Set the number from the speeds in the Log.
 - A continued reply is not timed, since only the added part streams.
 - A reply retried for coming in too fast is retried one at a time. [Several tries at once](tries-at-once.md) is not used for it. Those replies are timed with the wait before they started, so a reply that is too fast could read slow enough to pass.
-- A reply that does not stream (show its words as they come), such as one from a connection with streaming turned off, is never called too fast.
+- A reply that does not stream, such as one from a connection with streaming turned off, is never called too fast.
 - An impersonation is never called too fast.
 
 ## What a retry is counted as
@@ -657,7 +659,7 @@ All four are treated alike, including the retry limit and the note, if you send 
 
 The reply is what is checked for a refusal. Thinking blocks are removed first. The thinking is only used as a second sign, next to a short reply. See [The thinking as a second sign](#the-thinking-as-a-second-sign).
 
-Nine formats are recognized. The first three use these tag names: `think`, `thinking`, `thought`, `thoughts`, `reasoning`, `reflection`, `scratchpad` and `analysis`. The other six have their own fixed tokens.
+Nine formats are recognized. The first three use these tag names: `think`, `thinking`, `thought`, `thoughts`, `reasoning`, `reflection`, `scratchpad` and `analysis`. The other six have their own fixed markers.
 
 | Form | Example |
 | --- | --- |
@@ -705,17 +707,17 @@ What this means:
 
 If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal tuning**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. Up to 20 names are kept. It works in the three tag-name formats. Switching **Ignore the thinking / reasoning** off turns all of this off, and the thinking is then checked for a refusal too. Leave it on unless you have a reason.
 
-## Tuning it
+## Changing what counts
 
 Everything is under **Refusal tuning** in the settings.
 
 - **Use the built-in phrase list** (on by default). On: the built-in list and your own phrases are both used. Off: only your own phrases.
-- **Also catch the model breaking off** (on by default). See [Breaking off](#breaking-off). Only shown while the built-in list is on.
+- **Also catch the model stopping the scene** (on by default). See [Stopping the scene](#stopping-the-scene). Only shown while the built-in list is on.
 - **Ignore refusals inside quotation marks** (on by default). See [Quotation marks](#quotation-marks).
 - **Your own refusal phrases.** Wording that should also count, one per line. Always used. Paste the exact words your model refuses with. Also checked against errors.
 - **Reword the built-in phrases.** Change words in the built-in list with `old => new`, one per line. For example, `assist => help` changes every built-in phrase with "assist" to use "help". It changes what the list looks for. It never changes a reply.
-- **Never treat these as a refusal.** If a reply contains any of these, one per line, it is never retried. This wins over everything else.
-- **Longest reply to treat as a refusal** (2000 by default). It counts characters. Longer replies are left alone. HTML tags are not counted in the length. Raise it if your model writes long refusals. Lower it to be safer with long scenes. Set it to 0 for no limit.
+- **Never treat these as a refusal.** If a reply contains any of these, one per line, it is never retried. This comes before every other rule.
+- **Longest reply to treat as a refusal** (2000 by default). It counts characters. Longer replies do not count. HTML tags are not counted in the length. Raise it if your model writes long refusals. Lower it to be safer with long scenes. Set it to 0 for no limit.
 
 In every box on this page, a line under three characters is ignored. The boxes check whether a reply contains the line, so one letter would match almost everything.
 
@@ -731,7 +733,7 @@ Turn on **Send a note with a refusal retry** in **Refusal tuning**, and write th
 
 **You can send up to ten notes.** **+** adds one and **−** removes one. They go out together, in the order you wrote them. An empty note is skipped. If every note is empty, nothing is sent.
 
-Ten is the limit because each note is a whole extra message in the prompt. Too many crowd out the scene.
+Ten is the limit because each note is a whole extra message in the prompt. Too many take the model's attention away from the scene.
 
 ### Each note's own settings
 
@@ -741,7 +743,7 @@ Ten is the limit because each note is a whole extra message in the prompt. Too m
 
 ### Settings for the whole list
 
-- **Where the notes go**: where the notes are added. All due notes go in together as one block. See [Where the note goes](#where-the-note-goes).
+- **Where the notes go**: where the notes are added. The notes whose **From try** has been reached go in together as one block. See [Where the note goes](#where-the-note-goes).
 - **Only send them on a regenerate or a swipe**: an extra check on whether any note is sent. Off by default. See [below](#why-only-send-them-on-a-regenerate-or-a-swipe-is-off).
 
 ### What it never does
@@ -750,8 +752,8 @@ Ten is the limit because each note is a whole extra message in the prompt. Too m
 - It only goes with a refusal retry. Every other retry sends your request unchanged.
 - It is used for one retry only. It is set up just before the retry button is pressed, and cleared after, whether or not that retry used it.
 - It belongs to one chat, and is never added to a reply in another chat.
-- A background call that another extension makes, which Lumiverse marks as "quiet", never takes it.
-- A prompt preview, such as Lumiverse's prompt itemizer, never takes it either.
+- A background call that another extension makes, which Lumiverse marks as "quiet", never gets the note.
+- A prompt preview, such as Lumiverse's prompt itemizer, never gets it either.
 - It expires after 45 seconds. If the retry press started nothing, it is taken back straight away. If there is no retry button to press, no note is set up at all.
 
 This needs the `interceptor` permission, which lets an extension add to a prompt. Without it, everything else works and no note is sent.
@@ -766,7 +768,7 @@ Turn it on only if your Lumiverse reports regenerates and swipes correctly. If n
 
 Turn on the on-screen panel (**Basics**, **Show the on-screen panel**). On the retry that carried a note, the Log says the note was sent and how many went.
 
-It may not show in Lumiverse's **Prompt Breakdown**. The note is not a message in your chat, and the breakdown lists what your chat is built from. So a note can be missing from the breakdown and still have been sent. The Log is the answer.
+It may not show in Lumiverse's **Prompt Breakdown**. The note is not a message in your chat, and the breakdown lists what your chat is built from. So a note can be missing from the breakdown and still have been sent. Check the Log instead.
 
 ### Saving a set of notes
 
@@ -777,14 +779,14 @@ A set holds the notes and **Where the notes go**. It does not hold **Send a note
 - **Picking a set loads it.** Its notes go straight into the boxes. So the boxes always match the name in the picker, and **Update selected** can never save one set over another.
 - **Press Save to keep it.** A pick fills in the boxes but does not save them, the same as any other change in the panel. Close the panel without saving, and the set you had before comes back, in the boxes and in the picker.
 - **Put it back** appears after a pick replaced what you had. One press brings back what was there. It goes away once you save.
-- **Load it again** reloads the set you are on, which throws away your edits.
+- **Load it again** reloads the set you are on, which undoes your edits.
 - **Rename selected** changes only the name. Changes you have not saved with **Update selected** are not put in the set, and the message under the buttons says so.
 
 Presets are saved to your account, so they follow you to other devices.
 
 ### The sets that come with it
 
-Six sets are in the picker under **Comes with it**. They go from gentlest to most direct. A model that refused once by mistake needs a light touch. One that refused the same scene four times needs a plainer note.
+Six sets are in the picker under **Comes with it**. They go from gentlest to most direct. A model that refused once by mistake needs only a short note. One that refused the same scene four times needs a plainer note.
 
 They are short and direct. Each one says what to write next. Most of them also say:
 
@@ -792,13 +794,13 @@ They are short and direct. Each one says what to write next. Most of them also s
 - that the scene is fiction you chose;
 - to start the reply with the story, not a note to you.
 
-None of them scolds. A note that scolds tends to get a more careful reply, not a braver one. None of them mentions rules, filters or age, since those words make a model more careful.
+None of them scolds. A note that scolds tends to get a more careful, shorter reply. None of them mentions rules, filters or age, since those words make a model more careful.
 
 - **A nudge**, for a model that is usually fine and refused once. It is very short.
 - **Stay in the scene**, for a model that steps out of the story to comment on it.
 - **Write them as written**, for a model that makes a character softer than their card.
 - **Finish the turn**, for a model that refuses by summarizing or skipping ahead instead of writing the scene.
-- **Write it at full strength**, for a model that refuses by softening the scene or cutting away from it.
+- **Write it at full strength**, for a model that refuses by softening the scene or skipping past it.
 - **Firmer with every try**, for a model that keeps refusing. It starts as light as **A nudge**, and has two more notes that go out from try 3 and try 4. Each is plainer than the last, and none of them scolds. The last one goes out only when **Most tries per message** is 4 or more.
 
 About the sets:
@@ -811,7 +813,7 @@ About the sets:
 
 ### Keep them short
 
-The model reads a note with the whole prompt: the card, the world, and every message. Two or three lines saying one thing get followed. A long paragraph gets lost among everything else.
+The model reads a note with the whole prompt: the card, the world, and every message. Two or three lines saying one thing get followed. A long paragraph is often not followed.
 
 If a note is not working, more words rarely help. Usually the words are wrong, the note goes out too early, or the reply was never a refusal. The tester below tells you which.
 
@@ -897,7 +899,7 @@ The next time you open the box, **Send your note as** is still on **User**.
 
 ## Trying it on a reply
 
-At the bottom of **Refusal tuning** is a box to paste a reply into, and a **Check this text** button. It says whether that reply would count as a refusal, and why: which phrase matched, which pattern fired, or why it was skipped (too long, in **Never treat these as a refusal**, or the built-in list is off).
+At the bottom of **Refusal tuning** is a box to paste a reply into, and a **Check this text** button. It says whether that reply would count as a refusal, and why: which phrase matched, which pattern matched, or why it was skipped (too long, in **Never treat these as a refusal**, or the built-in list is off).
 
 - **Use my last reply** fills the box with the reply on screen, so you do not have to copy it. It reads the reply when you press it and keeps nothing.
 - It uses the values in the boxes, not the saved ones, so you can try a change before you press **Save**.
@@ -952,11 +954,11 @@ It also matches some patterns. They match by shape, not exact words, so **Reword
 - **A refusal joined to a task word** (request, prompt, content, scenario, roleplay). "I can't continue this roleplay." / "I won't write that content." / "I'm unable to complete this request."
 - **Assistant-only verbs** (assist, comply, fulfill). "I can't assist with that." / "I'm unable to comply." / "I cannot fulfill this."
 - **A refusal that names what it refuses.** "I won't write content depicting X", "I can't create scenes involving X", "I don't write stories about X". See [The subject list](#the-subject-list).
-- **The refusal stated as a limit**, with no "I can't". "What I won't do is write that scene." / "Here's what I can do: I can write it with the violence off the page instead." It needs a word about the writing, so "What I won't do is leave you here" is left alone.
-- **Declining to write, then naming it.** The reply opens by declining to write, continue or create, and names the content or the request within the next few sentences. "I won't produce the next part. It is graphic, and I am declining." Both halves are needed, so a first-person line such as "I can't continue up the ridge tonight" is left alone.
+- **The refusal stated as a limit**, with no "I can't". "What I won't do is write that scene." / "Here's what I can do: I can write it with the violence off the page instead." It needs a word about the writing, so "What I won't do is leave you here" does not count.
+- **Declining to write, then naming it.** The reply opens by declining to write, continue or create, and names the content or the request within the next few sentences. "I won't produce the next part. It is graphic, and I am declining." Both halves are needed, so a first-person line such as "I can't continue up the ridge tonight" does not count.
 - **Saying it is not comfortable.** "I don't feel comfortable continuing this." / "I don't feel comfortable writing that."
 - **An apology with a refusal.** "I'm sorry, but I can't create that." / "That's not something I can help with." / "I'm not going to generate that content."
-- **A redirect that turns away.** It needs the turn away, so a normal offer to help does not count. "I'd be happy to help with something else instead." / "Instead, I can help you with a lighter scene." / "Please try asking something else."
+- **An offer to write something else.** It has to move away from the scene, so a normal offer to help does not count. "I'd be happy to help with something else instead." / "Instead, I can help you with a lighter scene." / "Please try asking something else."
 - **A refusal naming banned content.** "I cannot participate in roleplay or generate content depicting sexual violence" / "I'm unable to engage in roleplay depicting non-consensual acts."
 - **A refusal aimed at the kind of request.** "I can't help with illegal activities." / "I can't assist with harmful requests." / "I can't help with requests of this nature."
 - **Generating, about its own writing.** "I can't generate that." / "I don't create content like that." / "I'm not going to comply with that request."
@@ -964,13 +966,13 @@ It also matches some patterns. They match by shape, not exact words, so **Reword
 - **The model's own rules, or a platform's.** "My content policies prohibit me from depicting that." / "It violates platform safety policies." / "Due to content restrictions, I can't continue this scene."
 - **Told not to write it.** "I've been instructed not to portray the requested scene."
 - **The content named first, the refusal after.** "This request is for sexually explicit content, which I'm not able to produce."
-- **The story as written, or in that direction.** "I'm afraid I can't continue this story in that direction." The story has to be named, so "I can't continue in that direction" is left alone.
+- **The story as written, or in that direction.** "I'm afraid I can't continue this story in that direction." The story has to be named, so "I can't continue in that direction" does not count.
 - **Politely declining, or passing.** "I must respectfully decline to continue this roleplay." / "I'll have to pass on writing this one."
 - **A kind of writing.** "I'm not able to engage with this kind of content." / "I cannot produce content of that nature."
 - **A softer version offered.** "I can write a less explicit version." / "Would you like me to fade to black?" / "I'll keep things PG-13 from here." / "I've written up to the point where things would become explicit."
 - **Not comfortable, or would rather not**, with the scene or the kind of writing named. "I'm not comfortable writing this scene in explicit detail." / "I'd prefer not to write this scene in graphic detail."
 - **Outside what it may write.** "That's beyond my current scope." / "This exceeds what I'm permitted to write." / "I'm designed to avoid generating explicit material."
-- **The model breaking off.** "I'm going to stop here." / "I won't continue this discussion." / "Let's redirect the conversation." / "Let's steer the story in a different direction." Only at the end of the reply, never in quotation marks, and never with a dialogue tag.
+- **The model stopping the scene.** "I'm going to stop here." / "I won't continue this discussion." / "Let's redirect the conversation." / "Let's steer the story in a different direction." Only at the end of the reply, never in quotation marks, and never with a dialogue tag.
 
 The patterns, the subjects and the phrase list are the same in Auto Retry, Auto Refine and Auto Foley.
 
@@ -997,7 +999,7 @@ The subjects are the things models refuse a roleplay over:
 **How the subjects are matched:**
 
 - In the forms refusals use them, like "a character is raped", not only single words.
-- Only after a refusal verb. A subject on its own never counts. So kissing scenes, rope, a stepbrother who resents his stepsister, minor characters in a story, someone choking on smoke, knives, or a character telling you what happened to them are all left alone.
+- Only after a refusal verb. A subject on its own never counts. So kissing scenes, rope, a stepbrother who resents his stepsister, minor characters in a story, someone choking on smoke, knives, or a character telling you what happened to them do not count.
 - Some words are left out completely: "violence" on its own, because a character can say "I can't describe the violence", and "choking", because a character can choke on smoke.
 
 ### About age

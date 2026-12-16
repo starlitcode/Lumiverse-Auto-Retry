@@ -28,7 +28,7 @@ Wren's reply comes back as "I am not able to continue this scene." That is a ref
 
 1. **Try 1:** Auto Retry presses the retry button. The new reply is cut off halfway through a sentence.
 2. **Try 2:** Auto Retry asks for 2 replies at the same time.
-   - The first one back refuses again. It is thrown away.
+   - The first one back refuses again. It is not kept.
    - The second one back is a full scene with nothing wrong. It is added as a new reroll on Wren's reply, and shown.
 3. There is no try 3, because a reply passed.
 
@@ -51,12 +51,12 @@ More detail is in [What is sent](#what-is-sent).
 
 A reply that never comes back is not waited for forever:
 
-- If no reply comes back for 5 minutes, the replies still out are stopped, and the next try goes out.
+- If no reply comes back for 5 minutes, the replies that have not come back are stopped, and the next try goes out.
 - The 5 minutes start again each time a reply comes back.
 - If your `stuckTimeoutMs` wait is longer than 5 minutes, that wait is used instead. It is fitted to the model first, as in [How long it waits](settings.md#how-long-it-waits).
 - The log says how many replies did not come back.
 
-Adding the reply that passes is not waited for forever either:
+Auto Retry also does not wait forever to be told that the reply that passed was added:
 
 - If your Lumiverse server does not say within 20 seconds whether the reply was added, Auto Retry makes no more tries.
 - The reply may be in the chat already, and one more try would be a reroll you pay for on a reply that passed.
@@ -97,14 +97,14 @@ It suits a model that refuses or cuts off often, where waiting for one try after
 Every reason for a retry uses it. That covers replies that failed a check, refusals, errors from the provider, and replies that froze or never started.
 
 - A wait the provider asks for, such as after too many requests in a short time, is waited out first. Then the tries go out at once.
-- Every reply sent at once to a provider in trouble can fail the same way, and each one may still be charged. If your provider is often busy, a lower **Most at once** costs less.
+- Every reply sent at once to a provider that is down or busy can fail the same way, and each one may still be charged. If your provider is often busy, a lower **Most at once** costs less.
 
 ### When the replies come back with errors
 
 An error on a reply sent at once follows the same settings as an error on a normal reply.
 
-- **An error that will not fix itself**, such as a wrong API key, a missing model or a `reasoning_extraction` decline (see [Errors](detection.md#errors)), stops the run when **Skip hard failures** is on. The other replies are stopped, and no more tries are made.
-- **Every reply an error** is retried only when **It came back as an error** is on. The next try is an error retry.
+- **An error that will not fix itself**, such as a wrong API key, a missing model or a `reasoning_extraction` decline (see [Errors](detection.md#errors)), stops these tries when **Skip hard failures** is on. The other replies are stopped, and no more tries are made.
+- **When every reply is an error**, it is retried only when **It came back as an error** is on. The next try is an error retry.
 - **A wait an error asks for**, such as after too many requests, is waited out before the next tries. This holds even when other replies came back with text.
 - A refusal sent as an error by the provider, such as `prohibited_content`, is a refusal, the same as a reply that ends with one.
 
@@ -153,17 +153,17 @@ The tries go to the same connection as a normal reply in the chat.
 
 Only one tab retries a reply, so only one tab sends tries for it. See [The same chat open in two tabs](troubleshooting.md#the-same-chat-open-in-two-tabs) for which tab that is.
 
-A tab standing by is told when the other tab sends tries at once, and when it adds a reply that passed. So it does not take over while the tries are out, or after they worked.
+A tab that is waiting is told when the other tab sends tries at once, and when it adds a reply that passed. So it does not take over while the tries are still coming back, or after one passed.
 
-As a second guard, only one set of tries is out for a chat at a time. If two tabs ask, the first one sends the tries. The other tab leaves it, and its log says so.
+Also, only one set of tries can be sent for a chat at a time. If two tabs ask, the first one sends the tries. The other tab does not, and its log says so.
 
 ## What you see
 
-- The pop-up and the panel say how many were sent, how many are back, and how long they have been out.
+- The pop-up and the panel say how many were sent, how many are back, and how long ago they were sent.
 - These replies do not appear word by word in the chat. The reply that passes appears all at once when it is added, as a new reroll or a new reply.
 - **Stop** or **Cancel** stops every reply still being written. Nothing is added after that.
 - Sending a new message yourself stops them too.
-- Reloading the page while they are out does not stop them, since they run on your Lumiverse server. Nothing is added, because the page that checks them is gone. You still pay for them.
+- Reloading the page before they come back does not stop them, since they run on your Lumiverse server. Nothing is added, because the page that checks them is gone. You still pay for them.
 - When the reply failed with an error, Lumiverse shows its own red **Generation failed** box. It stays under the reply that was added until the next reply, or until you open another chat. It is about the reply that failed, not the one added. An extension cannot close it.
 
 ## With Auto Refine
@@ -171,7 +171,7 @@ As a second guard, only one set of tries is out for a chat at a time. If two tab
 Lumiverse does not announce a reroll or a reply an extension adds as a finished reply. So Auto Retry tells [Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) in the page when it adds one.
 
 - With Auto Refine 1.26.0 or later and its automatic pass on, the added reroll or reply is refined like any new reply.
-- With an older Auto Refine, or the automatic pass off, it is left as it is. You can still refine it yourself.
+- With an older Auto Refine, or the automatic pass off, it is not refined. You can still refine it yourself.
 
 ## The permission it needs
 

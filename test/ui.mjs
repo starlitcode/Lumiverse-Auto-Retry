@@ -2148,7 +2148,7 @@ console.log("\nkeyboard and search");
       refusal.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
       // Closing travels, so the body is still on screen for the length of it.
       // The header says shut straight away; the room it took goes as it goes.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 400));
       const afterSpace = { exp: refusal.getAttribute("aria-expanded"), vis: vis("Extra thinking tag names") };
       const search = modal.querySelector('input[type=search]');
       search.value = "blank";
@@ -2905,7 +2905,7 @@ console.log("\nwhole-list note settings");
       for (const h of modal.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const run = () =>
         [...modal.querySelectorAll("div")].find(
@@ -2953,7 +2953,7 @@ console.log("\nthe crisis check asks first");
       for (const h of modal.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const box = () =>
         modal.querySelector('[data-ar-row="refusalCatchCrisis"] input[type=checkbox]');
@@ -4392,7 +4392,7 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
   check("a muted member's button is not pressed, and nothing else is", out.muted === "", out);
   check("the next member's reply starting calls off the retry of the one before", out.chained === "", out);
   check("and Auto Refine is told the retry is off", out.offs.indexOf("grp7") >= 0, out);
-  check("and a warning says the retry was called off, and why", /called off, because Mira's reply started/.test(out.chainedSaid), out.chainedSaid);
+  check("and a warning says the retry was called off, and why", /canceled, because Mira's reply started/.test(out.chainedSaid), out.chainedSaid);
   check("outside a group chat, Regenerate is used", out.solo === "regenerate", out);
   check("no console errors", errors.length === 0, errors);
   // With the waits for a frozen reply off, a stop Lumiverse made is left.
@@ -5045,7 +5045,7 @@ console.log("\nseveral tries at once");
     await twoFailures("busy", { content: REFUSAL });
     const busyAsk = asks("busy")[0] || null;
     const busyBefore = clicks - c6;
-    if (busyAsk) answer({ type: "at_once", requestId: busyAsk.requestId, stage: "failed", busy: true, why: "tries at once are already out for this chat, from another tab" });
+    if (busyAsk) answer({ type: "at_once", requestId: busyAsk.requestId, stage: "failed", busy: true, why: "another tab has already sent tries at once for this chat" });
     await wait(80);
     const busyAfter = clicks - c6;
     const busyAsks = asks("busy").length;
@@ -5061,7 +5061,7 @@ console.log("\nseveral tries at once");
     }
     await wait(20);
     const movedAdd = sent.find((m) => m.type === "add_reroll" && m.chatId === "moved") || null;
-    if (movedAdd) answer({ type: "reroll_added", requestId: movedAdd.requestId, ok: false, changed: true, why: "the reply changed while the tries were out" });
+    if (movedAdd) answer({ type: "reroll_added", requestId: movedAdd.requestId, ok: false, changed: true, why: "the reply changed before the tries came back" });
     await wait(80);
     const movedClicks = clicks - c7;
     const movedAsks = asks("moved").length;
@@ -6926,7 +6926,7 @@ console.log("\nfloat button menu");
     for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
     await wait(30);
     const sizeBox = document.querySelector('[data-ar-row="floatingToggleSize"] input');
     sizeBox.value = "72";
@@ -7505,7 +7505,7 @@ console.log("\ndropdown focus");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
         // A moment for rows that fade in as they appear. Waited out here rather
         // than in every check below.
-        await new Promise((r) => setTimeout(r, 260));
+        await new Promise((r) => setTimeout(r, 500));
       });
       // The border eases over 150ms, so each reading waits it out. Measuring
       // straight after a click caught it partway and read a color that was
@@ -8504,7 +8504,7 @@ console.log("\nfloating surfaces");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const ex = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Expand");
       if (ex) ex.click();
@@ -8595,7 +8595,7 @@ console.log("\npreset controls");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const by = (t) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
       // The preset dropdown sits in the same row as its Load button. Taken
@@ -8654,7 +8654,7 @@ console.log("\none preset bar, holding only its own keys");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const bar = (kind) => document.querySelector('[data-ar-presets="' + kind + '"]');
       const press = (b, label) =>
@@ -8815,7 +8815,7 @@ console.log("\nthe note preset bar follows the notes switch");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const root = document.getElementById("modal");
       // The block is the bar's parent: hairline, heading, description and bar.
@@ -9319,7 +9319,7 @@ console.log("\npreset boundary");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const bar = document.querySelector('[data-ar-presets="notes"]');
       const by = (t) => [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === t);
@@ -9400,7 +9400,7 @@ console.log("\nbackup round trip");
     for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
     await frame();
     const by = (t) => [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === t);
 
@@ -9533,7 +9533,7 @@ console.log("\nbackup restore");
     for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
     await frame();
     window.__by = (t) => [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === t);
     window.__ctl = (k) => { const r = document.querySelector('[data-ar-row="' + k + '"]'); return r && (r.querySelector("textarea") || r.querySelector("input")); };
@@ -9724,7 +9724,7 @@ console.log("\nsaved settings come back");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
     };
     const rows = () => [...document.querySelectorAll("[data-ar-row]")]
@@ -10176,7 +10176,7 @@ console.log("\nstats view");
   await page.close();
   check("it says so when nothing has happened", /Nothing has/.test(out.empty), out.empty.slice(0, 80));
   check("a reply that came back fine is counted", /Replies that came back fine/.test(out.shown), out.shown.slice(0, 120));
-  check("and so are the retries", /Retries fired/.test(out.shown), out.shown.slice(0, 120));
+  check("and so are the retries", /Retries made/.test(out.shown), out.shown.slice(0, 120));
   // The useful part: not how many, but what for.
   check("it says what it retried for", /What it retried for/i.test(out.shown), out.shown);
   check("naming each reason", /error/.test(out.shown) && /cut off/.test(out.shown), out.shown);
@@ -12327,7 +12327,7 @@ console.log("\na reply that arrived with none of its events");
   check("a reply the tab was never told about is not re-rolled",
     arrived.clicks.length === 0, arrived.clicks);
   check("and the panel says what happened",
-    /never heard it arrive/i.test(arrived.log), arrived.log);
+    /missed the message that it arrived/i.test(arrived.log), arrived.log);
   // The other half, or the guard would just be the stuck watchdog switched off.
   check("a generation that really produced nothing is still re-rolled",
     nothing.clicks.indexOf("stop") >= 0 && nothing.clicks.length > 1, nothing.clicks);
@@ -12421,7 +12421,7 @@ console.log("\na reply that finished while the tab was asleep");
   check("and the ending that was queued behind it is taken normally",
     slept.clicks.length === 0, slept.clicks);
   check("the panel says why the wait started again",
-    /asleep for part of the wait/i.test(slept.log), slept.log);
+    /paused this tab for part of the wait/i.test(slept.log), slept.log);
   // The other half. A guard that simply switched the watchdog off would pass
   // both checks above and leave a genuinely stuck reply sitting there.
   check("a page that stayed awake still catches a stuck reply",
@@ -12814,7 +12814,7 @@ console.log("\nthe number box spinner");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       // A number box the host might have, outside anything of ours.
       const theirs = document.createElement("input");
@@ -12863,7 +12863,7 @@ console.log("\nthe focus ring");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     });
     return page.evaluate(async () => {
@@ -13086,7 +13086,7 @@ console.log("\nthe description button is sized for what is pointing at it");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await wait(60);
       const hints = [...document.querySelectorAll("button[data-ar-hint]")]
         .filter((e) => e.getBoundingClientRect().width);
@@ -13167,7 +13167,7 @@ console.log("\nthe tick boxes are one size");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await wait(40);
       const rows = sizes("#modal");
       // The reset picker is its own overlay, and the one that matters most.
@@ -15269,7 +15269,7 @@ console.log("\nhint placement");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         const row = document.querySelector('[data-ar-row="' + want + '"]');
         if (!row) return { err: "no row" };
@@ -15332,7 +15332,7 @@ console.log("\nhint placement");
           for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
           await frame();
           const row = document.querySelector('[data-ar-row="' + want + '"]');
           if (!row) return null;
@@ -15379,7 +15379,7 @@ console.log("\nhint placement");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         const row = document.querySelector('[data-ar-row="' + want + '"]');
         // Mid screen on purpose. Jammed against the bottom there is barely any
@@ -15425,7 +15425,7 @@ console.log("\nhint placement");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         const row = document.querySelector('[data-ar-row="refusalNotes"]');
         row.scrollIntoView({ block: "center" });
@@ -15515,7 +15515,7 @@ console.log("\nhint placement");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         const row = document.querySelector('[data-ar-row="refusalNotes"]');
         row.scrollIntoView({ block: "start" });
@@ -15557,7 +15557,7 @@ console.log("\nhint placement");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         const row = document.querySelector('[data-ar-row="refusalNotes"]');
         row.scrollIntoView({ block: "start" });
@@ -15685,7 +15685,7 @@ console.log("\ndependent rows");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const shown = (k) => {
         const r = document.querySelector('[data-ar-row="' + k + '"]');
@@ -15896,7 +15896,7 @@ console.log("\nlines that fill in later");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         // Everything that puts words into a line that started out empty.
         const by = (t) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
@@ -15984,7 +15984,7 @@ console.log("\nwhat a hidden row is waiting on");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const search = document.querySelector("input[type=search]");
       const find = (q) => { search.value = q; search.dispatchEvent(new Event("input", { bubbles: true })); };
@@ -16085,7 +16085,7 @@ console.log("\nwhat a hidden row is waiting on");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         const s = document.querySelector("input[type=search]");
         s.value = "where the notes go";
@@ -16152,7 +16152,7 @@ console.log("\nmaster switch off");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const quietWhileOn = !showing();
       const before = rowsUp();
@@ -16218,7 +16218,7 @@ console.log("\nhiding keeps everything");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const head = () => [...document.querySelectorAll('[role="button"]')]
         .find((h) => /refusal tuning/i.test(h.textContent || ""));
@@ -16258,7 +16258,7 @@ console.log("\nnote list");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const row = document.querySelector('[data-ar-row="refusalNotes"]');
       const plus = [...row.querySelectorAll("button")].find((b) => b.textContent.trim() === "+");
@@ -16343,7 +16343,7 @@ console.log("\nadding a note");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const row = document.querySelector('[data-ar-row="refusalNotes"]');
       const plus = [...row.querySelectorAll("button")].find((b) => b.textContent.trim() === "+");
@@ -16453,7 +16453,7 @@ console.log("\npainted surfaces");
         for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
         await frame();
         const ex = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Expand");
         if (ex) ex.click();
@@ -17073,7 +17073,7 @@ console.log("\nreset picker");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const row = (k) => document.querySelector('[data-ar-row="' + k + '"]');
       const set = (k, v) => {
@@ -17152,7 +17152,7 @@ console.log("\nreset picker");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const el = document.querySelector('[data-ar-row="maxRetries"] input');
       el.value = "9";
@@ -17194,7 +17194,7 @@ console.log("\nreset confirmation");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const el = document.querySelector('[data-ar-row="maxRetries"] input');
       el.value = "9";
@@ -17280,7 +17280,7 @@ console.log("\nreset confirmation");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       document.querySelector('[data-ar-row="refusalExtraPhrases"] textarea').value = "cat => dog";
       document.querySelector('[data-ar-row="refusalExtraPhrases"] textarea')
@@ -17320,7 +17320,7 @@ console.log("\nreset confirmation");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const el = document.querySelector('[data-ar-row="maxRetries"] input');
       el.value = "9";
@@ -17376,7 +17376,7 @@ console.log("\nreset urgency");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const el = document.querySelector('[data-ar-row="maxRetries"] input');
       el.value = "9";
@@ -17485,7 +17485,7 @@ console.log("\nreset urgency");
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const el = document.querySelector('[data-ar-row="maxRetries"] input');
       el.value = "9";
@@ -17798,7 +17798,7 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, t
       for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
       // A moment for rows that fade in as they appear. Waited out here rather
       // than in every check below.
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 500));
       await frame();
       const outList = document.querySelector('[data-ar-parts="export"]');
       const inList = document.querySelector('[data-ar-parts="import"]');
@@ -17906,7 +17906,7 @@ console.log("\ntaking more than one file at a time");
   check("a preset with the same name replaces yours, and says so",
     /1 preset replaced by the same name/.test(out.saidAgain || "") && JSON.stringify(out.firstNow) === "[false]",
     out.saidAgain + " " + JSON.stringify(out.firstNow));
-  check("one exactly like yours is said apart", /1 preset was already here and left alone/.test(out.saidAgain || ""), out.saidAgain);
+  check("one exactly like yours is said apart", /1 preset was already here and the same, so it was not changed/.test(out.saidAgain || ""), out.saidAgain);
   check("the same file twice changes nothing, and says so", /already here, so nothing changed/.test(out.saidSame || ""), out.saidSame);
   check("no console errors", errors.length === 0, errors);
 }

@@ -75,16 +75,16 @@ The search box still finds a hidden setting by name. A row found that way says w
 
 ## Saving
 
-Only **Save** keeps your changes. Closing with the X, or tapping outside the panel, throws them away, so you can try things freely.
+Only **Save** keeps your changes. Closing with the X, or tapping outside the panel, does not keep them, so you can try things freely.
 
 If nothing has changed since you last saved, **Save** says the settings are already saved and does not save them again. A setting changed and then changed back counts as nothing changed.
 
 - Saved settings follow your Lumiverse account to other browsers and devices.
-- A tab left open catches up. Opening the settings, or coming back to the tab after more than 30 seconds, loads your settings and presets from your account first. So a tab left open on your phone does not save older settings over newer ones.
+- A tab left open loads your newest settings. Opening the settings, or coming back to the tab after more than 30 seconds, loads your settings and presets from your account first. So a tab left open on your phone does not save older settings over newer ones.
 - Saves reach your account in the order you make them, so an older save never ends up as the stored copy.
 - Part of Auto Retry runs on your Lumiverse server. If the settings open before that part has started, they ask your account again once it is ready.
-- A save that does not arrive is sent again. Your account answers each save. Lumiverse can lose a save and say nothing, such as while your phone has lost its connection or during an update. A save with no answer is sent again. After a minute, a warning says it is saved in this browser only.
-- A change that never arrived is sent up at the next load. When your account still holds the copy this browser last saw there, nobody has saved since, so the change made here goes up. When another device has saved since, the account's copy is used.
+- Your account answers each save. Lumiverse can lose a save and say nothing, such as while your phone has lost its connection or during an update. A save with no answer is sent again. After a minute, a warning says it is saved in this browser only.
+- A change that never arrived is sent again at the next load. If no other device has saved since, the change made here is sent to your account. If one has, the account's copy is used.
 - They apply from the next reply.
 - Long text boxes, like your own refusal phrases, have an **Expand** button that opens a bigger editor.
 
@@ -99,10 +99,10 @@ A small button over the chat. One tap switches Auto Retry on or off.
 - Drag it anywhere. It moves to the nearest edge and stays where you leave it.
 - You can set its size. The button changes size as you type, so you can see it before you save. A button against an edge moves inward if it needs to, to fit.
 - Hold it, or right-click on a computer, to open its menu. A ring fills around the button while you hold. Let go early and nothing opens.
-- A tap makes the button dip a little, so you can tell your tap was felt.
+- A tap makes the button dip a little, so you can see the tap worked.
 - If your device is set to reduce motion, no ring is drawn. Holding still opens the menu.
 
-Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel lives in the sidebar), and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
+Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel is in the sidebar), and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
 
 Auto Refine's floating button works the same way.
 
@@ -111,7 +111,7 @@ Auto Refine's floating button works the same way.
 On by default. An Auto Retry button in the chat's row of controls, in the place Lumiverse leaves for extensions. On Lumiverse's own layout that is the row of small buttons above the text box, with Regenerate in it. Auto Refine's button goes in the same place.
 
 - Tap it to open the settings.
-- It is the size of the buttons beside it and looks like them, and your theme reaches it the same way.
+- It is the size of the buttons beside it and looks like them, and it uses your theme's colors the same way.
 - While Auto Retry is off, its mark has a line through it.
 - Turn it off, and **Auto Retry settings** is in the chat input's **Extras** menu instead.
 - On a Lumiverse that leaves no place for it, **Auto Retry settings** is in the **Extras** menu too.
@@ -144,7 +144,7 @@ The box has the same two choices. A choice changed in the box is saved straight 
 Off by default. On, it adds two entries to the chat input's Extras menu:
 
 - **Retry with a note**, which opens the box for your note. Its mark is a turning arrow round two lines of writing, so it is not mistaken for Auto Refine's entries. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
-- **Open the Auto Retry panel**, while the panel is set to live in the sidebar.
+- **Open the Auto Retry panel**, while the panel is set to go in the sidebar.
 
 Both are hidden while the floating button is on, because its menu holds them. With this switch off, Auto Retry adds nothing to the Extras menu, unless the [settings button in the chat's row of controls](#settings-button-in-the-chats-row-of-controls) is off.
 
@@ -154,7 +154,7 @@ Both are hidden while the floating button is on, because its menu holds them. Wi
 
 - On, nothing in Auto Retry moves or fades. The pop-up, the panel, the floating button and the tick boxes all change at once.
 - With it off, the floating panel, the boxes that open over the settings and a setting's description fade in and slide a little, and fade out when they close. Nothing grows.
-- With it off, rows and sections that hang off a switch, sections opened by their heading, notices that come and go, and lines in the Log open and close smoothly. The settings below move with them. Pressing again while one moves turns it round.
+- With it off, rows and sections that show under a switch, sections opened by their heading, notices that come and go, and lines in the Log open and close smoothly. The settings below move with them. Pressing again while one moves sends it back the other way.
 - With it off, a refusal note added with the **+** button opens the same way, and a note removed closes the same way. The notes already there stay still.
 - A device set to reduce motion gets the same, with the switch off.
 - With the switch off, the floating button shrinks a little when pressed, and the mark in a tick box springs in. With it on, the button keeps its size and the mark appears at once.
@@ -168,7 +168,7 @@ Use this for a scene where the model is meant to refuse, or a chat you are using
 2. Under **Basics**, find the **This chat** row.
 3. Press **Turn off here**.
 
-That chat is left alone, and every other chat carries on. The button changes to **Turn on here**. This is the only place the switch is.
+Auto Retry does nothing in that chat. Every other chat still gets retries. The button changes to **Turn on here**. This is the only place the switch is.
 
 Everything that shows whether Auto Retry is running follows the chat you are in: this button, the line under the on-screen panel's tabs, the floating button, and the Extras entry. None of them says "on" in a chat you switched off.
 
@@ -179,7 +179,7 @@ While you are in a chat you switched off, a line at the top of the settings says
 How it knows which chat you are in:
 
 - It checks the address in your browser. While you are in a chat, the address contains the chat's id.
-- Lumiverse can also be asked, but it answers with your most recent chat. On the home screen, that is the chat you just left. So the address wins.
+- Lumiverse can also be asked, but it answers with your most recent chat. On the home screen, that is the chat you just left. So the address is used first.
 - If your Lumiverse's addresses do not contain the chat id, it uses the last chat Lumiverse told it about. See ["No chat is open"](troubleshooting.md#no-chat-is-open).
 
 **If the button is grayed out inside a chat**, it has not been told which chat this is yet. With the `chats` permission it asks and this clears by itself. Without it, sending a message, getting a reply, or switching chats and back will fix it. You will usually only see this right after updating the extension without leaving the chat.
@@ -236,7 +236,7 @@ The line reports:
 
 A retry in a chat you have since left is still shown, marked as being in another chat. The line and the retry pop-up read from the same place, so they always agree.
 
-When its wait ends and you are in another chat, the retry presses nothing. Lumiverse's buttons act on the chat on screen, so a press would retry the wrong chat. A warning says so, and the Log says which retry was called off. A reply in a chat you left is also not stopped as stuck, since this tab no longer sees its words.
+When its wait ends and you are in another chat, the retry presses nothing. Lumiverse's buttons act on the chat on screen, so a press would retry the wrong chat. A warning says so, and the Log says which retry was canceled. A reply in a chat you left is also not stopped as stuck, since this tab no longer sees its words.
 
 ### Log
 
@@ -244,7 +244,7 @@ What the extension is doing as it happens: replies starting, retries and why, re
 
 **Show in the Log**, under **Show the on-screen panel**, has a switch for each kind of line. All are on by default. Turn one off to hide that kind:
 
-- **How each reply ended**: a reply starting and ending, and how it was judged.
+- **How each reply ended**: a reply starting and ending, and whether it passed the checks.
 - **Retries**: each retry, the button it pressed, and when it gave up or paused.
 - **Tries sent at once**: the tries sent by Several tries at once, each reply that came back, and the one added.
 - **Refusal notes**: which notes went with a retry, and why a note did not. A note you sent with **Retry with a note** is shown here too.
@@ -274,7 +274,7 @@ The whole prompt that went to the model, after your settings, world info, person
 - **Your refusal notes are marked** in your accent color and opened for you. A line at the top says how many went and where they were added.
 - The button under the message count switches between **Rendered** and **Raw**. Rendered is the readable list. Raw is the prompt exactly as the model received it, with each message's role and text. **Copy** copies whichever you are looking at. Your choice is remembered.
 
-**When it captures:** nothing is captured until you open this tab. After that it keeps up while the panel is open, even on another tab. Close the panel and it stops. There is no separate switch for this.
+**When it captures:** nothing is captured until you open this tab. After that it shows each new prompt while the panel is open, even on another tab. Close the panel and it stops. There is no separate switch for this.
 
 **Permission:** reading the prompt needs the `interceptor` permission, which lets an extension read and add to a prompt. On a shared server, an admin must approve it. Without it the tab stays empty and says so after your next reply. If you opened the tab partway through a reply, it asks you to send another, because that prompt was built before the tab was open.
 
@@ -286,14 +286,14 @@ The prompt stays on your device. It is not sent anywhere or written to disk, and
 
 ### Replaced
 
-The reply the last retry in this chat threw away, with the reason and how long ago. Use it when a retry was a mistake: read the old reply, or press **Copy** to take it.
+The reply the last retry in this chat replaced, with the reason and how long ago. Use it when a retry was a mistake: read the old reply, or press **Copy** to take it.
 
 A retry that adds a reroll already leaves the old reply to swipe back to. But rerolls can be deleted, by you or by another extension. This tab keeps its own copy.
 
 - It keeps one reply per chat, for the last eight chats.
 - A reload keeps it. Your Lumiverse server holds a copy in memory for your account.
 - An update or a restart of Lumiverse clears it, unless **Keep it through an update** is on, under **How it retries**.
-- **Clear** drops the one you are looking at.
+- **Clear** removes the one you are looking at.
 - Turn it off with **Keep the reply a retry replaced**, under **How it retries**.
 
 ## Notifications while you are away
@@ -307,13 +307,13 @@ Lumiverse takes a notification down after a few seconds, whether or not you saw 
 
 ## With Auto Refine
 
-Auto Retry waits a few seconds before a retry. It tells [Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) in the page when it sets a retry, and when it calls one off.
+Auto Retry waits a few seconds before a retry. It tells [Auto Refine](https://github.com/starlitcode/Lumiverse-Auto-Refine) in the page when it sets a retry, and when it cancels one.
 
-- Auto Refine leaves a reply that Auto Retry is going to retry, so it does not pay for a rewrite of a reply that is about to be replaced.
-- If the retry is called off, such as when you press **Cancel**, Auto Refine refines the reply after all.
+- Auto Refine does not refine a reply that Auto Retry is going to retry, so it does not pay for a rewrite of a reply that is about to be replaced.
+- If the retry is canceled, such as when you press **Cancel**, Auto Refine refines the reply after all.
 - This needs Auto Refine 1.46.0 or later.
-- A continue of a cut-off reply is told to Auto Refine the same way as a retry. Auto Refine leaves the reply, and refines the whole reply once the continue has finished it. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply).
-- Auto Retry also tells Auto Refine when a reply starts, and once it has judged how that reply ended. Auto Refine waits for that, up to 3 seconds, before it starts on a reply. So it never starts on a reply that is about to be retried. This needs Auto Refine 1.54.1 or later.
+- A continue of a cut-off reply is told to Auto Refine the same way as a retry. Auto Refine waits, and refines the whole reply once the continue has finished it. See [Continuing a cut-off reply](detection.md#continuing-a-cut-off-reply).
+- Auto Retry also tells Auto Refine when a reply starts, and once it has checked how that reply ended. Auto Refine waits for that, up to 3 seconds, before it starts on a reply. So it never starts on a reply that is about to be retried. This needs Auto Refine 1.54.1 or later.
 
 ## Every option and its default
 
@@ -345,18 +345,18 @@ These are the defaults for a new install.
 | retryByNewReroll | true | On: a retry clicks the next / swipe button, adding a new reroll and keeping the existing ones, so a reply it was wrong to retry can be swiped back to. Off: a retry redoes the reply in place with the regenerate button, which on some setups clears the other rerolls. Applies to every retry reason. If the chosen button cannot be used, the other one is pressed. |
 | keepReplaced | true | Keep the last reply a retry replaced in this chat, to read or copy on the Replaced tab of the on-screen panel. It is kept in this tab and in your server's memory, so a reload keeps it. An update or a restart clears it. |
 | keepReplacedSaved | false | Keep it through an update. Also saves the replaced replies on your server, for your account, so an update or a restart does not clear them. Turning it off empties the saved copy. |
-| stuckTimeoutMs | 240000 | A reply started, but no text came within this time. It is retried. 0 turns this off. With streaming off, it stops nothing once a reply has come back whole, until an hour after the reply started. See [The two waits for a frozen reply](#the-two-waits-for-a-frozen-reply). |
+| stuckTimeoutMs | 240000 | A reply started, but no text came within this time. It is retried. 0 turns this off. With streaming off, this wait is not used once a reply has come back whole. A reply is then stopped only after an hour. See [The two waits for a frozen reply](#the-two-waits-for-a-frozen-reply). |
 | idleTimeoutMs | 90000 | Text was coming in, then stopped for this long. It is retried. While the model is still thinking and no reply text has come yet, it waits as long as `stuckTimeoutMs` instead. 0 turns this off. |
 | waitFit | true | Fit the wait to the model. Both waits above are made longer for a model on your own computer or network, and for high thinking, up to an hour. Off: they are used as they are. See [How long it waits](#how-long-it-waits). |
 | retryOnError | true | Retry provider errors. |
 | ignoreHardErrors | true | Skip permanent failures like missing models or invalid API keys. |
-| hardErrorPhrases | (blank) | Your own wording for an error that will not fix itself, one per line, counted alongside the built-in list. Shown only while `ignoreHardErrors` is on. |
+| hardErrorPhrases | (blank) | Your own wording for an error that comes back the same every time, one per line, counted alongside the built-in list. Shown only while `ignoreHardErrors` is on. |
 | retryOnEmpty | true | Retry empty replies, and replies cut off while the model is still thinking. |
 | retryOnSpam | true | Retry when the reply is one character over and over, such as `!!!!!!!!`. |
 | retryOnSpamThinking | false | Retry when the thinking is one character over and over, even when the reply after it looks fine. |
 | retryOnGarbled | true | Retry a reply that turned into a jumble: words from several languages and alphabets run together, words with no spaces between them, broken characters, or a switch to another alphabet for the rest of the reply. See [Garbled replies](detection.md#garbled-replies). |
-| retryOnGarbledThinking | false | Retry when the thinking turns into a jumble, words with no spaces, or broken characters, even when the reply after it looks fine. A switch to another alphabet is left alone in the thinking. See [The thinking](detection.md#the-thinking). |
-| retryOnLeak | true | Retry a reply that runs into the prompt's own markers, such as `[/INST]`, or a character card's data. See [Leaked prompt format](detection.md#leaked-prompt-format). |
+| retryOnGarbledThinking | false | Retry when the thinking turns into a jumble, words with no spaces, or broken characters, even when the reply after it looks fine. A switch to another alphabet does not count in the thinking. See [The thinking](detection.md#the-thinking). |
+| retryOnLeak | true | Retry a reply that has the prompt's own markers in it, such as `[/INST]`, or a character card's data. See [Leaked prompt format](detection.md#leaked-prompt-format). |
 | retryOnLoop | true | Retry a reply that repeats a word or phrase over and over to the end, says a few sentences again and again, or runs on for hundreds of words with no punctuation. See [Stuck repeating or rambling](detection.md#stuck-repeating-or-rambling). |
 | retryOnLoopThinking | false | Retry when the thinking repeats a word or phrase over and over to its end, says a few sentences again and again, or runs on for 300 words with no punctuation, even when the reply after it looks fine. See [The thinking](detection.md#the-thinking). |
 | retryOnTruncated | true | Retry a reply that ends mid-sentence. |
@@ -366,23 +366,23 @@ These are the defaults for a new install.
 | retryOnShort | false | Retry short replies. Off by default, because short replies are often fine. |
 | minChars | 24 | Replies with fewer characters than this count as short. Only the text you read is counted. Thinking and HTML tags (formatting code such as `<b>`) are left out. Shown only while `retryOnShort` is on. |
 | retryOnFast | false | Retry a reply that streamed in faster than `fastTokensPerSec`. For a provider that sometimes swaps in a faster, weaker model. See [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast). |
-| fastTokensPerSec | 200 | How many tokens a second count as too fast (1-100000). Tokens are counted with Lumiverse's tokenizer for the chat's model, thinking included. A reply shorter than 3 seconds or 600 characters is never called too fast. Shown only while `retryOnFast` is on. |
+| fastTokensPerSec | 200 | How many tokens a second count as too fast (1-100000). Tokens are counted with Lumiverse's tokenizer for the chat's model, thinking included. A reply that took under 3 seconds, or has under 600 characters, is never called too fast. Shown only while `retryOnFast` is on. |
 | retryOnRefusal | true | Retry an accidental out-of-character refusal. |
 | retryImpersonations | true | Check an impersonation too. An impersonation you start is tried again when it errors, is refused, comes back blank, is broken or is clearly cut off, such as a quote left open. It is never retried just for being short or for ending without punctuation. See [Impersonations](detection.md#impersonations). |
 | refusalUseBuiltins | true | Use the built-in English refusal lists. Off: only your own phrases are used. |
-| refusalCatchDisengage | true | Also catch the model breaking off ("I'll stop here", "I won't continue this conversation"). Only counted when it is how the reply ends, never inside quotation marks, and never behind a dialogue tag. Shown only while `refusalUseBuiltins` is on. |
+| refusalCatchDisengage | true | Also catch the model stopping the scene ("I'll stop here", "I won't continue this conversation"). Only counted when it is how the reply ends, never inside quotation marks, and never when words such as "he said" come after it. Shown only while `refusalUseBuiltins` is on. |
 | refusalCatchCrisis | false | Also catch the model leaving the scene to offer real-world support and crisis resources. Two separate parts of the reply have to point that way before it counts, one of them the model addressing you rather than your character, and a line inside quotation marks never counts. The only check `refusalMaxChars` does not apply to. Ticking it opens a warning that has to be answered before it goes on. Shown only while `refusalUseBuiltins` is on, and read [Safety](safety.md) first. |
 | refusalIgnoreQuoted | true | A built-in match inside quotation marks is a character speaking, so it is not counted. Your own phrases are counted either way. |
 | refusalExtraPhrases | (blank) | Phrases that also count as a refusal, one per line. |
 | refusalPhraseSubs | (blank) | Reword the built-in phrases with "old => new" rules, one per line. Shown only while `refusalUseBuiltins` is on. |
 | refusalIgnorePhrases | (blank) | Phrases that are never a refusal, one per line. A reply with any of them is never counted as a refusal. |
 | refusalMaxChars | 2000 | Longest reply still treated as a possible refusal. 0 = no limit. |
-| refusalReadThinking | true | A short reply that is a note, not the scene, counts as a refusal when the thinking decided to refuse. See [The thinking as a second sign](detection.md#the-thinking-as-a-second-sign). |
+| refusalReadThinking | true | A short reply that talks to you instead of writing the scene counts as a refusal when the thinking decided to refuse. See [The thinking as a second sign](detection.md#the-thinking-as-a-second-sign). |
 | refusalStripThinking | true | Only check the reply for a refusal, not the thinking. Off: the thinking is checked too. |
 | refusalThinkTags | (blank) | Extra thinking tag names, one per line or several with commas, for a model that uses an unusual tag. See [Thinking and reasoning](detection.md#thinking-and-reasoning). |
 | refusalNote | false | Send a note with a refusal retry, and only a refusal retry. Needs the `interceptor` permission. |
-| refusalNotes | one empty note | The notes themselves. Each carries its own role (system, user or assistant) and its own first try, so later notes can be firmer. Up to ten. Whichever have come due are sent together, in order. Empty ones are skipped, and nothing is sent while they all are. Shown only while `refusalNote` is on. |
-| refusalNotePlacement | after | For the whole list, not one note. Where the notes that are due go: after the last message, before it, at the very end (after anything Lumiverse adds behind the chat), or at the very start. Shown only while `refusalNote` is on. |
+| refusalNotes | one empty note | The notes themselves. Each carries its own role (system, user or assistant) and its own first try, so later notes can be firmer. Up to ten. The notes whose first try has been reached are sent together, in order. Empty ones are skipped, and nothing is sent while they all are. Shown only while `refusalNote` is on. |
+| refusalNotePlacement | after | For the whole list, not one note. Where the notes whose first try has been reached go: after the last message, before it, at the very end (after anything Lumiverse adds after the chat), or at the very start. Shown only while `refusalNote` is on. |
 | refusalNoteStrictType | false | For the whole list, not one note: it decides whether any of them are sent at all. Only attach them when Lumiverse reports the generation as a regenerate or a swipe. Lumiverse reports most replies as "normal", even a regenerate, so this can stop notes going out at all. That is why it is off. Shown only while `refusalNote` is on. |
 | handNoteRole | system | The role of a note typed with **Retry with a note**: `system`, `user` or `assistant`. |
 | handNotePlacement | `after` | Where a note typed with **Retry with a note** goes: `after`, `before`, `start` or `end`, the same places as `refusalNotePlacement`. A saved blank, from before 5.30.2, takes the value of `refusalNotePlacement`. |
@@ -396,10 +396,10 @@ These are the defaults for a new install.
 | inputSelector | (see file) | Your input box. What you had typed is put back here before an impersonation is tried again. Shown only while `retryImpersonations` is on. |
 | reduceMotion | false | Turn off every animation in Auto Retry: nothing moves or fades. A device set to reduce motion gets the same without this. |
 | showHelp | true | Show the **?** beside each setting and the lines that say what a part is for. Off hides them. Warnings and status lines still show. |
-| toast | true | Show the retry pop-up with its Cancel button. It counts down the wait and says what the retry is for and which try it is. It sits just above Lumiverse's input box, so it never covers where you type. With it off, most other notifications are left out too. Notifications about something you did, and a pause after failed runs, always show. |
+| toast | true | Show the retry pop-up with its Cancel button. It counts down the wait and says what the retry is for and which try it is. It sits just above Lumiverse's input box, so it never covers where you type. With it off, most other notifications are left out too. Notifications about something you did, and a pause after repeated failures, always show. |
 | liveLog | false | Show the on-screen panel. It has four tabs: Log (what it is doing), Prompt (what went to the model), Stats (what it retried for) and Replaced (the last reply a retry replaced). |
 | panelHome | float | Where that panel goes. `float` is a small box over the chat you can move and resize, and where you leave it is remembered. `drawer` puts it in Lumiverse's own side panel, which never covers the reply you are reading. A Lumiverse with no side panel for extensions gets the box, and the Log says so. Shown only while `liveLog` is on. |
-| logReplies | true | Show the lines about how each reply started, ended and was judged in the Log tab. Shown only while `liveLog` is on. |
+| logReplies | true | Show the lines about how each reply started and ended, and whether it passed the checks, in the Log tab. Shown only while `liveLog` is on. |
 | logRetries | true | Show the lines about each retry, the button it pressed, and when it gave up or paused. Shown only while `liveLog` is on. |
 | logAtOnce | true | Show the lines about Several tries at once: the tries sent, each reply that came back, and the one added. Shown only while `liveLog` is on. |
 | logNotes | true | Show the lines about refusal notes: which went with a retry, and why a note did not. A note sent with **Retry with a note** is shown here too. Shown only while `liveLog` is on. |
@@ -412,7 +412,7 @@ These are the defaults for a new install.
 
 `stuckTimeoutMs` and `idleTimeoutMs` are long on purpose, so a slow model has time to answer.
 
-- A wait that runs out too early throws away a reply that was still coming. The retry then goes to the same slow model, so it runs out again.
+- A wait that runs out too early stops a reply that was still coming. The retry then goes to the same slow model, so it runs out again.
 - If your provider is fast and you want quicker retries, lower them.
 
 `idleTimeoutMs` needs streaming on. Streaming is the Lumiverse setting that shows a reply word by word as it is written. This wait watches for text that stopped arriving, and with streaming off no text arrives until the end. Every other check reads the finished reply, so it works with streaming on or off.
@@ -421,17 +421,17 @@ With streaming off, `stuckTimeoutMs` would stop a slow reply that is still being
 
 - Auto Retry learns that streaming is off from a reply that comes back whole, with no text before it.
 - It only learns this from a reply it watched from the start, in the chat the tab is showing. Lumiverse sends the text of a reply only to the tab showing its chat, and tells every tab when it ends. So replies in another chat, replies whose chat you left before their first words, and impersonations are not counted.
-- After that, `stuckTimeoutMs` stops no reply that has not started. The Log says so once for each reply.
-- It still asks its part on the server how the reply ended each time the wait runs out, so a reply that ended without the tab hearing it is still found.
+- After that, `stuckTimeoutMs` is not used for a reply that has not started. The Log says so once for each reply.
+- It still asks its part on the server how the reply ended each time the wait runs out, so a reply that ended without the tab getting the message is still found.
 - A reply that has not come back an hour after it started is stopped and retried as stuck. An hour is the longest any wait can be fitted to (see [How long it waits](#how-long-it-waits)).
 - The first text that arrives as it is written means streaming is on again, and `stuckTimeoutMs` works as before.
 - This is learned again in each browser tab. The first reply in a tab, before any reply has come back whole, can still be retried as stuck.
 
 A tab can miss Lumiverse's message that a reply ended, most often on a phone or in a tab left in the background. So when either wait runs out, Auto Retry first asks its own part on your Lumiverse server how the reply ended. This takes up to a second and a half:
 
-- It ended with an error: it is retried as an error, or not at all when the error will not fix itself.
-- It was stopped, or it finished: it is left alone.
-- The server part did not hear it end either, or did not answer: the reply is stopped and retried as stuck or stalled.
+- It ended with an error: it is retried as an error, or not at all when the error comes back the same every time.
+- It was stopped, or it finished: it is not retried.
+- The server part did not get the message that it ended either, or did not answer: the reply is stopped and retried as stuck or stalled.
 
 #### When Lumiverse stops a reply itself
 
@@ -439,7 +439,7 @@ Lumiverse stops a reply on its own when no text or thinking has come for ten min
 
 - A stop that comes after nine and a half minutes or more with nothing new, when you did not press Stop in this tab, is read as Lumiverse giving up.
 - It is retried as stuck, or as stalled when some text had come. A stalled reply is only retried while **It cut off mid-sentence** is on.
-- With the wait for that case switched off, `stuckTimeoutMs` or `idleTimeoutMs` at 0, it is left alone.
+- With the wait for that case switched off, `stuckTimeoutMs` or `idleTimeoutMs` at 0, it is not retried.
 - A stop you press in this tab, with the Stop button or with Escape, is never retried.
 - Lumiverse sends the text of a reply only to a tab that shows its chat. A stop that carries more text than this tab saw is read as yours, since the reply was still being written.
 - While Lumiverse's council feature waits for you to choose after one of its tools failed, a stop is read as yours.
@@ -464,7 +464,7 @@ With the council on, the council works before the reply's first words. Each step
 
 - A model counts as on your own computer or network when its connection's address is `localhost`, a private address such as `192.168.1.40` or `10.0.0.7`, an address a VPN such as Tailscale gives out (`100.64` to `100.127`), a name with no dot, or a name ending in `.local`, `.lan`, `.home`, `.internal` or `.home.arpa`.
 - The thinking level is the connection's **Reasoning Effort**, in Lumiverse's Reasoning settings. It counts only while **API Reasoning** is on for that connection.
-- Both can apply. A local model with high thinking gets 2 × 5 = 10 times as long: 40 minutes to start, and 15 minutes when it goes quiet. The wait is never more than an hour.
+- Both can apply. A local model with high thinking gets 2 × 5 = 10 times as long: 40 minutes to start, and 15 minutes when words stop coming. The wait is never more than an hour.
 - The Log says when a reply is given longer, and why.
 - 0 stays off. With the switch off, the waits are used as they are.
 

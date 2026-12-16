@@ -23,13 +23,13 @@ And two for an impersonation, shown while **Check an impersonation too** is on:
 
 How a retry finds the button:
 
-- Your own selectors are tried first, then the built-in list. So a list you saved in an older version can never hide a button the built-in list would find.
+- Your own selectors are tried first, then the built-in list. So if your own selectors find nothing, for example ones saved in an older version, the built-in list is still tried.
 - Each built-in list starts with the hidden mark Lumiverse puts on its own controls: the Regenerate button, the Continue button, the box that holds the swipe arrows, and the Impersonate button. These keep working if a button's label changes wording or language. The next / swipe arrow is the last button in its box. This also works while the arrow shows that a new reroll is ready.
 - The input box is found with the same list Auto Refine uses. It starts with Lumiverse's own name for the box, and ends with any text box.
 - It presses the button on the newest message.
 - A button that is hidden or grayed out is skipped, because pressing it would do nothing and waste a retry.
 - If no button is on screen yet, it keeps looking for two and a half seconds. Lumiverse sometimes shows its buttons a moment after a reply ends.
-- It never presses a button inside another extension, such as any drawer tab, floating widget or pop-up that another extension added. Another extension can have its own chat with its own **Regenerate** button, and a retry is only for the chat.
+- It never presses a button inside another extension, such as any drawer tab, floating widget or pop-up that another extension added. Another extension can have its own chat with its own **Regenerate** button, and a retry only presses buttons in Lumiverse's own chat.
 - **Pick it for me** says so if you hold a button inside another extension, and does not save it.
 
 ## Swipe or regenerate
@@ -41,7 +41,7 @@ Turn it off, and a retry presses **regenerate** instead. This redoes the reply i
 - Whichever button the switch prefers, the other is the backup.
 - This applies to every reason for a retry, including empty replies and errors.
 - If a retry has to use the backup, the log says so.
-- If a press lands but no reply starts, it presses the other button once before giving up on that try. This happens when a swipe button moves between existing rerolls instead of making a new one.
+- If the press works but no reply starts, it presses the other button once before giving up on that try. This happens when a swipe button moves between existing rerolls instead of making a new one.
 
 ## Group chats
 
@@ -53,7 +53,7 @@ So in a group chat, before a retry presses a button:
 2. If the newest message is the failed reply itself, it presses **next / swipe** or **regenerate** as usual.
 3. If not, it presses that character's button in Lumiverse's group member bar, the row of characters above the input box. This writes a new reply as that character, as when you press it yourself.
 
-The button is found by the character's own name, so a character with an alternate name is found too. If it cannot read the chat, or two characters in the group have the same name, it presses **regenerate** as before, and the Log says why. Reading the chat needs the `chat_mutation` permission, and reading the name needs `characters`.
+The button is found by the character's own name, so a character with an alternate name is found too. If it cannot read the chat, or two characters in the group have the same name, it presses **regenerate** as usual, and the Log says why. Reading the chat needs the `chat_mutation` permission, and reading the name needs `characters`.
 
 For example, a group chat has Mira, then Tobin. You send a message, Tobin's reply fails with an error before any text, and Lumiverse deletes it. Your message is now the newest one, so Auto Retry presses Tobin's button, and the new reply is Tobin's.
 
@@ -65,11 +65,11 @@ Lumiverse writes no reply for a muted character when their button is pressed. An
 
 ### Several characters in a row
 
-When you @mention several characters, Lumiverse writes one reply after another. Each one starts as soon as the one before it ends. A retry only works on the newest reply, so a retry that is still waiting when the next character's reply starts is called off.
+When you @mention several characters, Lumiverse writes one reply after another. Each one starts as soon as the one before it ends. A retry only works on the newest reply, so a retry that is still waiting when the next character's reply starts is canceled.
 
-- A warning says whose retry was called off, and whose reply started.
+- A warning says whose retry was canceled, and whose reply started.
 - The reply that failed is still in the chat. Swipe it to try again by hand.
-- Auto Refine is told the retry is off, so it can refine that reply.
+- Auto Refine is told the retry was canceled, so it can refine that reply.
 
 ## Setting a button without writing a selector
 
@@ -78,8 +78,8 @@ Each button setting has a **Pick it for me** button next to **Test**.
 1. Press **Pick it for me**. The settings panel hides.
 2. Press and hold the real button in Lumiverse. The selector is filled in for you.
 
-- The press is blocked, so picking your stop or regenerate button does not also press it.
-- A short press works as normal. Use this to reach a button that only appears while a reply is running: send a message, then hold the stop button.
+- Holding a button picks it and does not press it, so picking your stop or regenerate button does not also press it.
+- A short press still presses the button as usual. Use this to reach a button that only appears while a reply is running: send a message, then hold the stop button.
 - Text selection is turned off while picking, because a long press also starts a selection.
 - Press **Cancel**, or Esc on a keyboard, to stop picking.
 
@@ -91,8 +91,8 @@ Lumiverse has a **Regeneration Feedback** option. With it on, pressing regenerat
 
 When a retry opens the box, Auto Retry presses **Skip**, which regenerates with nothing added. The box is hidden while it does this, so you should not see it.
 
-- **A box you opened yourself is left alone.** Auto Retry only acts right after its own press, so your own regenerate still opens the box and waits for you.
-- If you tap anything, or press stop, just before it skips, it stops and leaves the box alone.
+- **A box you opened yourself is not touched.** Auto Retry only acts right after its own press, so your own regenerate still opens the box and waits for you.
+- If you tap anything, or press stop, just before it skips, it stops and does not touch the box.
 - It only ever presses **Skip**, never **Cancel**, so a draft you typed in the box is never sent.
 - If it cannot close the box, it shows it again straight away. The hidden box never blocks your taps.
 
@@ -100,7 +100,7 @@ You do not need to change any setting for this.
 
 ## Extra dialog buttons it may press
 
-This is behind a switch, **My dialog's button says something else**, which is off by default. Almost nobody needs it.
+This only shows while **My dialog's button says something else** is on. It is off by default. Almost nobody needs it.
 
 Turn it on only if the Regeneration Feedback box stays on screen after a retry opens it. That means Auto Retry did not recognize its button. It already knows `Skip`, `Regenerate`, `Confirm`, `Proceed`, `Submit` and `OK`. If your button says something else, for example in another language, add that word here.
 
@@ -135,7 +135,7 @@ If a retry happens (the pop-up shows) but nothing regenerates, fix the selector:
 
 "No match" does not always mean the selector is wrong. A button only exists while it is showing. The **stop** button, for example, only appears while a reply is being written, so test it then.
 
-To put the built-in selectors back, open **Reset…** at the bottom of the panel, tick only **Button selectors**, press **Reset ticked**, then **Yes, reset**, then **Save**. Every other setting is left alone. See [Resetting](settings.md#resetting).
+To put the built-in selectors back, open **Reset…** at the bottom of the panel, tick only **Button selectors**, press **Reset ticked**, then **Yes, reset**, then **Save**. No other setting changes. See [Resetting](settings.md#resetting).
 
 ---
 

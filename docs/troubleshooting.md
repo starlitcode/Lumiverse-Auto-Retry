@@ -4,7 +4,7 @@ This page covers the debug report you can paste into a bug report, the on-screen
 
 ## If it seems to do nothing
 
-Check the top of the settings panel first. If Lumiverse never gave the extension a permission, there is no error. Lumiverse never tells the extension that a reply started or ended. So it looks installed and working, but does nothing.
+Check the top of the settings panel first. A missing permission shows no error. Without the `generation` permission, Lumiverse never tells the extension that a reply started or ended. So it looks installed and working, but does nothing.
 
 - When a permission is missing, the panel says which one and what it stops.
 - If you refused one on purpose, press the × on its note to hide it until you reload.
@@ -33,7 +33,7 @@ Nothing leaves your device until you paste it somewhere.
 
 ## It retried a reply you wanted to keep
 
-Open the on-screen panel and go to the **Replaced** tab. The reply it threw away is there, with the reason. Press **Copy** to take it back.
+Open the on-screen panel and go to the **Replaced** tab. The reply that the retry replaced is there, with the reason. Press **Copy** to take it back.
 
 To stop it happening again, look at the reason. Each has its own switch under **When to count a reply as bad**:
 
@@ -51,28 +51,28 @@ To stop it happening again, look at the reason. Each has its own switch under **
 
 The **Stats** tab counts the reasons since the page loaded, so you can see which check keeps catching replies.
 
-**Impersonate is only checked when you press its button.** It writes your own turn into the input box. With **Check an impersonation too** on, an impersonation you start with the **Impersonate** button is tried again for errors, refusals, blank turns, broken text or a clear cut-off, such as a quote left open. It is never tried again just for being short or for ending without punctuation. One started from a menu, with a shortcut or in another tab is left alone. If the retry cannot find the button or the input box, set them under [Buttons it clicks](buttons.md). See [Impersonations](detection.md#impersonations).
+**Impersonate is only checked when you press its button.** It writes your own turn into the input box. With **Check an impersonation too** on, an impersonation you start with the **Impersonate** button is tried again for errors, refusals, blank turns, broken text or a clear cut-off, such as a quote left open. It is never tried again just for being short or for ending without punctuation. One started from a menu, with a shortcut or in another tab is not checked. If the retry cannot find the button or the input box, set them under [Buttons it clicks](buttons.md). See [Impersonations](detection.md#impersonations).
 
 ## It called a reply stuck after you came back to the tab
 
 A tab in the background can miss Lumiverse's messages about a reply completely. So the extension could wait for a first word that had already arrived. Two things prevent a wrong retry here, and neither needs setting:
 
-- **It checks the page before acting.** If the reply on screen has changed since the generation started, words arrived, so it does not retry. It writes a line saying so. Another extension's own chat, and anything another extension puts inside a reply, such as a card, are not counted.
-- **Time the tab spent asleep does not count.** A background tab's timers are held back or frozen. When you come back, the wait starts again from that moment, and the panel says why.
+- **It checks the page before acting.** If the reply on screen has changed since the reply started, words arrived, so it does not retry. It writes a line saying so. Another extension's own chat, and anything another extension puts inside a reply, such as a card, are not counted.
+- **Time while the browser paused the tab does not count.** A background tab's timers are held back or frozen. When you come back, the wait starts again from that moment, and the panel says why.
 
-A generation that really produced nothing is still retried.
+A reply that really sent no words is still retried.
 
 ## The same chat open in two tabs
 
 This covers two browser tabs, and also a phone and a computer.
 
-- Lumiverse names one tab on each reply. It is the tab opened or reloaded last.
+- Lumiverse picks one tab to handle each reply. It is the tab opened or reloaded last.
 - That tab retries the reply. The countdown and the pop-up show in that tab, even when you sent the message from the other one.
-- The other tab stands by. Its Log says "another tab retries this reply".
-- If no retry has started 20 seconds after the usual wait, the other tab retries instead. This covers a named tab that the browser has paused, such as on a phone with its screen off.
+- The other tab waits. Its Log says "another tab retries this reply".
+- If no retry has started 20 seconds after the usual wait, the other tab retries instead. This covers a picked tab that the browser has paused, such as on a phone with its screen off.
 - **Cancel** on the pop-up, or switching Auto Retry off, stops retrying in every tab. **Stop** on a reply does too.
-- When a paused tab runs again, it calls off any retry it had waiting, once it sees that the other tab has retried the reply or given up on it.
-- On a Lumiverse that names no tab, every tab retries, as before.
+- When a paused tab runs again, it cancels any retry it had waiting, once it sees that the other tab has retried the reply or given up on it.
+- On a Lumiverse that picks no tab, every tab retries.
 
 ## "No chat is open"
 
@@ -98,14 +98,14 @@ On the **Stats** tab, these retries are counted on a row called **Chats without 
 
 ## The on-screen panel
 
-Turn on **Show the on-screen panel** under Basics to watch it work live. The row under it chooses where it goes: floating over the chat, or in Lumiverse's sidebar drawer. It is useful on a phone, where there is no browser console.
+Turn on **Show the on-screen panel** under Basics to watch it work live. The row under it chooses where it goes: floating over the chat, or in Lumiverse's sidebar drawer. It is useful on a phone, where there are no developer tools.
 
 It has four tabs:
 
 - **Log** updates as replies arrive and retries happen.
 - **Prompt** shows the whole prompt that went to the model, with your retry notes marked where they were added. It needs the `interceptor` permission, which lets an extension read and add to a prompt. The tab says so if it is empty.
 - **Stats** shows what it has been doing and what it keeps retrying for, and says when it has paused itself after repeated failures.
-- **Replaced** shows the last reply a retry threw away in this chat.
+- **Replaced** shows the last reply a retry replaced in this chat.
 
 Drag the panel by its header, and resize it from the bottom corner. **Copy** and **Clear** act on the tab you are looking at. Turning off **Show the on-screen panel** hides it. More about each tab is in [All settings](settings.md#the-on-screen-panel).
 
