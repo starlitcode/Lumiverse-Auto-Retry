@@ -1020,6 +1020,8 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
     if (userId) req.userId = userId;
     if (controller) req.signal = controller.signal;
     let call: Promise<any>;
+    // When it was sent, so the panel can tell how fast the reply came back.
+    const sentAt = Date.now();
     try {
       call = Promise.resolve(spindle.generate.quiet(req));
     } catch (e) {
@@ -1033,6 +1035,7 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
           index: i,
           content: prefill.text + String((res && res.content) || ''),
           reasoning: prefill.thinking + thought,
+          ms: Date.now() - sentAt,
         });
       })
       .catch((e: any) => {

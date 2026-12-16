@@ -619,6 +619,8 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 - The text that is counted stays on your Lumiverse server. Counting is free and calls no model.
 - Lumiverse sends the text in small batches. The time runs from the first batch to the last. The first batch's own characters are not counted, since they were written before it arrived.
 - A reply that streamed for under 3 seconds, or sent under 600 characters after the first batch, is not judged. A short burst says too little about speed.
+- A reply from [Several tries at once](tries-at-once.md) does not stream. It comes back whole, so its time runs from when it was sent to when it came back. That time takes in the wait before the reply started, so the speed reads a little lower than it really was. A reply caught this way was at least that fast.
+- In a group chat, each reply is timed on its own, whichever character writes it.
 
 ### An example
 

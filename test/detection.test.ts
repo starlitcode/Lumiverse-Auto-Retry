@@ -2436,6 +2436,15 @@ describe("a reply that came in too fast", () => {
     expect(Math.round(streamSpeed(5500, 100, 1000, 7000, 0))).toBe(225);
     expect(Math.round(streamSpeed(5500, 100, 1000, 7000, NaN))).toBe(225);
   });
+  test("a reply that came back whole is timed from when it was sent", () => {
+    const { wholeSpeed } = __testing as any;
+    expect(Math.round(wholeSpeed(6000, 5000, 4))).toBe(300);
+    expect(Math.round(wholeSpeed(6000, 15000, 4))).toBe(100);
+    expect(Math.round(wholeSpeed(6000, 5000, 0))).toBe(300);
+    // Too little to judge.
+    expect(wholeSpeed(6000, 2000, 4)).toBe(0);
+    expect(wholeSpeed(300, 9000, 4)).toBe(0);
+  });
   test("characters to a token come from the count, held to the range a real tokenizer gives", () => {
     expect(charsPerTokenOf(900, 300)).toBe(3);
     expect(charsPerTokenOf(900, 9000)).toBe(1.5);

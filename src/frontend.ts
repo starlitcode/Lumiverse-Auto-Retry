@@ -4729,6 +4729,15 @@ function streamSpeed(chars: number, firstChars: number, firstAt: number, lastAt:
   const per = charsPerToken > 0 && Number.isFinite(charsPerToken) ? charsPerToken : 4;
   return after / per / (ms / 1000);
 }
+// How fast a reply that came back whole was, in tokens a second, from its
+// characters and the time since it was sent. 0 under the same least amounts
+// as streamSpeed. The time takes in the wait before the reply started, so this
+// is never faster than the reply really was.
+function wholeSpeed(chars: number, ms: number, charsPerToken = 4): number {
+  if (!(ms >= FAST_MIN_MS) || !(chars >= FAST_MIN_CHARS)) return 0;
+  const per = charsPerToken > 0 && Number.isFinite(charsPerToken) ? charsPerToken : 4;
+  return chars / per / (ms / 1000);
+}
 // Characters to a token from a count of a piece of text, held to a range a
 // real tokenizer gives, so one odd count cannot make every reply read as too
 // fast or too slow. 0 when the count says nothing.
@@ -6974,7 +6983,7 @@ export function setup(ctx: Ctx, opts?: any) {
         node.style.whiteSpace = "pre-wrap";
         node.textContent = r.text;
         body.insertBefore(node, prev ? prev.nextSibling : body.firstChild);
-        if (!still) unfold(node, true);
+        if (!still) unfold(node, true, true);
       }
       prev = node;
     }
@@ -8921,7 +8930,8 @@ export function setup(ctx: Ctx, opts?: any) {
   // The words go from fromO to toO in opacity and from fromY to toY in a
   // slide, over the part of the travel after lead. curve is a cubic bezier
   // curve. done runs once, at the end, unless another move takes the box
-  // first. A page that draws no frames, such as a tab in the background, is
+  // first. whole moves all of it, for a part added, which can be scrolled
+  // to as it moves. A page that draws no frames, such as a tab in the background, is
   // given the end at once.
   // How much of a moving part can be seen, in CSS pixels. room is from its
   // top down to the lowest edge it can be seen above: the bottom of the box
@@ -8965,6 +8975,10 @@ export function setup(ctx: Ctx, opts?: any) {
   // A little more than the room is moved, so the edge of what is set at once
   // is never in sight.
   const SEEN_SPARE = 24;
+  // The heights moving right now, so a part can count the room that a part
+  // above it gives up, or takes, as both move. A row that opens as the rows
+  // above it close rides up into sight while it opens.
+  const moving = new Set<{ node: any; from: number; to: number; token: any }>();
   const FOLD_FRAME_MS = 34;
   function curveAt(c: number[], x: number): number {
     if (x <= 0) return 0;
@@ -8979,7 +8993,7 @@ export function setup(ctx: Ctx, opts?: any) {
     }
     return at(y1, y2, t);
   }
-  function stepFold(node: any, moves: Array<[string, number, number]>, fade: number[], ms: number, curve: number[], done: () => void) {
+  function stepFold(node: any, moves: Array<[string, number, number]>, fade: number[], ms: number, curve: number[], done: () => void, whole = false) {
     const token = {};
     node._arStep = token;
     const [fromO, toO, fromY, toY, lead] = fade;
@@ -8988,13 +9002,29 @@ export function setup(ctx: Ctx, opts?: any) {
     // what is out of sight below is taken off first, as far as the box can
     // still scroll, so nothing in sight moves when it goes.
     const tall = moves.find((m) => m[0] === "height");
-    if (tall) {
+    if (tall && !whole) {
       try {
         const seen = seenRoom(node);
         if (seen) {
+          // What the parts above it in the same box give up, or take.
+          const top = node.getBoundingClientRect().top;
+          for (const m of moving) {
+            // One that another move took over, or that left the page, is done.
+            if (m.node._arStep !== m.token || !m.node.isConnected) {
+              moving.delete(m);
+              continue;
+            }
+            if (m.node === node || m.node.contains(node) || node.contains(m.node)) continue;
+            if (m.node.getBoundingClientRect().top < top) seen.room += m.from - m.to;
+          }
+          // Only a part mostly out of sight: a short one moves whole, the
+          // same as it always did.
           const edge = seen.room + SEEN_SPARE;
-          if (tall[2] > tall[1] && tall[2] > edge) tall[2] = Math.max(tall[1], edge);
-          else if (tall[1] > tall[2]) tall[1] -= Math.max(0, Math.min(tall[1] - Math.max(tall[2], edge), seen.below));
+          const travel = Math.abs(tall[2] - tall[1]);
+          if (edge < travel / 2) {
+            if (tall[2] > tall[1]) tall[2] = Math.max(tall[1], edge);
+            else tall[1] -= Math.max(0, Math.min(tall[1] - Math.max(tall[2], edge), seen.below));
+          }
         }
       } catch (_) {}
     }
@@ -9005,6 +9035,8 @@ export function setup(ctx: Ctx, opts?: any) {
       node.style.opacity = String(fromO + (toO - fromO) * q);
       node.style.transform = "translateY(" + (fromY + (toY - fromY) * q) + "px)";
     };
+    const mine = tall ? { node: node, from: tall[1], to: tall[2], token: token } : null;
+    if (mine) moving.add(mine);
     let spent = 0;
     let last = 0;
     let frames = 0;
@@ -9013,6 +9045,7 @@ export function setup(ctx: Ctx, opts?: any) {
       if (ended || node._arStep !== token) return;
       ended = true;
       node._arStep = null;
+      if (mine) moving.delete(mine);
       put(1);
       done();
     };
@@ -9022,7 +9055,15 @@ export function setup(ctx: Ctx, opts?: any) {
         frames++;
         if (last) spent += Math.min(FOLD_FRAME_MS, Math.max(0, now - last));
         last = now;
-        if (spent >= ms || !node.isConnected) return end();
+        if (!node.isConnected) return end();
+        // The last frame is drawn at the end itself, and let go on the next.
+        // Let go straight from the frame before, it would step the last pixel
+        // or two in a frame of its own.
+        if (spent >= ms) {
+          put(1);
+          requestAnimationFrame(end);
+          return;
+        }
         put(spent / ms);
         requestAnimationFrame(step);
       } catch (_) {
@@ -9237,7 +9278,7 @@ export function setup(ctx: Ctx, opts?: any) {
   // fromHidden is a box that was not on the panel, which opens from nothing.
   // Otherwise the box is part way through closing, and turns round from the
   // height it has reached.
-  function unfold(node: any, fromHidden: boolean) {
+  function unfold(node: any, fromHidden: boolean, whole = false) {
     try {
       if (!node || !node.style || typeof node.getBoundingClientRect !== "function") return;
       const fromH = fromHidden ? 0 : cssHeight(node);
@@ -9295,16 +9336,16 @@ export function setup(ctx: Ctx, opts?: any) {
       }
       const token = {};
       node._arFold = token;
-      // The curve the pop-ups use: it moves on the first frame and lands
-      // softly. The words come in over the last three quarters of the space,
-      // so the first of it opens before they show.
-      stepFold(node, moves, [fromO, 1, fromHidden ? -4 : 0, 0, 0.25], 240, [0.2, 0.8, 0.28, 1], () => {
+      // An even ease-out over 300 ms, so each frame moves about the same small
+      // step at the start and it slows at the end. The words come in over the
+      // last three quarters of the space, so the first of it opens before they show.
+      stepFold(node, moves, [fromO, 1, fromHidden ? -4 : 0, 0, 0.25], 300, [0, 0, 0.58, 1], () => {
         if (node._arFold !== token) return;
         node._arFold = null;
         // Its own height back, so a row that grows later is not held at the
         // height it had on arrival.
         clearFold(node);
-      });
+      }, whole);
     } catch (_) {}
   }
 
@@ -13734,11 +13775,17 @@ export function setup(ctx: Ctx, opts?: any) {
         showToast("Auto Retry did not retry: a reply matches one of your hard failures, so trying again would not help.", { kind: "warning" });
         return;
       }
-      if (problem) {
-        run.reason = problem;
-        run.lastProblem = problem;
+      // A reply from several tries at once comes back whole, so its speed is
+      // read from the time since it was sent. That time takes in the wait
+      // before the reply started, so it reads slower than it streamed, and a
+      // reply caught here was at least this fast.
+      const speed = wholeSpeed(content.length + thought.length, Number(msg.ms) || 0, s.charsPerToken);
+      const fast = cfg.retryOnFast && speed > cfg.fastTokensPerSec ? FAST_WHY : "";
+      if (problem || fast) {
+        run.reason = problem || fast;
+        run.lastProblem = problem || fast;
         run.lastText = content;
-        log("atonce", "reply " + run.back + " of " + run.count + ": " + problem);
+        log("atonce", "reply " + run.back + " of " + run.count + ": " + (problem || fast + ", about " + Math.round(speed) + " tokens a second"));
         return;
       }
       run.adding = true;
@@ -18956,9 +19003,22 @@ export function setup(ctx: Ctx, opts?: any) {
                 // Its space closes rather than going between two frames, the
                 // same as a block in Auto Refine.
                 foldAway(wrap, () => {
+                  // The list is drawn again, which would take the cursor out
+                  // of a note being typed in, such as one added while this
+                  // one closed. It is put back in the same note.
+                  const typing = Array.from(list.querySelectorAll("textarea")).indexOf(document.activeElement as any);
+                  const sel = typing >= 0 ? [(document.activeElement as any).selectionStart, (document.activeElement as any).selectionEnd] : null;
                   notes.splice(i, 1);
                   push();
                   draw();
+                  const back = typing > i ? typing - 1 : typing < i ? typing : -1;
+                  const box: any = back >= 0 ? list.querySelectorAll("textarea")[back] : null;
+                  if (box && box.focus) {
+                    try {
+                      box.focus({ preventScroll: true });
+                      if (sel) box.setSelectionRange(sel[0], sel[1]);
+                    } catch (_) {}
+                  }
                 });
               },
             );
@@ -19056,7 +19116,7 @@ export function setup(ctx: Ctx, opts?: any) {
         // The notes above it are drawn as they were, so nothing else moves.
         const rows = list.querySelectorAll("[data-ar-note-row]");
         const added: any = rows[rows.length - 1];
-        if (added) unfold(added, true);
+        if (added) unfold(added, true, true);
         const boxes = list.querySelectorAll("textarea");
         const last: any = boxes[boxes.length - 1];
         if (!last) return;
@@ -21004,6 +21064,7 @@ export const __testing = {
   streamSpeed,
   FAST_WHY,
   charsPerTokenOf,
+  wholeSpeed,
   LOG_KINDS,
   isLocalUrl,
   fitWait,
