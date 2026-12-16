@@ -54,9 +54,9 @@ The first retry waits 2 seconds. Each wait after that is about twice as long, up
 
 It waits 4 minutes for a reply to start, and 90 seconds when text stops coming in. **Fit the wait to the model** makes both waits longer for a model on your own computer or network, and for a model set to think more. If your model is slower still, raise the two waits. See [How long it waits](settings.md#how-long-it-waits) and [The two waits for a frozen reply](settings.md#the-two-waits-for-a-frozen-reply).
 
-**Why did it call a reply stuck after I came back to the tab?**
+**Why did it say no words came in time, after I came back to the tab?**
 
-A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page before it acts, and time while the browser paused the tab does not count. See [It called a reply stuck after you came back to the tab](troubleshooting.md#it-called-a-reply-stuck-after-you-came-back-to-the-tab).
+A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page before it acts, and time while the browser paused the tab does not count. See [It said no words came in time after you came back to the tab](troubleshooting.md#it-said-no-words-came-in-time-after-you-came-back-to-the-tab).
 
 **What happens with the same chat open in two tabs, or on my phone and my computer?**
 

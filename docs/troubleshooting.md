@@ -53,7 +53,7 @@ The **Stats** tab counts the reasons since the page loaded, so you can see which
 
 **Impersonate is only checked when you press its button.** It writes your own turn into the input box. With **Check an impersonation too** on, an impersonation you start with the **Impersonate** button is tried again for errors, refusals, blank turns, broken text or a clear cut-off, such as a quote left open. It is never tried again just for being short or for ending without punctuation. One started from a menu, with a shortcut or in another tab is not checked. If the retry cannot find the button or the input box, set them under [Buttons it clicks](buttons.md). See [Impersonations](detection.md#impersonations).
 
-## It called a reply stuck after you came back to the tab
+## It said no words came in time after you came back to the tab
 
 A tab in the background can miss Lumiverse's messages about a reply completely. So the extension could wait for a first word that had already arrived. Two things prevent a wrong retry here, and neither needs setting:
 
