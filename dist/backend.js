@@ -34,7 +34,7 @@
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.39.0';
+const VERSION = '5.39.1';
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
 // follow the user between devices. The browser copy is a fast local cache, not
@@ -275,7 +275,7 @@ async function saveReplaced(userId, on, changed = false, saveId) {
                 spindle.log.warn('auto-retry: could not save the replaced replies to the account');
             }
             catch (__) { }
-            replyTo(userId, { type: 'account_save_failed', what: 'replaced', saveId: typeof saveId === 'string' ? saveId : undefined });
+            replyTo(userId, { type: 'account_save_failed', what: 'replaced', saveId: typeof saveId === 'string' ? saveId : undefined, why: failWhy(e) });
         }
     });
     return kept;
@@ -504,6 +504,11 @@ function savedTo(userId, what, saveId) {
 // of whoever sent it. A user-scoped install ignores the argument.
 // With a tab named, only that tab gets the message. A Lumiverse that does not
 // know the third argument ignores it and sends to every tab.
+// What Lumiverse said when a read or a write failed, passed to the panel so
+// the Log and the warning can say why.
+function failWhy(e) {
+    return String((e && e.message) || e || '');
+}
 function replyTo(userId, msg, tab) {
     try {
         if (tab)
@@ -980,6 +985,10 @@ async function tryAtOnce(payload, userId) {
         // Lumiverse builds a prompt for an extension as the chat's own card, with
         // no way to name another. In a group chat the tries would be written as
         // that card, whoever wrote the reply. A kept prompt is the reply's own.
+        // A chat that cannot be read might be a group chat, so it is treated as
+        // one here too, as groupChatWhy does, and a normal retry is used.
+        if (read.why)
+            return fail(read.why);
         if (read.meta && read.meta.group === true)
             return fail('this is a group chat, and Lumiverse builds a prompt for an extension as the chat\'s first character, so the tries could be written as the wrong one');
         try {
@@ -1351,7 +1360,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
                     catch (__) { }
                     // The id goes back with the failure, so the panel stops sending
                     // this save again.
-                    replyTo(userId, { type: 'account_save_failed', what: 'settings', saveId: payload.saveId });
+                    replyTo(userId, { type: 'account_save_failed', what: 'settings', saveId: payload.saveId, why: failWhy(e) });
                 }
             });
             return;
@@ -1361,12 +1370,14 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             // failed: the account could not be read, which is not the same as
             // nothing saved there. The panel then keeps its copy and writes nothing.
             let failed = false;
+            let why = '';
             try {
                 settings = await readUserJson(SETTINGS_FILE, userId);
             }
             catch (e) {
                 settings = null;
                 failed = true;
+                why = failWhy(e);
                 try {
                     spindle.log.warn('auto-retry: ' + ((e && e.message) || 'the account could not be read'));
                 }
@@ -1380,7 +1391,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             // This runs on every page load and it is the only path that arrives with
             // a userId, so it is the one that can resolve per-user storage. The
             // startup read above cannot: it has no user to read for.
-            replyTo(userId, { type: 'loaded_settings', requestId: payload.requestId, settings: settings, failed: failed, who: whoMark(userId) });
+            replyTo(userId, { type: 'loaded_settings', requestId: payload.requestId, settings: settings, failed: failed, why: why, who: whoMark(userId) });
             return;
         }
         // Which chat the user is looking at. The frontend cannot ask for this
@@ -1637,7 +1648,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
                         spindle.log.warn('auto-retry: could not save presets to the account');
                     }
                     catch (__) { }
-                    replyTo(userId, { type: 'account_save_failed', what: 'presets', saveId: payload.saveId });
+                    replyTo(userId, { type: 'account_save_failed', what: 'presets', saveId: payload.saveId, why: failWhy(e) });
                 }
             });
             return;
@@ -1727,7 +1738,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
                         spindle.log.warn('could not save the chats switched off to the account: ' + ((e && e.message) || String(e)));
                     }
                     catch (_) { }
-                    replyTo(userId, { type: 'account_save_failed', what: 'state', saveId: payload.saveId });
+                    replyTo(userId, { type: 'account_save_failed', what: 'state', saveId: payload.saveId, why: failWhy(e) });
                 }
             });
             return;
@@ -1735,27 +1746,31 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
         if (payload.type === 'load_state') {
             let state = null;
             let failed = false;
+            let why = '';
             try {
                 state = await readUserJson(STATE_FILE, userId);
             }
-            catch (_) {
+            catch (e) {
                 state = null;
                 failed = true;
+                why = failWhy(e);
             }
-            replyTo(userId, { type: 'loaded_state', requestId: payload.requestId, state: state, failed: failed, who: whoMark(userId) });
+            replyTo(userId, { type: 'loaded_state', requestId: payload.requestId, state: state, failed: failed, why: why, who: whoMark(userId) });
             return;
         }
         if (payload.type === 'load_presets') {
             let presets = null;
             let failed = false;
+            let why = '';
             try {
                 presets = await readUserJson(PRESETS_FILE, userId);
             }
-            catch (__) {
+            catch (e) {
                 presets = null;
                 failed = true;
+                why = failWhy(e);
             }
-            replyTo(userId, { type: 'loaded_presets', requestId: payload.requestId, presets: presets, failed: failed, who: whoMark(userId) });
+            replyTo(userId, { type: 'loaded_presets', requestId: payload.requestId, presets: presets, failed: failed, why: why, who: whoMark(userId) });
             return;
         }
     }

@@ -8,6 +8,24 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.39.1
+
+_2026-12-17_
+
+### Changed
+
+- **A failed save or read says why.** When your settings, presets, chats switched off or a replaced reply cannot be read from or saved to your account, the Log and the warning add what Lumiverse said, such as "Lumiverse said: the disk is full."
+- **The Log gives the speed of a reply kept from several tries.** With **Several tries at once** and the speed check both on, the Log line for the reply it kept also says about how many tokens a second it came in at.
+- **The Log says when tokens are only estimated.** If Lumiverse cannot count tokens, the Log says so once, with the reason, and that a token is taken as about 4 characters.
+
+### Fixed
+
+- **Several tries at once could be written as the wrong character.** When the chat could not be read, the tries were still built as the chat's first character, which in a group chat may not be the one who wrote the reply. Now a normal retry is used, and the Log says why.
+- **Several tries at once could still start after the extension stopped.** If Lumiverse stopped the extension, such as for an update, while a retry note was being set up, the tries were still sent. Now nothing is sent once it has stopped.
+- **Debug info showed text you wrote in full.** Your own phrases and notes were printed whole in Debug info, and so was the chat's id. Now text you wrote shows only its length, and no chat id is in it.
+
+---
+
 ## 5.39.0
 
 _2026-12-17_
