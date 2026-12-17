@@ -18348,8 +18348,14 @@ export function setup(ctx: Ctx, opts?: any) {
       dArea.rows = 6;
       dArea.placeholder =
         "Press Build preview to fill this, then edit out anything private before copying.";
-      dArea.style.cssText =
-        "width:100%;box-sizing:border-box;font-family:var(--lumiverse-font-mono,ui-monospace,monospace) !important;font-size:12px;padding:8px;border-radius:var(--lumiverse-radius,8px);border:1px solid var(--lumiverse-border,#3a3543);background:var(--lumiverse-input-bg,var(--lumiverse-fill,rgba(0,0,0,.15)));color:var(--lumiverse-text,#e9e4f0);resize:vertical";
+      // A box like the others, which lights up under the pointer and when
+      // typed in, since it is edited to take out anything private. Its text
+      // is smaller and in the theme's fixed-width font.
+      dArea.style.cssText = "width:100%;box-sizing:border-box;resize:vertical";
+      styleField(dArea);
+      dArea.style.setProperty("font-family", "var(--lumiverse-font-mono,ui-monospace,monospace)", "important");
+      dArea.style.fontSize = "12px";
+      dArea.style.padding = "8px";
 
       const buildBtn = btn("Build preview", false);
       buildBtn.addEventListener("click", () => {
