@@ -8983,18 +8983,22 @@ export function setup(ctx: Ctx, opts?: any) {
   // A key that goes down when it is pressed. On a phone, Chrome can draw
   // :active late for a short tap, or not at all, and a page busy as the
   // finger lands, such as just after an update or a long idle, can take it
-  // off again before a frame is drawn. So a touch marks the tab or button with
-  // data-ar-down, and the press rules read it as well as :active. The mark
-  // waits PRESS_WAIT_MS, so a touch that turns into a scroll (pointercancel)
-  // never presses the key. A tap that ends sooner is marked as it ends. The
-  // mark is then kept for PRESS_HOLD_MS and two frames, so it is drawn even
-  // on a busy page, and taken off to let the key spring back. A mouse press
-  // is left to :active, which Chrome draws while the button is held.
+  // off again before a frame is drawn. So a touch marks the tab or button
+  // with data-ar-down, and the press rules read it as well as :active. The
+  // mark waits PRESS_WAIT_MS, so a touch that turns into a scroll
+  // (pointercancel) never presses the key. A tap that ends sooner is marked
+  // once its click has gone out: a change to the button between the finger
+  // lifting and the click makes Chrome send the click to the page instead.
+  // The mark is then kept for PRESS_HOLD_MS and two frames, so it is drawn
+  // even on a busy page, and taken off to let the key spring back. A mouse
+  // press is left to :active, which Chrome draws while the button is held.
+  // A menu entry is a row of a list, so it is not marked.
   const PRESS_WAIT_MS = 50;
   const PRESS_HOLD_MS = 90;
   {
-    type Press = { el: HTMLElement; id: number; shown: number; wait: any };
+    type Press = { el: HTMLElement; id: number; shown: number; wait: any; up: boolean };
     let press: Press | null = null;
+    let lifted: Press | null = null;
     const waits = new Set<any>();
     const later = (fn: () => void, ms: number) => {
       const t = setTimeout(() => {
@@ -9014,30 +9018,8 @@ export function setup(ctx: Ctx, opts?: any) {
       waits.delete(p.wait);
       p.el.removeAttribute("data-ar-down");
     };
-    const onPressDown = (e: PointerEvent) => {
-      if (press) drop(press);
-      press = null;
-      if (e.button > 0 || e.pointerType === "mouse") return;
-      const t: any = e.target;
-      if (!t || typeof t.closest !== "function") return;
-      const key = t.closest("[data-ar-btn], [data-ar-tab]") as HTMLElement | null;
-      if (!key || (key as HTMLButtonElement).disabled) return;
-      // The names are this extension's own. A drawer tab or widget is marked
-      // with the extension's id, so another's is passed over. A pop-up
-      // Lumiverse draws is marked with its own id and not the extension's,
-      // and this extension's pop-ups hold keys too.
-      const mark = key.closest("[data-spindle-extension-root],[data-spindle-ext]");
-      if (mark && (mark.getAttribute("data-spindle-extension-root") || mark.getAttribute("data-spindle-ext") || "") !== "auto_retry") return;
-      const p: Press = { el: key, id: e.pointerId, shown: 0, wait: 0 };
-      press = p;
-      p.wait = later(() => {
-        if (press === p) show(p);
-      }, PRESS_WAIT_MS);
-    };
-    const onPressUp = (e: PointerEvent) => {
-      const p = press;
-      if (!p || p.id !== e.pointerId) return;
-      press = null;
+    // Shown if it was not, then held and let go.
+    const finish = (p: Press) => {
       clearTimeout(p.wait);
       waits.delete(p.wait);
       show(p);
@@ -9048,6 +9030,46 @@ export function setup(ctx: Ctx, opts?: any) {
         }),
       );
     };
+    const onPressDown = (e: PointerEvent) => {
+      if (press) drop(press);
+      press = null;
+      if (e.button > 0 || e.pointerType === "mouse") return;
+      const t: any = e.target;
+      if (!t || typeof t.closest !== "function") return;
+      const key = t.closest("[data-ar-btn], [data-ar-tab]") as HTMLElement | null;
+      if (!key || (key as HTMLButtonElement).disabled || key.closest('[role="menu"]')) return;
+      // The names are this extension"s own. A drawer tab or widget is
+      // marked with the extension"s id, so another"s is passed over. A pop-up
+      // Lumiverse draws is marked with its own id and not the extension"s,
+      // and this extension"s pop-ups hold keys too.
+      const mark = key.closest("[data-spindle-extension-root],[data-spindle-ext]");
+      if (mark && (mark.getAttribute("data-spindle-extension-root") || mark.getAttribute("data-spindle-ext") || "") !== "auto_retry") return;
+      const p: Press = { el: key, id: e.pointerId, shown: 0, wait: 0, up: false };
+      press = p;
+      p.wait = later(() => {
+        if (press === p) show(p);
+      }, PRESS_WAIT_MS);
+    };
+    const onPressUp = (e: PointerEvent) => {
+      const p = press;
+      if (!p || p.id !== e.pointerId) return;
+      press = null;
+      if (p.shown) return finish(p);
+      // Not drawn yet: wait for the click, or a short time when none comes.
+      clearTimeout(p.wait);
+      waits.delete(p.wait);
+      lifted = p;
+      p.wait = later(() => {
+        if (lifted === p) lifted = null;
+        finish(p);
+      }, PRESS_WAIT_MS);
+    };
+    const onPressClick = () => {
+      const p = lifted;
+      if (!p) return;
+      lifted = null;
+      finish(p);
+    };
     const onPressCancel = (e: PointerEvent) => {
       const p = press;
       if (!p || p.id !== e.pointerId) return;
@@ -9057,14 +9079,20 @@ export function setup(ctx: Ctx, opts?: any) {
     document.addEventListener("pointerdown", onPressDown, true);
     document.addEventListener("pointerup", onPressUp, true);
     document.addEventListener("pointercancel", onPressCancel, true);
+    // After the click has reached its button: listened for on the window,
+    // which hears it last.
+    window.addEventListener("click", onPressClick);
     disposers.push(() => {
       document.removeEventListener("pointerdown", onPressDown, true);
       document.removeEventListener("pointerup", onPressUp, true);
       document.removeEventListener("pointercancel", onPressCancel, true);
+      window.removeEventListener("click", onPressClick);
       for (const t of waits) clearTimeout(t);
       waits.clear();
       if (press) drop(press);
+      if (lifted) drop(lifted);
       press = null;
+      lifted = null;
     });
   }
 
