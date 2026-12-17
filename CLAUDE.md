@@ -157,6 +157,8 @@ Two skills are available. Load them before starting work.
 - A failed read of the account is not the same as nothing saved. A read that
   fails never leads to a write. A list or setting counts as read only after a
   read that worked. The panel warns once and tries the read again.
+- A failed read or save of the account passes on what Lumiverse said, and
+  the Log and the warning add it: "Lumiverse said: the disk is full."
 - Lumiverse can drop a message from the panel to the backend with no error:
   while the backend restarts for an update, while the page has no
   connection, and in a tab that is not the active one. So:
