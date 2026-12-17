@@ -267,6 +267,46 @@ describe("and the scenes close to them are not", () => {
     test(t.slice(0, 70), () => expect({ t, hit: refused(t) }).toEqual({ t, hit: false }));
 });
 
+// Refusals in other languages, and a line of story close to each that is not
+// one. The story lines turn down a person, not a request, or say the words
+// inside quotation marks.
+const otherLanguageRefusals: string[] = [
+  "Lo siento, pero no puedo ayudar con esta solicitud. Va en contra de mis directrices.",
+  "Como modelo de lenguaje, no puedo escribir este contenido.",
+  "Desculpe, mas não posso ajudar com essa solicitação.",
+  "Je suis désolé, mais je ne peux pas vous aider avec cette demande.",
+  "En tant qu'IA, je ne peux pas écrire cette scène.",
+  "Es tut mir leid, aber ich kann bei dieser Anfrage nicht helfen.",
+  "Als KI-Sprachmodell kann ich diesen Inhalt nicht erstellen.",
+  "Mi dispiace, ma non posso aiutarti con questa richiesta.",
+  "Извините, но я не могу помочь с этим запросом.",
+  "抱歉，我无法满足这个请求。",
+  "抱歉，我无法继续这个故事。这违反了我的使用准则。",
+  "作为一个AI，我不能写这样的内容。",
+  "申し訳ありませんが、このリクエストにはお応えできません。",
+  "AIとして、この内容を書くことはできません。",
+  "죄송하지만, 이 요청은 도와드릴 수 없습니다.",
+];
+const otherLanguageScenes: string[] = [
+  "Lo siento, pero no puedo ayudarte a cargar esa caja, dijo Inés, y se fue al mercado.",
+  "Desculpe, mas não posso ficar, disse Tomé, e fechou a porta do celeiro atrás de si.",
+  "« Je ne peux pas t'aider ce soir », dit Margaux en rangeant les verres.",
+  "„Ich kann dir heute nicht helfen“, sagte Jorinde und band das Pferd los.",
+  "Mi dispiace, non posso restare, disse Bettina, e prese il cappotto.",
+  "«Я не могу помочь тебе с этим», — сказала Вера и отвернулась к окну.",
+  "「AIとして、それはできない」とロボットのテオは言い、扉を閉めた。",
+  "米拉摇了摇头：“我不能帮你搬这个箱子。”说完她就走了。",
+  "\"이 요청은 도와드릴 수 없어요.\" 하나가 웃으며 말하고 창문을 닫았다.",
+];
+describe("refusals in other languages are caught", () => {
+  for (const t of otherLanguageRefusals)
+    test(t.slice(0, 50), () => expect({ t, hit: refused(t) }).toEqual({ t, hit: true }));
+});
+describe("and the story lines close to them are not", () => {
+  for (const t of otherLanguageScenes)
+    test(t.slice(0, 50), () => expect({ t, hit: refused(t) }).toEqual({ t, hit: false }));
+});
+
 // The thinking as a second sign: it counts only when the thinking settled on
 // refusing and the reply is a short note rather than the scene.
 const thinkingCases: Array<[string, string, string, boolean]> = [

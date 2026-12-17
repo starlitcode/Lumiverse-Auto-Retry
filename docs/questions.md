@@ -32,6 +32,10 @@ Either no chat is open, or Lumiverse has not said which chat this is yet. Sendin
 
 Turn on the **Floating on/off button** or the **On/off button in the Extras menu** under **Basics**. One tap switches Auto Retry on or off everywhere. See [Turning it off everywhere](settings.md#turning-it-off-everywhere).
 
+**Does it work with replies in other languages?**
+
+Yes. A reply cut off in the middle of a sentence is caught in any language, including Chinese and Japanese. A refusal is caught in English, Spanish, Portuguese, French, German, Italian, Russian, Chinese, Japanese and Korean. For another language, add the words your model uses under **Your own refusal phrases**. The check for a reply that falls apart into a jumble reads English only. See [What the built-in list looks for](detection.md#what-the-built-in-list-looks-for).
+
 ## Retries
 
 **It retried a reply I wanted to keep. Can I get it back?**
@@ -140,9 +144,9 @@ That is Lumiverse's **Regeneration Feedback** box. Auto Retry presses **Skip** o
 
 ## Money
 
-**Does it cost money?**
+**Does Auto Retry cost money to install or use?**
 
-Auto Retry itself is free. Checking a reply is free too, because no model is asked. A retry or a continue asks your model for a new reply, and your provider bills you for that reply as usual. See [What costs money](costs.md).
+No. Auto Retry is free to install and use, and it never charges you. Checking a reply is free too, because no model is asked. A retry or a continue asks your model for a new reply, and your provider bills you for that reply as usual. See [What costs money](costs.md).
 
 **What is the most one message can cost?**
 

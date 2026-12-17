@@ -14,7 +14,12 @@ _2026-12-17_
 
 ### Added
 
+- **Refusals in other languages.** The built-in refusal list also catches a model refusing in Spanish, Portuguese, French, German, Italian, Russian, Chinese, Japanese and Korean, such as calling itself an AI, naming its guidelines, or turning down the request. A line inside „ “, 「 」 or 『 』 now counts as a character speaking, as « » and English quotation marks already did. Asked about by a Discord user.
 - **Matches Lumiverse's Glass effects.** With **Glass effects** on in Lumiverse's Theme settings, the boxes Auto Retry opens stay solid and get the same larger shadow as Lumiverse's own pop-ups, and the dimmed page behind them is blurred. With **Liquid glass** on, the settings window, the descriptions, the floating Log and the boxes it opens turn to glass, the way Lumiverse's own pop-ups do.
+
+### Changed
+
+- **The README says it is free.** The top of the README and [Questions people ask](docs/questions.md) now say that Auto Retry is free to install and use, and never charges you. Questions people ask also says how it works with replies in other languages. Asked about by a Discord user.
 
 ### Fixed
 
