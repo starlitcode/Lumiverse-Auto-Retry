@@ -106,6 +106,10 @@ No. A note has no character limit, and it is sent exactly as typed. One retry ca
 
 Yes. A reply that ends on a tracker, a box drawn with HTML or a row of buttons is not taken as cut off, so it is not retried for that. A reply cut off in the middle of a tracker is still retried. See [Code and trackers](detection.md#code-and-trackers).
 
+**Do I need to type the brackets or the closing tag under Extra thinking tag names?**
+
+No, but they do no harm. `<story_state>`, `</story_state>` and `story_state` all count as one name. So a list pasted from a preset, with each tag opened and closed, works as it is. Up to 20 names are kept. See [Thinking and reasoning](detection.md#thinking-and-reasoning).
+
 ## Refusals
 
 **Why did it miss a refusal?**
