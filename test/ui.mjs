@@ -18072,6 +18072,74 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, t
   }
 }
 
+// A section closed near the end of the box that scrolls it takes the box
+// past its end. The rows above come down while the rows below come up, in
+// the same frames, rather than the rows below rising first and the rows
+// above dropping after.
+for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
+  for (const zoom of [1, 1.25, 0.85]) {
+    let { out, errors } = await inPanel(browser, { viewport, touch, css: zoom === 1 ? "" : "html{zoom:" + zoom + "}" }, async (page) =>
+      page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        await frame();
+        const heads = [...document.querySelectorAll("#modal [data-ar-sechead]")].filter((x) => x.closest("[data-ar-sec]") && x.getBoundingClientRect().height > 0);
+        // The last section but one, open, with the last one's heading under it.
+        const head = heads[heads.length - 2];
+        if (!head) return null;
+        const sec = head.closest("[data-ar-sec]");
+        if (head.getAttribute("aria-expanded") !== "true") {
+          head.click();
+          await wait(500);
+        }
+        let box = sec.parentElement;
+        while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+        if (!box) return null;
+        const after = heads[heads.length - 1];
+        box.scrollTop = box.scrollHeight - box.clientHeight - 60;
+        await wait(200);
+        // Pressed as a tap does it: the heading takes the focus, then the click.
+        const press = () => {
+          head.focus({ preventScroll: true });
+          head.click();
+        };
+        const pts = [];
+        press();
+        for (let k = 0; k < 26; k++) {
+          await frame();
+          pts.push([head.getBoundingClientRect().top, after.getBoundingClientRect().top]);
+        }
+        // Opened again, the browser does not move the scroll to hold a row
+        // under it in place, so the heading stays where it is.
+        await wait(400);
+        const tops = [];
+        press();
+        for (let k = 0; k < 30; k++) {
+          await frame();
+          tops.push(head.getBoundingClientRect().top);
+        }
+        return { pts, drift: Math.max(...tops.map((t) => Math.abs(t - tops[0]))) };
+      }),
+    );
+    const say = label + (zoom === 1 ? "" : ", zoom " + zoom) + ": ";
+    check(say + "a section is there to close near the end", !!out, out);
+    if (!out) continue;
+    const drift = out.drift;
+    out = out.pts;
+    const end = out[out.length - 1];
+    const whole = [0, 1].map((k) => end[k] - out[0][k]);
+    check(say + "closing it, the rows above move down", whole[0] > 20, whole);
+    const part = (p, k) => (p[k] - out[0][k]) / (whole[k] || 1);
+    const apart = [];
+    for (let f = 1; f < out.length; f++) {
+      if (Math.abs(whole[0]) > 20 && Math.abs(whole[1]) > 20 && Math.abs(part(out[f], 0) - part(out[f], 1)) > 0.3) apart.push(f + ":" + part(out[f], 0).toFixed(2) + "/" + part(out[f], 1).toFixed(2));
+    }
+    check(say + "and the rows above and below move together", !apart.length, apart.slice(0, 4).join(" ") + " " + JSON.stringify(whole));
+    check(say + "opened again, its heading stays where it is", drift <= 1, drift.toFixed(1) + " pixels");
+    check(say + "no console errors", errors.length === 0, errors);
+  }
+}
+
 // A section opened or shut by its heading moves the same way as Auto
 // Refine's folds: its space opens and closes over several frames, and a
 // press while it moves turns it round. Measured by the height of the

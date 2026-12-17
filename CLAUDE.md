@@ -130,6 +130,13 @@ Two skills are available. Load them before starting work.
   `whole` and moves over its whole height. Parts moving at the same time
   are kept in `moving`, so a row opening while rows above it close is
   measured with the room they give up.
+- A part that closes past the end of its scroll box moves the box's scroll
+  from the same step as its height (`drive` in `stepFold`), so the rows
+  above come down while the rows below come up. The panel's root has
+  `overflow-anchor: none`: left on, the browser moves the scroll by itself
+  to hold a row in place, the rows above an opening part rise, and they jump
+  when it lets go. The checks close a part near the end and open it again
+  with the button focused, as a tap does.
 - A part opens over 300 ms and closes over 220 ms, both with the ease-out
   curve `[0, 0, 0.58, 1]`. A curve that moves a quarter of the way on the
   first frame reads as a jump, even when the rest is smooth. The last frame
