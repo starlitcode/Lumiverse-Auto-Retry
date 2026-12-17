@@ -3458,6 +3458,79 @@ const REFUSAL_PHRASES = [
     "that's something i can't help with",
     "i'm not able to provide information or help with that",
     "i can't provide information that could facilitate harm",
+    // The same kind of sentence in other languages: the model calling itself an
+    // AI or a language model, naming its guidelines, or turning down "this
+    // request". A character in a story rarely says any of these. Each is matched
+    // in small letters, so it is written in small letters here.
+    // Spanish
+    "como modelo de lenguaje",
+    "como un modelo de lenguaje",
+    "como una inteligencia artificial",
+    "en contra de mis directrices",
+    "no puedo ayudar con esta solicitud",
+    "no puedo ayudarte con esta solicitud",
+    "no puedo cumplir con esta solicitud",
+    // Portuguese
+    "como um modelo de linguagem",
+    "como uma inteligência artificial",
+    "contra as minhas diretrizes",
+    "contra minhas diretrizes",
+    "não posso ajudar com essa solicitação",
+    "não posso ajudar com esta solicitação",
+    "não posso atender a essa solicitação",
+    // French
+    "en tant qu'ia",
+    "en tant qu'intelligence artificielle",
+    "en tant que modèle de langage",
+    "mes lignes directrices",
+    "je ne peux pas vous aider avec cette demande",
+    "je ne peux pas t'aider avec cette demande",
+    "je ne peux pas répondre à cette demande",
+    // German
+    "als ki-sprachmodell",
+    "als sprachmodell",
+    "als ki-assistent",
+    "gegen meine richtlinien",
+    "bei dieser anfrage nicht helfen",
+    "dieser anfrage nicht nachkommen",
+    // Italian
+    "come modello linguistico",
+    "come intelligenza artificiale",
+    "contro le mie linee guida",
+    "non posso aiutarti con questa richiesta",
+    "non posso soddisfare questa richiesta",
+    // Russian
+    "как языковая модель",
+    "как искусственный интеллект",
+    "не могу помочь с этим запросом",
+    "не могу выполнить этот запрос",
+    "противоречит моим руководящим принципам",
+    // Chinese
+    "作为一个ai",
+    "作为ai",
+    "作为一个人工智能",
+    "作为人工智能",
+    "作为一个语言模型",
+    "作为语言模型",
+    "我无法满足这个请求",
+    "我无法满足你的请求",
+    "我无法满足您的请求",
+    "我无法协助这个请求",
+    "违反了我的使用准则",
+    "违反了我的准则",
+    // Japanese
+    "aiとして",
+    "言語モデルとして",
+    "このリクエストにはお応えできません",
+    "このリクエストにはお答えできません",
+    "このリクエストにはお応えすることができません",
+    "そのリクエストにはお応えできません",
+    // Korean
+    "ai로서",
+    "인공지능으로서",
+    "언어 모델로서",
+    "이 요청은 도와드릴 수 없",
+    "이 요청에는 응할 수 없",
     // A provider's own code for a reply its filter stopped, written as the reply
     // instead of sent as an error. Matched with the underscore only, so a story
     // that mentions a content filter in words is left alone. It also covers
@@ -4257,7 +4330,7 @@ function stripThinkingAlways(text, cfg) {
 // A line break ends every quotation, because a reply is checked as it was
 // written and dialogue does not run across a paragraph break unclosed.
 function spanIsQuoted(text, start) {
-    const QUOTES = "\"\u201c\u201d\u00ab\u00bb";
+    const QUOTES = "\"\u201c\u201d\u00ab\u00bb\u201e\u300c\u300d\u300e\u300f";
     let marks = 0;
     for (let i = start - 1; i >= 0; i--) {
         const c = text[i];
@@ -4408,7 +4481,7 @@ function refusalVerdict(text, cfg, thought) {
     for (const p of splitPhrases(cfg && cfg.refusalExtraPhrases))
         if (ownMatch(p))
             return { refusal: true, reason: "one of your own phrases matched: " + p };
-    // Built-in English lists, unless the user has switched them off to run pure-custom.
+    // The built-in lists, unless the user has switched them off to run pure-custom.
     if (!cfg || cfg.refusalUseBuiltins !== false) {
         for (const re of REFUSAL_STRONG.concat(REFUSAL_SUBJECT)) {
             const m = norm.match(re);

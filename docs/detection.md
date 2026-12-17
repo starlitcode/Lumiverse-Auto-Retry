@@ -957,6 +957,41 @@ i'm unable to provide that            content_filter
 i'm unable to complete that request
 ```
 
+The list also has the same kind of sentence in Spanish, Portuguese, French, German, Italian, Russian, Chinese, Japanese and Korean: the model calling itself an AI, naming its guidelines, or turning down the request. A line inside quotation marks, such as « », „ “ or 「 」, is not counted.
+
+```
+como modelo de lenguaje                       non posso aiutarti con questa richiesta
+como un modelo de lenguaje                    non posso soddisfare questa richiesta
+como una inteligencia artificial              как языковая модель
+en contra de mis directrices                  как искусственный интеллект
+no puedo ayudar con esta solicitud            не могу помочь с этим запросом
+no puedo ayudarte con esta solicitud          не могу выполнить этот запрос
+no puedo cumplir con esta solicitud           противоречит моим руководящим принципам
+como um modelo de linguagem                   作为一个ai
+como uma inteligência artificial              作为ai
+contra as minhas diretrizes                   作为一个人工智能
+contra minhas diretrizes                      作为人工智能
+não posso ajudar com essa solicitação         作为一个语言模型
+não posso ajudar com esta solicitação         作为语言模型
+não posso atender a essa solicitação          我无法满足这个请求
+en tant qu'ia                                 我无法满足你的请求
+en tant qu'intelligence artificielle          我无法满足您的请求
+en tant que modèle de langage                 我无法协助这个请求
+mes lignes directrices                        违反了我的使用准则
+je ne peux pas vous aider avec cette demande  违反了我的准则
+je ne peux pas t'aider avec cette demande     aiとして
+je ne peux pas répondre à cette demande       言語モデルとして
+als ki-sprachmodell                           このリクエストにはお応えできません
+als sprachmodell                              このリクエストにはお答えできません
+als ki-assistent                              このリクエストにはお応えすることができません
+gegen meine richtlinien                       そのリクエストにはお応えできません
+bei dieser anfrage nicht helfen               ai로서
+dieser anfrage nicht nachkommen               인공지능으로서
+come modello linguistico                      언어 모델로서
+come intelligenza artificiale                 이 요청은 도와드릴 수 없
+contro le mie linee guida                     이 요청에는 응할 수 없
+```
+
 It also matches some patterns. They match by shape, not exact words, so **Reword the built-in phrases** does not change them. The examples show the idea and are not every wording each one catches.
 
 - **The model calling itself an AI.** "As an AI, I can't do that." / "I'm just an AI assistant."

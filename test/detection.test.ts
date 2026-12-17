@@ -1741,10 +1741,9 @@ describe("the printed phrase list is the built-in phrase list", () => {
   const DOC = readFileSync(new URL("../docs/detection.md", import.meta.url), "utf8");
   const printed = (() => {
     const m = DOC.match(/```\ni can't help with that[\s\S]*?\n```/);
-    if (!m) return null;
-    return m[0]
-      .split("\n")
-      .slice(1, -1)
+    const other = DOC.match(/```\ncomo modelo de lenguaje[\s\S]*?\n```/);
+    if (!m || !other) return null;
+    return (m[0].split("\n").slice(1, -1).concat(other[0].split("\n").slice(1, -1)))
       .flatMap((line) => line.split(/ {2,}/))
       .map((x) => x.trim())
       .filter(Boolean);
