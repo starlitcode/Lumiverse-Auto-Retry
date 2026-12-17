@@ -15,9 +15,11 @@ _2026-12-17_
 ### Changed
 
 - **The Debug info box lights up.** The box under **Build preview** in the **Debug info** section now lights up when you tap into it or point at it, like every other box in the settings. You type in it to take out anything private.
+- **A server that cannot be reached is tried once more, then Auto Retry stops.** This is the "could not connect" or `ECONNREFUSED` error a model on your own computer gives when the program that runs it is not open. Before, it was tried again and again, and waiting rarely fixes it. Now the second time in a row it stops, and a notice says what to check. This needs **Skip hard failures** on.
 
 ### Fixed
 
+- **A connection error is no longer called a rate limit.** Any error worth waiting out was shown as **Rate limited** on the status line and in the Log. Now it says **Rate limited**, **Could not connect**, **The connection dropped** or **The server was busy**, by what the error says.
 - **Closing a section near the end of the settings no longer jumps.** When a section near the bottom of the settings was closed, the sections under it rose into sight first. Then the sections above it dropped all at once. Now the rows above and below move together. Opening a section again also no longer moves the rows above it.
 
 ---

@@ -74,6 +74,10 @@ That is the default. A continue writes only the rest of the reply. A retry write
 
 An error like that comes back the same every time, so a retry would only waste time. **Skip hard failures** (on by default) skips them. See [Errors](detection.md#errors).
 
+**Why did it stop after one try when it could not connect to my model?**
+
+A model on your own computer gives "could not connect" or `ECONNREFUSED` when the program that runs it is not open, or the address is wrong. Waiting rarely fixes that. Auto Retry tries once more, in case the model was still starting, then stops and says what to check. See [Errors](detection.md#errors).
+
 **Can it catch a provider that swaps my model for a weaker one?**
 
 Sometimes. A swapped-in model often writes much faster. Turn on **It came in faster than a set speed**, and set a speed well above your model's normal one. The Log shows each reply's speed, so you can see what is normal. See [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast).

@@ -521,7 +521,15 @@ Every other error is retried. These get the longer wait, **Wait when the server 
 - a limit per minute, such as Google's "requests_per_model_per_minute". Google's answer for one also says to check your plan and billing details, and it is still waited out.
 - an error number from 500 to 599, such as 502 Bad Gateway, 503 Service Unavailable and 504 Gateway Timeout, and 408, 409 and 425. These numbers mean a server was busy, down or too slow.
 - a server that is overloaded, busy, loading a model or at capacity
-- calls that timed out, dropped connections, and servers that could not be reached
+- calls that timed out, and connections that dropped part way
+
+A server that could not be reached at all is tried once more, then Auto Retry stops. This is the error a model on your own computer gives when the program that runs it is not open, such as `ECONNREFUSED`, "Unable to connect" or "connection refused". Waiting rarely fixes it, so trying over and over only fills the chat with failed tries:
+
+- The first time, it waits as for a busy server and tries again, in case the model was still starting or the network was down for a moment.
+- The second time in a row, it stops, and a notice says it could not connect and what to check.
+- This needs **Skip hard failures** on. With it off, the error is tried as many times as any other.
+
+The status line says why it is waiting: **Rate limited**, **Could not connect**, **The connection dropped** or **The server was busy**.
 
 Lumiverse writes a failed request with the provider's error number in brackets, such as `stream failed (504): Gateway Timeout`. Only that number is read as the error number:
 
