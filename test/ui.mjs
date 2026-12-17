@@ -19496,6 +19496,68 @@ console.log("\na provider error written into the reply");
   check("no console errors", errLines.length === 0, errLines);
 }
 
+// A server that cannot be reached, such as a model on the reader's own
+// computer that is not running, gets one more try. A second time is said and
+// not tried again. A busy server is tried as often as the settings allow, and
+// with Skip hard failures off, so is a server that cannot be reached.
+console.log("\na server that cannot be reached gets one more try");
+{
+  const errLines = [];
+  const twice = async (error, hard) => {
+    const page = await browser.newPage();
+    page.on("pageerror", (e) => errLines.push(e.message));
+    await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>');
+    await page.addScriptTag({ content: SOURCE, type: "module" });
+    await page.waitForFunction(() => !!window.__setup);
+    const out = await page.evaluate(async ([error, hard]) => {
+      const handlers = {};
+      const sent = [];
+      let clicks = 0;
+      // As if the page has the focus, so a notice is sent at once and not
+      // held for when the reader comes back.
+      document.hasFocus = () => true;
+      document.querySelector("[data-testid=regenerate]").addEventListener("click", () => clicks++);
+      window.__setup(
+        {
+          events: { on: (n, fn) => { handlers[n] = fn; return () => {}; } },
+          sendToBackend: (m) => sent.push(m),
+          onBackendMessage: () => () => {},
+          ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+                registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+        },
+        { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, rateLimitDelayMs: 10, jitter: false, maxRetries: 3,
+          stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, ignoreHardErrors: hard },
+      );
+      for (let n = 1; n <= 3; n++) {
+        const before = clicks;
+        handlers.GENERATION_STARTED({ chatId: "c1", generationId: "g" + n });
+        handlers.GENERATION_ENDED({ chatId: "c1", generationId: "g" + n, content: "", error });
+        await new Promise((r) => setTimeout(r, 150));
+        // The retry's own wait, up to a few seconds, before its reply fails too.
+        for (let k = 0; k < 60 && clicks === before; k++) await new Promise((r) => setTimeout(r, 100));
+        if (clicks === before) break;
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      const bar = document.getElementById("__lvRetryToast");
+      const shown = (n) => n && n.isConnected && getComputedStyle(n).display !== "none" && getComputedStyle(n).visibility !== "hidden" && Number(getComputedStyle(n).opacity) > 0.05;
+      const barSays = shown(bar) ? bar.textContent : "";
+      return { clicks, notes: sent.filter((m) => m.type === "notify").map((m) => m.text), barSays };
+    }, [error, hard]);
+    await page.close();
+    return out;
+  };
+  const refused = "Generation failed: ECONNREFUSED: Unable to connect. Is the computer able to access the url?";
+  const away = await twice(refused, true);
+  check("it is tried once more", away.clicks === 1, away);
+  check("and the second time it says why it stopped", away.notes.some((t) => /could not connect to the model twice/.test(t)), away);
+  check("and the retry bar no longer says it is retrying", !/Retrying/.test(away.barSays), away);
+  const busy = await twice("Lantern stream failed (503): The model is overloaded", true);
+  check("a busy server is tried each time", busy.clicks === 3, busy);
+  const off = await twice(refused, false);
+  check("with Skip hard failures off, it is tried each time", off.clicks === 3, off);
+  check("no console errors", errLines.length === 0, errLines);
+}
+
 console.log("\na set that comes with it stays picked after Save");
 // Opening the panel again after Save has to come back on the set that was
 // saved, with its notes still locked, rather than naming nothing and leaving
@@ -20218,7 +20280,8 @@ console.log("\nan ending this tab did not hear is asked for before a reply is ca
       while (Date.now() - t0 < 600) {
         await new Promise((r) => realSetTimeout(r, 20));
         const t = document.getElementById("__lvRetryToast");
-        if (t && /No words came in time|The words stopped coming|Error|Rate limited/.test(t.textContent)) said = (t.textContent.match(/No words came in time|The words stopped coming|Error|Rate limited/) || [""])[0];
+        const SAID = /No words came in time|The words stopped coming|Error|Rate limited|Could not connect|The connection dropped|The server was busy/;
+        if (t && SAID.test(t.textContent)) said = (t.textContent.match(SAID) || [""])[0];
       }
       return { asked: sent.filter((m) => m.type === "how_ended").map((m) => m.generationId), clicks, stops, said };
     }, [answer, how]);
@@ -20227,11 +20290,17 @@ console.log("\nan ending this tab did not hear is asked for before a reply is ca
   };
   const gateway = { known: true, how: "ended", error: "Lantern (OpenAI-compatible) stream failed (504): Gateway Timeout", hasText: false };
   const key = { known: true, how: "ended", error: "Lantern stream failed (401): Unauthorized", hasText: false };
+  // A model on the reader's own computer that is not running. It is worth
+  // waiting for, and it is not a rate limit.
+  const refused = { known: true, how: "ended", error: "Generation failed: ECONNREFUSED: Unable to connect. Is the computer able to access the url?", hasText: false };
   for (const how of ["stuck", "stalled"]) {
     const erred = await runOne(gateway, how);
     check(how + ": the backend is asked how the reply ended, by its id", erred.asked.join() === "g1", erred);
     check(how + ": an error the tab did not hear is retried as an error, and the reply is not stopped",
-      erred.clicks >= 1 && erred.stops === 0 && erred.said === "Rate limited", erred);
+      erred.clicks >= 1 && erred.stops === 0 && erred.said === "The server was busy", erred);
+    const away = await runOne(refused, how);
+    check(how + ": a server that could not be reached is retried, and says so rather than calling it a rate limit",
+      away.clicks >= 1 && away.stops === 0 && away.said === "Could not connect", away);
     const hard = await runOne(key, how);
     check(how + ": an error that will not fix itself is not retried", hard.clicks === 0 && hard.stops === 0, hard);
     const stopped = await runOne({ known: true, how: "stopped", error: "", hasText: false }, how);

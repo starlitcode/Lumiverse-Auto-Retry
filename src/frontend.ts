@@ -4966,6 +4966,23 @@ function errorKind(text: string): string {
   return WAIT_ERROR.test(text) ? "wait" : "";
 }
 
+// What a retry says it is waiting for, on the status line, the pop-up and
+// in the Log. An error that clears if you wait is not always a rate limit:
+// it can be a server that could not be reached at all, such as a model on
+// your own computer that is not running, a connection that dropped part way,
+// or a server that was busy.
+const RATE_LIMIT_SAID = /\b429\b|rate.?limit|too many requests|quota|per[ _]?(?:model[ _]?per[ _]?)?min(?:ute)?\b/i;
+const UNREACHABLE_SAID =
+  /econnrefused|enotfound|ehostunreach|enetunreach|eai_again|(?:unable|failed|could not) to connect|connection (?:was |is |has been )?refused/i;
+const DROPPED_SAID =
+  /econn\w+|connection (?:was |is |has been )?(?:closed|reset|lost|dropped|error|failed|failure|terminated)|closed unexpectedly|fetch failed|network|socket|etimedout|epipe|und_err\w*/i;
+function waitWhy(text: string): string {
+  if (RATE_LIMIT_SAID.test(text)) return "Rate limited";
+  if (UNREACHABLE_SAID.test(text)) return "Could not connect";
+  if (DROPPED_SAID.test(text)) return "The connection dropped";
+  return "The server was busy";
+}
+
 // A provider's own category for a request it declined because the prompt asks
 // the model to write out its reasoning or thinking in the reply, such as a
 // preset that asks for the thinking in a tag. Newer Claude models do this. It
@@ -11122,6 +11139,8 @@ export function setup(ctx: Ctx, opts?: any) {
     s = {
       lastSeen: Date.now(),
       attempts: 0,
+      // How many times this reply's tries could not reach the server.
+      noConnect: 0,
       pending: false,
       selfTriggered: false,
       // When this chat's last retry click went out. selfTriggered says a click
@@ -11719,6 +11738,22 @@ export function setup(ctx: Ctx, opts?: any) {
   // Read through errorText, the same as the hard failures: an error that
   // arrives as an object reads as "[object Object]" through String.
   const isRateLimit = (err: any) => !!err && errorKind(errorText(err)) === "wait";
+
+  // A server that cannot be reached at all, such as a model on your own
+  // computer that is not running, gets one more try after the usual wait,
+  // for a model still starting or a network that was down for a moment. A
+  // connection that dropped part way is not counted here. A second time
+  // is said and not tried again: the server is most often off, and every
+  // later try fails the same way. With Skip hard failures off, it is tried
+  // like any other error.
+  const NO_CONNECT_SAID =
+    "Auto Retry stopped: it could not connect to the model twice. Check that the model, or the program that runs it, is running, and that the connection's address is right.";
+  const noConnectAgain = (s: any, words: string): boolean => {
+    if (!s.attempts) s.noConnect = 0;
+    if (!cfg.ignoreHardErrors || errorKind(words) !== "wait" || waitWhy(words) !== "Could not connect") return false;
+    s.noConnect = (s.noConnect || 0) + 1;
+    return s.noConnect > 1;
+  };
 
   const computeDelay = (attempt: number, rateLimited: boolean, err?: any) => {
     let d =
@@ -13353,6 +13388,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // name for the ones after. The label is worked out when the tally is drawn.
     stats.byChat[String(chatId)] = (stats.byChat[String(chatId)] || 0) + 1;
     const rl = isRateLimit(err);
+    const why = rl ? waitWhy(errorText(err)) : "";
     const delay = waited ? 0 : computeDelay(s.attempts, rl, err);
     clearTimers(s);
     s.pending = true;
@@ -13366,14 +13402,14 @@ export function setup(ctx: Ctx, opts?: any) {
         (delay / 1000).toFixed(1) +
         "s (" +
         sayReason(reason) +
-        (rl ? ", rate-limited" : "") +
+        (why ? ", " + why.toLowerCase() : "") +
         ")",
     );
     // What the countdown reads from. Set before the message goes up, so the
     // first repaint has something to say rather than a blank second.
     s.retryAt = Date.now() + delay;
-    s.retryReason = rl
-      ? "Rate limited"
+    s.retryReason = why
+      ? why
       : s.impRetry
         ? "Impersonation: " + sayReason(reason)
         : sayReason(reason).charAt(0).toUpperCase() + sayReason(reason).slice(1);
@@ -15099,6 +15135,13 @@ export function setup(ctx: Ctx, opts?: any) {
       s.attempts = 0;
       return;
     }
+    if (noConnectAgain(s, words)) {
+      log("replies", "the server could not be reached again, so not retrying:", words);
+      hideToast();
+      showToast(NO_CONNECT_SAID, { kind: "warning" });
+      s.attempts = 0;
+      return;
+    }
     // Read as a refusal before it is read as an error. An error in refusal
     // wording, such as "prohibited_content", or one of your own refusal
     // phrases, takes the refusal retry: its note, its count on the Stats
@@ -15385,6 +15428,13 @@ export function setup(ctx: Ctx, opts?: any) {
             : "Auto Retry did not retry the impersonation: that error comes back the same every time, so trying again would not help.",
           { kind: "warning" },
         );
+        s.attempts = 0;
+        return;
+      }
+      if (noConnectAgain(s, errorText(p.error))) {
+        log("replies", "the server could not be reached again, so the impersonation is not retried:", errorText(p.error));
+        hideToast();
+        showToast(NO_CONNECT_SAID, { kind: "warning" });
         s.attempts = 0;
         return;
       }
@@ -21521,6 +21571,7 @@ export function setup(ctx: Ctx, opts?: any) {
 // whether a color pairing is readable. All of them are pure functions of their
 // input, so they can be checked without a browser.
 export const __testing = {
+  waitWhy,
   streamSpeed,
   FAST_WHY,
   charsPerTokenOf,
