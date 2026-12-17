@@ -526,6 +526,9 @@ Replies to the owner are plain, and never contradict themselves.
 - The README names no other extension of the owner's, so each one stands on
   its own. The credits the owner asked for stay in **Credits**. Docs, the
   changelog and panel text can still name the others where it helps.
+- The README says near the top that the extension is free to install and
+  use and never charges anyone, with one link to `docs/costs.md`. The
+  first answer under costs in `docs/questions.md` says the same.
 - The README's banner is `docs/<name>-banner.png`, with alt text that says
   what the picture shows. When the owner uploads a new one, it replaces the
   old file under the same name, and the alt text is checked against it.
@@ -535,3 +538,9 @@ Replies to the owner are plain, and never contradict themselves.
 - Refusal and false-positive handling stays broad: the owner wants every false
   refusal caught for users. Wording in prompts, comments and docs must never read
   as condoning sexual content involving minors. The README states this plainly.
+- The refusal lists the three extensions share also hold the common ways a
+  model refuses in Spanish, Portuguese, French, German, Italian, Russian,
+  Chinese, Japanese and Korean. They are meta wording a character does not
+  say, such as "as an AI" or "this request". A new phrase in any language
+  gets a refusal it catches and a story line close to it that it must not.
+  The lists are the same in all three, which a test checks by their mark.
