@@ -1182,8 +1182,8 @@ console.log("\nthe prompt view");
   check("a prompt for the chat you are in is drawn", out.mineHasIt);
   check("one captured elsewhere is not", !out.otherHasIt);
   check(
-    "and the debug report names both chats, which is where a mismatch shows",
-    /prompt held for chat: elsewhere-2, window is in: here-1/.test(out.report),
+    "and the debug report says the prompt is for another chat, without either id",
+    /prompt held for: another chat than the one this window is in\n/.test(out.report) && !/elsewhere-2|here-1/.test(out.report),
     out.report,
   );
   check("no console errors", errors.length === 0, errors);
@@ -1195,7 +1195,11 @@ console.log("\nthe prompt view");
 // the kind of each recent line.
 console.log("\nthe debug report");
 {
-  const r = await inPanel(browser, { settings: { liveLog: true, maxRetries: 6, tryAtOnce: true, panelPattern: "hearts" } }, (page) =>
+  // Writing of the reader's own, which can name characters, shows as its
+  // length. A tag name is a setting, so it shows in full.
+  const r = await inPanel(browser, { settings: { liveLog: true, maxRetries: 6, tryAtOnce: true, panelPattern: "hearts",
+    refusalExtraPhrases: "Odalys would not say that\nnot in this tavern", refusalThinkTags: "plan",
+    refusalNotes: [{ text: "Odalys keeps talking.", role: "system", fromTry: 2 }] } }, (page) =>
     page.evaluate(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms || 150));
       window.__handlers.GENERATION_STARTED({ chatId: "c1", generationId: "g1", messageId: "m1" });
@@ -1221,6 +1225,8 @@ console.log("\nthe debug report");
   check("it says which Lumiverse, or that Lumiverse did not say", /\nlumiverse: (v\S+|not reported by this Lumiverse)\n/.test(text), text.slice(0, 300));
   check("with Several tries at once on, it has a part for the last run", /several tries at once, last run:\n  \(none yet\)/.test(text), text);
   check("it says whether the page is secure, with no address", /\nsecure page: no \(plain http, reached over the network\)\n/.test(text) && !/lumiverse\.test/.test(text), text.slice(0, 400));
+  check("writing of the reader's own shows only its length", !/Odalys/.test(text) && /\(refusalExtraPhrases\): text, 44 characters, default empty\n/.test(text) && /\(refusalNotes\): 1 item, default 1 item\n/.test(text), text);
+  check("a tag name shows in full", /\(refusalThinkTags\): "plan", default empty\n/.test(text), text);
   check("no console errors", r.errors.length === 0, r.errors);
 }
 
@@ -5325,7 +5331,7 @@ console.log("\nseveral tries at once, with the speed check on");
       },
       { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 3,
         toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false,
-        tryAtOnce: true, tryAtOnceMax: 3, retryOnFast: true, fastTokensPerSec: 200 },
+        tryAtOnce: true, tryAtOnceMax: 3, retryOnFast: true, fastTokensPerSec: 200, liveLog: true },
     );
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const answer = (m) => { for (const f of backs.slice()) { try { f(m); } catch (_) {} } };
@@ -5356,11 +5362,61 @@ console.log("\nseveral tries at once, with the speed check on");
     }
     await wait(40);
     const added = sent.filter((m) => m.type === "add_reroll");
-    return { asked: !!ask, added: added.map((m) => m.text.slice(0, 20)) };
+    // The reroll is saved, and the Log says how fast the kept one was.
+    for (const m of added) answer({ type: "reroll_added", requestId: m.requestId, ok: true, chatId: "c" });
+    await wait(300);
+    return { asked: !!ask, added: added.map((m) => m.text.slice(0, 20)), log: document.body.innerText };
   });
   await page.close();
   check("the second try goes out several at once", out.asked, out);
   check("the reply that came back too fast is not added, and the one under the speed is", out.added.length === 1 && /baker/.test(out.added[0]), out);
+  check("the Log gives the speed of the reply it kept", /added a reply that passed as a new reroll [0-9]+ chars, about 100 tokens a second/.test(out.log), out.log.slice(-800));
+  check("no console errors", errors.length === 0, errors);
+}
+
+// Several tries at once wait for the note for a refusal to be armed first.
+// The extension can be unloaded during that wait, as for an update. Then
+// nothing is sent: no tries, and no "Trying 2 at once" bar.
+console.log("\nseveral tries at once, unloaded while the note is armed");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const handlers = {};
+    const sent = [];
+    const off = window.__setup(
+      {
+        events: { on: (n, fn) => { handlers[n] = fn; return () => {}; } },
+        sendToBackend: (m) => sent.push(m),
+        onBackendMessage: () => () => {},
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 3,
+        toast: false, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false,
+        tryAtOnce: true, tryAtOnceMax: 3, refusalNote: true, refusalNotes: [{ text: "Keep the scene going.", role: "system", fromTry: 1 }] },
+    );
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const REFUSAL = "I'm sorry, but I can't create that content.";
+    for (const n of [0, 1]) {
+      handlers.GENERATION_STARTED({ chatId: "c", generationId: "g" + n });
+      handlers.GENERATION_ENDED({ chatId: "c", generationId: "g" + n, content: REFUSAL });
+      await wait(80);
+    }
+    // The backend never answers the note, so the panel waits for it.
+    const armed = sent.some((m) => /note/i.test(String(m.type)));
+    off();
+    await wait(4600);
+    return { armed, tries: sent.filter((m) => m.type === "try_at_once").length, bar: !!document.querySelector("[data-ar-batch], [data-ar-status]") && /at once/i.test(document.body.textContent || "") };
+  });
+  await page.close();
+  check("the note was being armed when it was unloaded", out.armed, out);
+  check("once unloaded, no tries are sent and no bar is drawn", out.tries === 0 && !out.bar, out);
   check("no console errors", errors.length === 0, errors);
 }
 
@@ -10458,7 +10514,7 @@ console.log("\na settings read that fails keeps this browser's copy");
     const loads = () => sent.filter((m) => m.type === "load_settings");
     const saves = () => sent.filter((m) => m.type === "save_settings").length;
     await wait(50);
-    answer({ type: "loaded_settings", requestId: loads().pop().requestId, settings: null, failed: true });
+    answer({ type: "loaded_settings", requestId: loads().pop().requestId, settings: null, failed: true, why: "the disk is full" });
     await wait(40);
     const told = sent.filter((m) => m.type === "notify").map((m) => m.text);
     const savesBefore = saves();
@@ -10475,7 +10531,7 @@ console.log("\na settings read that fails keeps this browser's copy");
     return { told, savesBefore, savesAfter, asked, askedAgain, savesThen: saves() };
   });
   check("a failed read says so once, in plain words",
-    out.told.filter((t) => t === "Your settings could not be read from your account. They are kept in this browser only for now.").length === 1, out);
+    out.told.filter((t) => t === "Your settings could not be read from your account. They are kept in this browser only for now. Lumiverse said: the disk is full.").length === 1, out);
   check("and nothing is written to the account while it has not been read", out.savesAfter === out.savesBefore, out);
   check("it is asked for again after 10 seconds", out.askedAgain === out.asked + 1, out);
   check("once it is read, saves go to the account again", out.savesThen > out.savesAfter, out);
@@ -10608,7 +10664,7 @@ console.log("\na save the account refuses is said once and not sent again");
       // Two saves, each refused as soon as it is sent.
       const refuse = () => {
         const m = window.__sent.filter((x) => x.type === "save_settings").pop();
-        window.__fromBackend({ type: "account_save_failed", what: "settings", saveId: m && m.saveId });
+        window.__fromBackend({ type: "account_save_failed", what: "settings", saveId: m && m.saveId, why: "the disk is full" });
       };
       save(6);
       refuse();
@@ -10627,6 +10683,7 @@ console.log("\na save the account refuses is said once and not sent again");
   );
   check("a refused save is not sent again", out.sends === 2, out);
   check("the reader is told once that it did not reach the account", out.told.filter((t) => /could not be saved to your account/.test(t)).length === 1, out.told);
+  check("and the warning gives the reason Lumiverse gave", out.told.some((t) => /could not be saved to your account.*Lumiverse said: the disk is full\./.test(t)), out.told);
   check("and is not told later that it is still on its way", !out.told.some((t) => /did not reach your account yet/.test(t)), out.told);
   check("it stays marked as not on the account, for the next load", !!out.waiting && out.waiting.id === "" && typeof out.waiting.base === "string", out.waiting);
   check("no console errors", errors.length === 0, errors);

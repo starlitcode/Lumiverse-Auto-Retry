@@ -264,7 +264,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.39.0";
+const VERSION = "5.39.1";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -5972,12 +5972,17 @@ export function setup(ctx, opts) {
     const unreadSaid = {};
     const unreadAgain = {};
     const UNREAD_AGAIN_MS = 10000;
-    function readFailed(what, again) {
+    // What Lumiverse said about a failed read or save, as a sentence to add.
+    function sayWhy(why) {
+        const w = String(why == null ? "" : why).trim().replace(/[.\s]+$/, "");
+        return w ? " Lumiverse said: " + w + "." : "";
+    }
+    function readFailed(what, again, why) {
         unread[what] = true;
-        log("problem", "your " + what + " could not be read from your account, so this browser's copy is used and nothing is written to the account. It is asked for again in 10 seconds.");
+        log("problem", "your " + what + " could not be read from your account, so this browser's copy is used and nothing is written to the account. It is asked for again in 10 seconds." + sayWhy(why));
         if (!unreadSaid[what]) {
             unreadSaid[what] = true;
-            notify("Your " + what + " could not be read from your account. They are kept in this browser only for now.", "warning");
+            notify("Your " + what + " could not be read from your account. They are kept in this browser only for now." + sayWhy(why), "warning");
         }
         if (unreadAgain[what])
             clearTimeout(unreadAgain[what]);
@@ -6095,7 +6100,7 @@ export function setup(ctx, opts) {
                 catch (_) { }
                 settingsWaiting = null;
                 if (msg.failed)
-                    return readFailed("settings", loadFromAccount);
+                    return readFailed("settings", loadFromAccount, msg.why);
                 readWorked("settings");
                 // Another account's settings in this browser go back to the
                 // defaults first, so none of them is used here or sent up.
@@ -10686,7 +10691,7 @@ export function setup(ctx, opts) {
                 catch (_) { }
                 presetsWaiting = null;
                 if (msg.failed)
-                    return readFailed("presets", loadPresetsFromAccount);
+                    return readFailed("presets", loadPresetsFromAccount, msg.why);
                 readWorked("presets");
                 const incoming = coercePresets(msg.presets);
                 // Another account's presets in this browser are not used or sent up.
@@ -11049,7 +11054,7 @@ export function setup(ctx, opts) {
                 // stateLoaded stays false, which already keeps saveStateToAccount from
                 // writing.
                 if (msg.failed)
-                    return readFailed("chats switched off and notices", loadStateFromAccount);
+                    return readFailed("chats switched off and notices", loadStateFromAccount, msg.why);
                 readWorked("chats switched off and notices");
                 // Another account's chats switched off in this browser are not used
                 // or sent up. A temporary chat switched off here stays off while it
@@ -14325,6 +14330,12 @@ export function setup(ctx, opts) {
         // The note for this try, armed the same way as for a click. The backend
         // puts it into these calls and uses it up.
         await armRefusalNote(chatId, reason, attempt);
+        // Unloaded during that wait, as for an update: nothing is sent, the same
+        // as before a click.
+        if (tornDown) {
+            disarmRefusalNote(chatId);
+            return;
+        }
         // Stop or Cancel can land during that wait, the same as before a click,
         // and so can a reply you start yourself, which resets the tries.
         if (Date.now() < s.suppressUntil || s.attempts !== attempt || s.live) {
@@ -14548,6 +14559,9 @@ export function setup(ctx, opts) {
                 return;
             }
             run.adding = true;
+            // Kept for the Log line that says it was added, as a streamed reply
+            // that passes shows its speed.
+            run.speed = speed;
             const parts = splitLeadingThinking(content, thought, cfg);
             addAtOnceReply(chatId, run, parts.text, parts.thinking);
             return;
@@ -14641,7 +14655,7 @@ export function setup(ctx, opts) {
                 pausedUntil = 0;
                 stats.good += 1;
                 s.attempts = 0;
-                log("atonce", newReply ? "added a reply that passed" : "added a reply that passed as a new reroll", content.length + " chars");
+                log("atonce", newReply ? "added a reply that passed" : "added a reply that passed as a new reroll", content.length + " chars" + (run.speed > 0 ? ", about " + Math.round(run.speed) + " tokens a second" : ""));
                 if (landed && landed.thinkingLost)
                     log("atonce", "Lumiverse would not save the thinking that came with it, so the reply has none: " + String(landed.thinkingLost));
                 const said = newReply ? "Auto Retry added a reply that passed." : "Auto Retry added a reply that passed, as a new reroll.";
@@ -15329,8 +15343,15 @@ export function setup(ctx, opts) {
     let tokenCountSaid = false;
     function askTokenCount(text, chatId) {
         return new Promise((resolve) => {
-            if (!backendVersion || !ctx || typeof ctx.sendToBackend !== "function" || typeof ctx.onBackendMessage !== "function")
+            if (!backendVersion || !ctx || typeof ctx.sendToBackend !== "function" || typeof ctx.onBackendMessage !== "function") {
+                // Said once, the same as a count that fails, so the Log shows why
+                // the speed is worked out at 4 characters to a token.
+                if (!tokenCountSaid) {
+                    tokenCountSaid = true;
+                    log("replies", "could not count tokens with Lumiverse, so a reply's speed is worked out at about 4 characters to a token:", backendVersion ? "Lumiverse cannot pass messages to Auto Retry's server part" : "Auto Retry's server part has not answered yet");
+                }
                 return resolve(0);
+            }
             const requestId = "ar-tokens-" + Date.now() + "-" + Math.random().toString(36).slice(2);
             let off = null;
             let timer = null;
@@ -17183,12 +17204,32 @@ export function setup(ctx, opts) {
         catch (_) { }
         return "secure page: " + (https ? "yes (https)" : secure ? "yes (Lumiverse is on this device)" : "no (plain http, reached over the network)");
     }
-    // A setting's value as the report writes it. An empty one says "empty",
-    // which reads more plainly than a pair of quote marks or brackets.
-    function reportValue(v) {
-        if (v === "" || (Array.isArray(v) && v.length === 0))
-            return "empty";
-        return JSON.stringify(v);
+    // A setting's value as the report writes it, the same as in Auto Refine.
+    // An empty one says "empty", which reads more plainly than a pair of quote
+    // marks or brackets. The report is pasted where anyone can read it, so
+    // writing of the reader's own, such as phrases and notes, which can name
+    // characters, shows only as its length. Text that is a setting rather than
+    // writing, such as a tag name or a word for a button, shows in full.
+    const REPORT_SHOWN = new Set(["refusalThinkTags", "confirmButtonLabels", "panelPattern"]);
+    function reportValue(key, v) {
+        if (typeof v === "boolean" || typeof v === "number")
+            return String(v);
+        if (typeof v === "string") {
+            if (v === "")
+                return "empty";
+            if (REPORT_SHOWN.has(key) || /^[A-Za-z0-9_.:~\/#-]{0,48}$/.test(v))
+                return JSON.stringify(v);
+            return "text, " + v.length + (v.length === 1 ? " character" : " characters");
+        }
+        if (Array.isArray(v))
+            return v.length === 0 ? "empty" : v.length + (v.length === 1 ? " item" : " items");
+        if (v && typeof v === "object") {
+            const vals = Object.keys(v).map((k) => v[k]);
+            if (vals.every((x) => typeof x === "boolean" || typeof x === "number"))
+                return JSON.stringify(v);
+            return vals.length + (vals.length === 1 ? " entry" : " entries");
+        }
+        return String(v);
     }
     function buildDebugInfo(opts) {
         const o = opts || {};
@@ -17237,7 +17278,7 @@ export function setup(ctx, opts) {
             if (!changed.length)
                 lines.push("  (none)");
             for (const k of changed)
-                lines.push("  " + fieldByKey[k].label + " (" + k + "): " + reportValue(cfg[k]) + ", default " + reportValue(CONFIG[k]));
+                lines.push("  " + fieldByKey[k].label + " (" + k + "): " + reportValue(k, cfg[k]) + ", default " + reportValue(k, CONFIG[k]));
             lines.push("every other setting is at its default for v" + VERSION +
                 (inc(o.buttons) ? ", apart from the button selectors listed below" : ", apart from the button selectors, which are left out"));
         }
@@ -17294,15 +17335,20 @@ export function setup(ctx, opts) {
         }
         if (inc(o.activity)) {
             lines.push("");
-            // Both ids, because they come from different places: the chat this window
-            // followed from the events, and the one the interceptor named on the
-            // prompt. A host that says the same chat two ways holds the Prompt tab
-            // shut, and on the tab itself that reads exactly like having walked into
-            // another chat, which is the ordinary reason for it.
-            lines.push("prompt held for chat: " +
-                (lastPrompt && lastPrompt.chatId ? String(lastPrompt.chatId) : "none") +
-                ", window is in: " +
-                (lastChatId == null ? "unknown" : String(lastChatId)));
+            // Whether the two chats match, since they come from different places:
+            // the chat this window followed from the events, and the one the
+            // interceptor named on the prompt. A host that says the same chat two
+            // ways holds the Prompt tab shut, and on the tab itself that reads
+            // exactly like having walked into another chat. The ids themselves are
+            // left out, as in Auto Refine.
+            lines.push("prompt held for: " +
+                (!lastPrompt || !lastPrompt.chatId
+                    ? "none"
+                    : lastChatId == null
+                        ? "a chat, and this window has not been told which chat it is in"
+                        : String(lastPrompt.chatId) === String(lastChatId)
+                            ? "the chat this window is in"
+                            : "another chat than the one this window is in"));
             lines.push("");
             lines.push("this session:");
             // How long the counters below have been running. Without it they cannot
@@ -21955,25 +22001,25 @@ export function setup(ctx, opts) {
                         return;
                     }
                     if (msg.type === "account_save_failed" && msg.what === "replaced") {
-                        log("problem", "the replaced reply could not be saved on the server");
+                        log("problem", "the replaced reply could not be saved on the server." + sayWhy(msg.why));
                         if (!replacedFailed(msg))
                             return;
-                        showToast("The reply a retry replaced could not be saved on your server, so an update or a restart will clear it.", { force: true, kind: "error" });
+                        showToast("The reply a retry replaced could not be saved on your server, so an update or a restart will clear it." + sayWhy(msg.why), { force: true, kind: "error" });
                         return;
                     }
                     if (msg.type === "account_save_failed" && msg.what === "state") {
-                        log("problem", "the account copy of the chats switched off could not be saved");
+                        log("problem", "the account copy of the chats switched off could not be saved." + sayWhy(msg.why));
                         if (!failedUp(msg))
                             return;
-                        showToast("The chats you switched off are saved in this browser, but could not be saved to your account, so they will not follow you to another device.", { force: true, kind: "error" });
+                        showToast("The chats you switched off are saved in this browser, but could not be saved to your account, so they will not follow you to another device." + sayWhy(msg.why), { force: true, kind: "error" });
                         return;
                     }
                     if (msg.type === "account_save_failed") {
                         const what = msg.what === "presets" ? "presets" : "settings";
-                        log("problem", "the account copy of the " + what + " could not be saved");
+                        log("problem", "the account copy of the " + what + " could not be saved." + sayWhy(msg.why));
                         if (!failedUp({ what: what, saveId: msg.saveId }))
                             return;
-                        showToast("Your " + what + " are saved in this browser, but could not be saved to your account, so they will not follow you to another device.", { force: true, kind: "error" });
+                        showToast("Your " + what + " are saved in this browser, but could not be saved to your account, so they will not follow you to another device." + sayWhy(msg.why), { force: true, kind: "error" });
                         return;
                     }
                 }

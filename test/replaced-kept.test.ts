@@ -337,6 +337,7 @@ describe("a saved copy that could not be read", () => {
     const failed = h.sent.filter((x) => x.msg.type === "loaded_settings").pop()!.msg;
     expect(failed.failed).toBe(true);
     expect(failed.settings).toBeNull();
+    expect(failed.why).toContain("storage is busy");
     await h.ask({ type: "load_settings", requestId: "s2" });
     const empty = h.sent.filter((x) => x.msg.type === "loaded_settings").pop()!.msg;
     expect(empty.failed).toBe(false);

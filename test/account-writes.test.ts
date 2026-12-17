@@ -201,6 +201,8 @@ describe("the shared store holds no account's data", () => {
     await wait(20);
     expect(h.sent.filter((x) => x.msg && x.msg.type === "account_save_failed").map((x) => x.msg.what + ":" + x.msg.saveId))
       .toEqual(["settings:s1", "presets:s2", "state:s3", "replaced:s4", "replaced:s5"]);
+    // The reason Lumiverse gave goes with each one, so the panel can say it.
+    expect(h.sent.filter((x) => x.msg && x.msg.type === "account_save_failed").every((x) => x.msg.why === "the disk is full")).toBe(true);
     expect(h.sent.some((x) => x.msg && (x.msg.type === "keep_done" || x.msg.type === "forget_done"))).toBe(false);
   });
 

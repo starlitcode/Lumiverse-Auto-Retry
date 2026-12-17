@@ -94,7 +94,13 @@ It suits a model that refuses or cuts off often, where waiting for one try after
 
 ## When it is used
 
-Every reason for a retry uses it. That covers replies that failed a check, refusals, errors from the provider, and replies that froze or never started.
+Most reasons for a retry use it. That covers replies that failed a check, refusals, errors from the provider, and replies that froze or never started.
+
+Three are always retried one at a time:
+
+- a reply retried for coming in too fast;
+- an impersonation;
+- **Retry with a note**, which you press yourself.
 
 - A wait the provider asks for, such as after too many requests in a short time, is waited out first. Then the tries go out at once.
 - Every reply sent at once to a provider that is down or busy can fail the same way, and each one may still be charged. If your provider is often busy, a lower **Most at once** costs less.

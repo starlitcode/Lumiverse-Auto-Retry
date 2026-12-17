@@ -80,7 +80,7 @@ Sometimes. A swapped-in model often writes much faster. Turn on **It came in fas
 
 **Does the speed check judge the whole reply, thinking included?**
 
-Yes. The thinking and the reply count together as one speed, the average from the first text that arrives to the last. A reply is judged for speed only after it passes every other check. A short reply, a continued reply and an impersonation are never judged. See [What is judged](detection.md#what-is-judged).
+Yes. The thinking and the reply count together as one speed, the average from the first text that arrives to the last. A reply is judged for speed only after it passes every other check. Short replies, continued replies and impersonations are never judged. See [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast).
 
 **Why is the speed in the Log not the same as my provider's?**
 
@@ -207,7 +207,7 @@ See [Debug info](troubleshooting.md#debug-info) and [Help and feedback](../READM
 
 **What if my question is not here?**
 
-Read [Reporting a bug](troubleshooting.md) for more problems and fixes. Then ask in the places listed under [Help and feedback](../README.md#help-and-feedback).
+Read the troubleshooting page for more problems and fixes. Then ask in one of the places the README lists. See [Reporting a bug](troubleshooting.md) and [Help and feedback](../README.md#help-and-feedback).
 
 ---
 

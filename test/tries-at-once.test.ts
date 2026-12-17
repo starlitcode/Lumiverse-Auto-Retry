@@ -707,6 +707,17 @@ describe("a turn that saved no reply", () => {
     expect(h.quietCalls.length).toBe(0);
     expect(h.stage("failed")[0].msg.why).toContain("wrong one");
   });
+
+  // A chat that cannot be read might be a group chat, so no prompt is built
+  // for it either, and a normal retry is used.
+  test("a chat that cannot be read gets no built prompt, and says why", async () => {
+    const h = boot({ chatGetFails: true });
+    await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 2 });
+    await h.settle();
+    expect(h.dryCalls.length).toBe(0);
+    expect(h.quietCalls.length).toBe(0);
+    expect(h.stage("failed")[0].msg.why).toContain("could not read the chat");
+  });
 });
 
 describe("nothing is sent when there is nothing to add to", () => {

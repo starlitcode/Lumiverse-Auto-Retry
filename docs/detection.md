@@ -600,7 +600,7 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 - The new model often writes much faster. Its speed is the one sign of the swap that Auto Retry can see.
 - With **It came in faster than a set speed** on, a reply that streams in (shows its words as they come) faster than your number is retried.
 - It is off by default. Each model has its own normal speed, so you pick the number.
-- The Log shows the speed of every reply, so you can see what is normal for yours.
+- The Log shows the speed of each reply it can time, so you can see what is normal for yours. A short reply is not timed. See [How the speed is measured](#how-the-speed-is-measured).
 
 ### Steps
 
@@ -626,7 +626,7 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 - When that is the connection the chat is set to, and the chat is also set to a model of its own, that model is used. Otherwise it is the connection's own model.
 - When Auto Retry cannot tell, Lumiverse counts with the model of your default connection.
 - Once 600 characters have arrived after the first batch, Auto Retry asks Lumiverse to count them. That says how many characters make one token for this model. The whole reply is turned into tokens at that rate.
-- The count is asked while the reply still streams, so it is ready when the reply ends. The chat keeps the rate for its next replies.
+- The count is asked while the reply still streams, so it is usually ready when the reply ends. The chat keeps the rate for its next replies. A reply that ends before its count comes back uses the rate from an earlier reply in the chat.
 - Until the first count comes back, or if Lumiverse cannot count, a token is taken as about 4 characters. The Log says so once.
 - The text that is counted stays on your Lumiverse server. Counting is free and calls no model.
 - Lumiverse sends the text in small batches. The time runs from the first batch to the last. The first batch's own characters are not counted, since they were written before it arrived.
