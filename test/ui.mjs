@@ -13276,6 +13276,54 @@ console.log("\nthe focus ring");
   check("no console errors", errors.length === 0, errors);
 }
 
+// The Debug info box is typed in, to take out anything private, so it
+// lights up like every other box: on focus, and under a mouse pointer. Read
+// from what is drawn along its edge, before and after.
+console.log("\nthe Debug info box lights up like the other boxes");
+for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
+  const { out, errors } = await inPanel(browser, { viewport, touch }, async (page) => {
+    await page.evaluate(async () => {
+      const head = [...document.querySelectorAll("#modal [data-ar-sechead]")].find((h) => /Debug info/.test(h.textContent || ""));
+      if (head && head.getAttribute("aria-expanded") !== "true") head.click();
+      await new Promise((r) => setTimeout(r, 500));
+      const build = [...document.querySelectorAll("#modal button")].find((b) => b.textContent.trim() === "Build preview");
+      if (build) build.click();
+      await new Promise((r) => setTimeout(r, 200));
+      document.querySelector("[data-ar-debug]").scrollIntoView({ block: "center" });
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    // The border line and the 4 pixels outside it, in four thin strips. The
+    // text inside is left out, since focus can scroll it.
+    const edge = async () => {
+      const b = await page.locator("[data-ar-debug]").boundingBox();
+      const x = Math.max(0, b.x - 4), y = Math.max(0, b.y - 4), w = b.width + 8, h = b.height + 8;
+      const shots = [];
+      for (const clip of [{ x, y, width: w, height: 5 }, { x, y: y + h - 5, width: w, height: 5 }, { x, y, width: 5, height: h }, { x: x + w - 5, y, width: 5, height: h }]) shots.push(await page.screenshot({ clip }));
+      return Buffer.concat(shots);
+    };
+    await page.mouse.move(1, 1);
+    await page.waitForTimeout(300);
+    const rest = await edge();
+    await page.evaluate(() => document.querySelector("[data-ar-debug]").focus({ preventScroll: true }));
+    await page.waitForTimeout(300);
+    const focused = !rest.equals(await edge());
+    await page.evaluate(() => document.querySelector("[data-ar-debug]").blur());
+    await page.waitForTimeout(300);
+    let hovered = null;
+    if (!touch) {
+      const b = await page.locator("[data-ar-debug]").boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForTimeout(300);
+      hovered = !rest.equals(await edge());
+      await page.mouse.move(1, 1);
+    }
+    return { focused, hovered };
+  });
+  check(label + ": the Debug info box lights up when focused", out.focused, out);
+  if (!touch) check(label + ": and when pointed at", out.hovered, out);
+  check(label + ": no console errors", errors.length === 0, errors);
+}
+
 // ---- what the floating button takes over ----
 // The floating button's own menu holds the ways into the extension, and the
 // Extras menu keeps them only when there is no floating button.

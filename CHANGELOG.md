@@ -12,6 +12,10 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 _2026-12-17_
 
+### Changed
+
+- **The Debug info box lights up.** The box under **Build preview** in the **Debug info** section now lights up when you tap into it or point at it, like every other box in the settings. You type in it to take out anything private.
+
 ### Fixed
 
 - **Closing a section near the end of the settings no longer jumps.** When a section near the bottom of the settings was closed, the sections under it rose into sight first. Then the sections above it dropped all at once. Now the rows above and below move together. Opening a section again also no longer moves the rows above it.
