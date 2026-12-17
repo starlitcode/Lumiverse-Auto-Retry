@@ -722,6 +722,65 @@ console.log("\nThe Questions link beside the search box");
   }
 }
 
+console.log("\na press is drawn on a busy page");
+{
+  // On a phone, Chrome can draw :active late for a short tap, or not at
+  // all, and a page busy as the finger lands, such as just after an update
+  // or a long idle, holds the tap back further. The key still goes down:
+  // some frame shows the tab or button pressed, and it comes back up. Read
+  // on every frame. This page draws :active, so the check takes it away, to
+  // stand for that phone: only the extension's own mark presses a key.
+  const noActive = "html [data-ar-btn]:active:not([data-ar-down]),html [data-ar-tab]:active:not([data-ar-down]){transform:none!important;transition:none!important}";
+  for (const [what, sel] of [["a tab", '[data-ar-tab]:not([aria-selected="true"])'], ["a button", "#modal [data-ar-btn]:not(:disabled)"]]) {
+    for (const busy of [false, true]) {
+      const say = what + (busy ? ", on a busy page" : ", on a page that is not busy");
+      await inPanel(browser, { viewport: { width: 390, height: 760 }, touch: true, css: noActive, settings: { liveLog: true } }, async (page) => {
+        await page.waitForTimeout(300);
+        const at = await page.evaluate((sel) => {
+          const b = Array.from(document.querySelectorAll(sel)).find((x) => {
+            if (!x.getBoundingClientRect().width) return false;
+            x.scrollIntoView({ block: "center" });
+            const r = x.getBoundingClientRect();
+            return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === x;
+          });
+          if (!b) return null;
+          b.setAttribute("data-probe-press", "");
+          b.addEventListener("click", (e) => e.stopImmediatePropagation(), true);
+          const r = b.getBoundingClientRect();
+          window.__deep = 0;
+          const step = () => {
+            const t = getComputedStyle(b).transform;
+            window.__deep = Math.max(window.__deep, new DOMMatrix(t === "none" ? undefined : t).m42);
+            window.__probe = requestAnimationFrame(step);
+          };
+          window.__probe = requestAnimationFrame(step);
+          return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+        }, sel);
+        check(say + ": the key is on the page", !!at, JSON.stringify(at));
+        if (!at) return;
+        const cdp = await page.context().newCDPSession(page);
+        if (busy) {
+          // Both ends of the tap arrive while the page is busy, so it handles
+          // them one after the other, with no frame drawn between.
+          await page.evaluate(() => setTimeout(() => { const t = performance.now(); while (performance.now() - t < 500) {} }, 50));
+          await page.waitForTimeout(100);
+          await Promise.all([cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] }), cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })]);
+        } else {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+          // A tap as a finger makes it, about a tenth of a second long.
+          await page.waitForTimeout(100);
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        }
+        await page.waitForTimeout(900);
+        const deep = await page.evaluate(() => { cancelAnimationFrame(window.__probe); return window.__deep; });
+        check(say + ": some frame shows it pressed down", deep >= 1, deep.toFixed(2) + " pixels");
+        const after = await page.evaluate(() => { const b = document.querySelector("[data-probe-press]"); return b ? getComputedStyle(b).transform + (b.hasAttribute("data-ar-down") ? " down" : "") : "gone"; });
+        check(say + ": it comes back up", after === "none" || after === "gone" || after === "matrix(1, 0, 0, 1, 0, 0)", after);
+      });
+    }
+  }
+}
+
 console.log("\nrows under a switch close smoothly on a busy page");
 {
   // A phone is often busy for a moment right after a tap. The close then
