@@ -264,7 +264,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.39.1";
+const VERSION = "5.39.2";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -9410,7 +9410,7 @@ export function setup(ctx, opts) {
             const page = document.scrollingElement || document.documentElement;
             const pr = document.documentElement.getBoundingClientRect();
             const pz = document.documentElement.offsetHeight > 0 ? pr.height / document.documentElement.offsetHeight || 1 : 1;
-            return { room: Math.max(0, (window.innerHeight - top) / pz), below: Math.max(0, page.scrollHeight - page.scrollTop - page.clientHeight) };
+            return { room: Math.max(0, (window.innerHeight - top) / pz), below: Math.max(0, page.scrollHeight - page.scrollTop - page.clientHeight), box: page };
         }
         if (!(sc.offsetHeight > 0))
             return null;
@@ -9427,7 +9427,7 @@ export function setup(ctx, opts) {
         const bottom = Math.min(r.bottom + grow * z, window.innerHeight);
         const room = Math.max(0, (bottom - top) / z);
         const below = Math.max(0, sc.scrollHeight - sc.scrollTop - sc.clientHeight);
-        return { room, below };
+        return { room, below, box: sc };
     }
     // A little more than the room is moved, so the edge of what is set at once
     // is never in sight.
@@ -9463,10 +9463,12 @@ export function setup(ctx, opts) {
         // what is out of sight below is taken off first, as far as the box can
         // still scroll, so nothing in sight moves when it goes.
         const tall = moves.find((m) => m[0] === "height");
+        let scroller = null;
         if (tall && !whole) {
             try {
                 const seen = seenRoom(node);
                 if (seen) {
+                    scroller = seen.box;
                     // What the parts above it in the same box give up, or take.
                     const top = node.getBoundingClientRect().top;
                     for (const m of moving) {
@@ -9494,10 +9496,23 @@ export function setup(ctx, opts) {
             }
             catch (_) { }
         }
+        // A part that closes near the end of its scroll box shortens the box
+        // past where it is scrolled to. Left to the browser, the rows below
+        // would rise into sight first, and the rows above would then drop all at
+        // once when the box can scroll no further. The scroll is moved with the
+        // height instead, from the same step, so the rows above come down while
+        // the rows below come up. It stops at once if the reader scrolls.
+        let drive = null;
         const put = (k) => {
             const e = curveAt(curve, k);
+            if (drive && Math.abs(scroller.scrollTop - drive.last) > 2)
+                drive = null;
             for (const [name, a, b] of moves)
                 node.style[name] = a + (b - a) * e + "px";
+            if (drive) {
+                scroller.scrollTop = drive.from + (drive.to - drive.from) * e;
+                drive.last = scroller.scrollTop;
+            }
             const q = lead > 0 ? Math.max(0, (e - lead) / (1 - lead)) : e;
             node.style.opacity = String(fromO + (toO - fromO) * q);
             node.style.transform = "translateY(" + (fromY + (toY - fromY) * q) + "px)";
@@ -9545,6 +9560,24 @@ export function setup(ctx, opts) {
             }
         };
         put(0);
+        if (tall && tall[2] < tall[1]) {
+            try {
+                if (!scroller) {
+                    const seen = seenRoom(node);
+                    scroller = seen && seen.box;
+                }
+                if (scroller) {
+                    let shrink = 0;
+                    for (const [, a, b] of moves)
+                        shrink += Math.max(0, a - b);
+                    const at = scroller.scrollTop;
+                    const to = Math.max(0, Math.min(at, scroller.scrollHeight - scroller.clientHeight - shrink));
+                    if (to < at - 1)
+                        drive = { from: at, to: to, last: at };
+                }
+            }
+            catch (_) { }
+        }
         requestAnimationFrame(step);
         // No frame at all for a long while means a page that does not draw. A
         // page that is only busy draws again, and its frames carry on the move.
@@ -12276,6 +12309,11 @@ export function setup(ctx, opts) {
                         // few pixels tall. Inside our boxes it is never shorter than this,
                         // and keeps the theme's color and shape.
                         "[data-ar-scroller]::-webkit-scrollbar{display:none;width:0;height:0}" +
+                        // The browser moves the scroll by itself to hold a row in place
+                        // when something near it changes height, and a part that opens
+                        // then pulls the rows above it up, and jumps when it lets go. The
+                        // folds move what is in sight themselves, so it is off here.
+                        "[data-ar-ui],[data-ar-panel],[data-ar-settings],[data-ar-scroller]{overflow-anchor:none}" +
                         "[data-ar-ui] ::-webkit-scrollbar-thumb,[data-ar-panel] ::-webkit-scrollbar-thumb," +
                         "[data-ar-settings] ::-webkit-scrollbar-thumb,#__lvRetryLog ::-webkit-scrollbar-thumb{min-height:28px;min-width:28px}" +
                         "html[data-ar-pattern] [data-ar-sec]{" + solid + "padding:12px;margin:0;" +
