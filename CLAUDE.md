@@ -427,6 +427,14 @@ are the defaults. An effect the owner asks for overrides them.
   at the bottom edge of a box that clips needs 3 pixels under it, or its
   edge is cut off while held. The check "no pressed button is cut off"
   guards this.
+- A press on a touch screen does not rely on `:active` alone. On a phone,
+  Chrome can draw `:active` late for a short tap, or not at all, often
+  just after an update or an idle spell. A touch marks the button or tab
+  with a `-down` attribute of the extension's own after 50 ms, or as the
+  tap ends, keeps it for at least 90 ms and two frames, and drops it on
+  pointercancel, so a touch that scrolls never presses. The press rules
+  read the mark as well as `:active`. A mouse press is left to `:active`.
+  The check "a press is drawn on a busy page" guards this.
 
 ## Notifications
 

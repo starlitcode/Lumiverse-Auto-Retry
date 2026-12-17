@@ -8980,6 +8980,94 @@ export function setup(ctx: Ctx, opts?: any) {
     } catch (_) {}
   }
   const disposers: Array<() => void> = [];
+  // A key that goes down when it is pressed. On a phone, Chrome can draw
+  // :active late for a short tap, or not at all, and a page busy as the
+  // finger lands, such as just after an update or a long idle, can take it
+  // off again before a frame is drawn. So a touch marks the tab or button with
+  // data-ar-down, and the press rules read it as well as :active. The mark
+  // waits PRESS_WAIT_MS, so a touch that turns into a scroll (pointercancel)
+  // never presses the key. A tap that ends sooner is marked as it ends. The
+  // mark is then kept for PRESS_HOLD_MS and two frames, so it is drawn even
+  // on a busy page, and taken off to let the key spring back. A mouse press
+  // is left to :active, which Chrome draws while the button is held.
+  const PRESS_WAIT_MS = 50;
+  const PRESS_HOLD_MS = 90;
+  {
+    type Press = { el: HTMLElement; id: number; shown: number; wait: any };
+    let press: Press | null = null;
+    const waits = new Set<any>();
+    const later = (fn: () => void, ms: number) => {
+      const t = setTimeout(() => {
+        waits.delete(t);
+        fn();
+      }, ms);
+      waits.add(t);
+      return t;
+    };
+    const show = (p: Press) => {
+      if (p.shown) return;
+      p.shown = performance.now();
+      p.el.setAttribute("data-ar-down", "");
+    };
+    const drop = (p: Press) => {
+      clearTimeout(p.wait);
+      waits.delete(p.wait);
+      p.el.removeAttribute("data-ar-down");
+    };
+    const onPressDown = (e: PointerEvent) => {
+      if (press) drop(press);
+      press = null;
+      if (e.button > 0 || e.pointerType === "mouse") return;
+      const t: any = e.target;
+      if (!t || typeof t.closest !== "function") return;
+      const key = t.closest("[data-ar-btn], [data-ar-tab]") as HTMLElement | null;
+      if (!key || (key as HTMLButtonElement).disabled) return;
+      // The names are this extension's own. A drawer tab or widget is marked
+      // with the extension's id, so another's is passed over. A pop-up
+      // Lumiverse draws is marked with its own id and not the extension's,
+      // and this extension's pop-ups hold keys too.
+      const mark = key.closest("[data-spindle-extension-root],[data-spindle-ext]");
+      if (mark && (mark.getAttribute("data-spindle-extension-root") || mark.getAttribute("data-spindle-ext") || "") !== "auto_retry") return;
+      const p: Press = { el: key, id: e.pointerId, shown: 0, wait: 0 };
+      press = p;
+      p.wait = later(() => {
+        if (press === p) show(p);
+      }, PRESS_WAIT_MS);
+    };
+    const onPressUp = (e: PointerEvent) => {
+      const p = press;
+      if (!p || p.id !== e.pointerId) return;
+      press = null;
+      clearTimeout(p.wait);
+      waits.delete(p.wait);
+      show(p);
+      const left = Math.max(0, PRESS_HOLD_MS - (performance.now() - p.shown));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          p.wait = later(() => p.el.removeAttribute("data-ar-down"), left);
+        }),
+      );
+    };
+    const onPressCancel = (e: PointerEvent) => {
+      const p = press;
+      if (!p || p.id !== e.pointerId) return;
+      press = null;
+      drop(p);
+    };
+    document.addEventListener("pointerdown", onPressDown, true);
+    document.addEventListener("pointerup", onPressUp, true);
+    document.addEventListener("pointercancel", onPressCancel, true);
+    disposers.push(() => {
+      document.removeEventListener("pointerdown", onPressDown, true);
+      document.removeEventListener("pointerup", onPressUp, true);
+      document.removeEventListener("pointercancel", onPressCancel, true);
+      for (const t of waits) clearTimeout(t);
+      waits.clear();
+      if (press) drop(press);
+      press = null;
+    });
+  }
+
   // Notifications that came while nobody was looking, at most five, since
   // Lumiverse shows no more than that in ten seconds from one extension.
   const HELD_NOTES = 5;
@@ -12612,10 +12700,14 @@ export function setup(ctx: Ctx, opts?: any) {
         "inset 0 0 0 2px var(--lumiverse-primary,rgba(147,112,219,.9)),inset 0 -3px 0 var(--lumiverse-primary-text,rgba(186,135,255,.95))}" +
         "@media (prefers-reduced-motion:no-preference){" +
         "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled)," +
-        "html:not([data-ar-still]) [data-ar-tab]:active{transform:translateY(2px);" +
+        "html:not([data-ar-still]) [data-ar-btn][data-ar-down]:not(:disabled)," +
+        "html:not([data-ar-still]) [data-ar-tab]:active," +
+        "html:not([data-ar-still]) [data-ar-tab][data-ar-down]{transform:translateY(2px);" +
         "transition-duration:60ms;transition-timing-function:ease-out}" +
-        "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled){box-shadow:" + KEY_PRESSED + "}" +
-        "html:not([data-ar-still]) [data-ar-btn]:not([data-ar-quiet]):focus-visible:active:not(:disabled)" +
+        "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled)," +
+        "html:not([data-ar-still]) [data-ar-btn][data-ar-down]:not(:disabled){box-shadow:" + KEY_PRESSED + "}" +
+        "html:not([data-ar-still]) [data-ar-btn]:not([data-ar-quiet]):focus-visible:active:not(:disabled)," +
+        "html:not([data-ar-still]) [data-ar-btn]:not([data-ar-quiet]):focus-visible[data-ar-down]:not(:disabled)" +
         "{box-shadow:" + FOCUS_RING + "," + KEY_PRESSED + "}}" +
         // The "?" beside each setting. Its size is here rather than inline on
         // the button because an inline style cannot be answered by a media
