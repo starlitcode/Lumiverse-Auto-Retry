@@ -384,6 +384,10 @@ Every change to the panel or the page has to work on a phone and on a laptop.
     the light edge. A pop-up is not sticky, so its blur is safe.
   - The settings window is Lumiverse's own frame around the panel. It is
     marked so it turns to glass with Liquid glass, as Lumiverse's pop-ups do.
+- A big editor, opened with Expand, keeps what was typed when it is closed
+  by a tap outside the box or by Escape, as Done does. Only Cancel throws
+  the text away, so a stray tap never loses an edit. The check "the full-size
+  editor keeps what was typed unless Cancel is pressed" guards this.
 - Each part of the panel has one scroll area at most. A box whose content fits
   never scrolls. Where scrolling is needed, the bar is thin and takes no space.
 - Every "?" description opens next to its own row. A row is never built inside
