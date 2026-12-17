@@ -125,7 +125,9 @@ body{background:rgb(10,8,18);margin:0}#modal{background:rgb(35,30,48);padding:0;
 
 // Boots the extension in a page with the settings panel open, and hands the
 // callback the same helpers every check needs.
-async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, settings = null, seed = null, body = "<div id=modal></div>" } = {}, fn) {
+// frame: the settings open in the window Lumiverse builds around an
+// extension's own (lumiverseModal), not in the bare #modal box.
+async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, settings = null, seed = null, body = "<div id=modal></div>", frame = false } = {}, fn) {
   const page = await browser.newPage(
     viewport ? { viewport, hasTouch: touch, isMobile: touch, ...(scale ? { deviceScaleFactor: scale } : {}) } : {},
   );
@@ -145,7 +147,7 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
     }, seed);
   await page.addScriptTag({ content: SOURCE, type: "module" });
   await page.waitForFunction(() => !!window.__setup);
-  await page.evaluate(async (over) => {
+  await page.evaluate(async ({ over, frame, built }) => {
     window.__acts = {};
     // Recorded rather than discarded, so a check can drive the lifecycle the
     // host would drive: a generation starting, tokens arriving, one ending.
@@ -159,7 +161,8 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
         } catch (_) {}
       }
     };
-    window.__setup(
+    // Kept, so a check can take the extension down the way the host does.
+    window.__teardown = window.__setup(
       {
         events: {
           on: (name, fn) => {
@@ -183,13 +186,15 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
         ui: {
           // The close handler is kept, so a check can close the panel the
           // way the host does when somebody taps outside it or presses X.
-          showModal: () => ({
-            root: document.getElementById("modal"),
-            onDismiss: (fn) => {
-              window.__dismiss = fn;
-            },
-            dismiss: () => {},
-          }),
+          showModal: frame
+            ? (o) => (0, eval)("(" + built + ")")(o)
+            : () => ({
+                root: document.getElementById("modal"),
+                onDismiss: (fn) => {
+                  window.__dismiss = fn;
+                },
+                dismiss: () => {},
+              }),
           registerInputBarAction: (o) => {
             const a = {
               spec: o,
@@ -225,12 +230,65 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
     );
     window.__acts["auto-retry-settings"].cb();
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  }, settings);
+  }, { over: settings, frame, built: lumiverseModal.toString() });
   const out = await fn(page);
   await page.close();
   return { out, errors };
 }
 
+
+// The window Lumiverse opens for ctx.ui.showModal, built the same way as in
+// its loader.ts: a dim shade over the page, a box with the theme's background
+// set on the element itself, a title row, and a body that scrolls, holding the
+// extension's root. Runs in the page.
+function lumiverseModal(o) {
+  const root = document.createElement("div");
+  root.setAttribute("data-spindle-extension-root", "auto_retry");
+  root.setAttribute("data-spindle-modal", "m1");
+  const backdrop = document.createElement("div");
+  Object.assign(backdrop.style, {
+    position: "fixed", inset: "0", zIndex: "10003",
+    background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
+    display: "flex", alignItems: "center", justifyContent: "center",
+  });
+  const container = document.createElement("div");
+  Object.assign(container.style, {
+    width: Math.min((o && o.width) || 460, innerWidth - 24) + "px",
+    maxHeight: Math.min((o && o.maxHeight) || 720, innerHeight - 24) + "px",
+    background: "var(--lumiverse-bg)", borderRadius: "12px",
+    border: "1px solid var(--lumiverse-border)",
+    display: "flex", flexDirection: "column", overflow: "hidden",
+  });
+  const header = document.createElement("div");
+  Object.assign(header.style, {
+    display: "flex", alignItems: "center", justifyContent: "space-between",
+    padding: "12px 16px", borderBottom: "1px solid var(--lumiverse-border)",
+  });
+  const title = document.createElement("h3");
+  Object.assign(title.style, { margin: "0", fontSize: "15px", fontWeight: "600", color: "var(--lumiverse-text)" });
+  title.textContent = (o && o.title) || "";
+  header.appendChild(title);
+  const body = document.createElement("div");
+  Object.assign(body.style, { padding: "16px", overflowY: "auto", flex: "1" });
+  body.appendChild(root);
+  container.appendChild(header);
+  container.appendChild(body);
+  backdrop.appendChild(container);
+  document.body.appendChild(backdrop);
+  const handlers = new Set();
+  return {
+    root,
+    dismiss() {
+      backdrop.remove();
+      for (const h of handlers) h();
+    },
+    onDismiss(fn) {
+      handlers.add(fn);
+      window.__dismiss = fn;
+      return () => handlers.delete(fn);
+    },
+  };
+}
 
 // Decodes a PNG far enough to read its pixels. Only used by the clear button
 // check, which cannot be done any other way: the browser will not report a
@@ -3402,6 +3460,7 @@ console.log("\na reply that came in too fast");
           const h = window.__handlers;
           let regen = 0;
           let asked = 0;
+          const askedFor = [];
           document.getElementById("regen").addEventListener("click", () => regen++);
           if (counted) {
             const push = window.__sent.push.bind(window.__sent);
@@ -3409,6 +3468,7 @@ console.log("\na reply that came in too fast");
               push(m);
               if (m && m.type === "count_tokens") {
                 asked++;
+                askedFor.push(m.chatId);
                 setTimeout(() => window.__fromBackend({ type: "tokens_counted", requestId: m.requestId, ok: true, tokens: Math.round(m.text.length / counted) }), 0);
               }
             };
@@ -3466,7 +3526,7 @@ console.log("\na reply that came in too fast");
           const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
           if (tab) tab.click();
           await wait(150);
-          return { fast, slow, burst, asked, log: document.body.innerText };
+          return { fast, slow, burst, asked, askedFor, log: document.body.innerText };
         }, { counted, version: PANEL_VERSION }),
     );
   const on = await ask({ retryOnFast: true, fastTokensPerSec: 160 });
@@ -3484,6 +3544,9 @@ console.log("\na reply that came in too fast");
   // seconds 80.
   const counted = await ask({ retryOnFast: true, fastTokensPerSec: 160 }, 3);
   check("Lumiverse's tokenizer is asked to count a piece of each reply", counted.out.asked >= 2, counted.out);
+  // The chat goes with each ask, so the backend counts with the chat's model
+  // rather than the default connection's.
+  check("each ask names the chat the reply is in", counted.out.askedFor.indexOf("c1") >= 0 && counted.out.askedFor.indexOf("c2") >= 0, counted.out.askedFor);
   check("the speed uses its count", /came in at about 300 tokens a second, over your 160/.test(counted.out.log) && /about 80 tokens a second/.test(counted.out.log), counted.out.log.slice(-1200));
   check("no console errors with the tokenizer", counted.errors.length === 0, counted.errors);
 }
@@ -10417,6 +10480,153 @@ console.log("\na save the backend never answers ends in a warning");
   );
   check("a save with no answer is sent again a few times, then no more", out.sends > 1 && out.sends <= 8, out);
   check("and the reader is told it did not reach the account", out.told.some((t) => /did not reach your account/.test(t)), out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- a save the account refuses ----
+// The backend answers that the account would not take it. Sent again, it
+// would fail the same way, so it is not, and the reader is told once. It
+// stays marked as not on the account, so the next load sends it up.
+console.log("\na save the account refuses is said once and not sent again");
+{
+  const { out, errors } = await inPanel(browser, {}, (page) =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.hasFocus = () => true;
+      const id = window.__sent.filter((m) => m.type === "load_settings").pop().requestId;
+      window.__fromBackend({ type: "loaded_settings", requestId: id, settings: { maxRetries: 4 }, failed: false });
+      await wait(40);
+      for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+      await wait(300);
+      const real = window.setTimeout;
+      window.setTimeout = (fn, ms, ...rest) => real(fn, ms === 10000 ? 5 : ms, ...rest);
+      window.__sent.length = 0;
+      const save = (n) => {
+        const el = document.querySelector('[data-ar-row="maxRetries"] input');
+        el.value = String(n);
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save").click();
+      };
+      // Two saves, each refused as soon as it is sent.
+      const refuse = () => {
+        const m = window.__sent.filter((x) => x.type === "save_settings").pop();
+        window.__fromBackend({ type: "account_save_failed", what: "settings", saveId: m && m.saveId });
+      };
+      save(6);
+      refuse();
+      await new Promise((r) => real(r, 300));
+      save(7);
+      refuse();
+      await new Promise((r) => real(r, 1200));
+      window.setTimeout = real;
+      const kept = JSON.parse(localStorage.getItem("lv-auto-retry:unsent:v1") || "{}");
+      return {
+        sends: window.__sent.filter((m) => m.type === "save_settings").length,
+        told: window.__sent.filter((m) => m.type === "notify").map((m) => m.text),
+        waiting: kept.waiting && kept.waiting.settings,
+      };
+    }),
+  );
+  check("a refused save is not sent again", out.sends === 2, out);
+  check("the reader is told once that it did not reach the account", out.told.filter((t) => /could not be saved to your account/.test(t)).length === 1, out.told);
+  check("and is not told later that it is still on its way", !out.told.some((t) => /did not reach your account yet/.test(t)), out.told);
+  check("it stays marked as not on the account, for the next load", !!out.waiting && out.waiting.id === "" && typeof out.waiting.base === "string", out.waiting);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- a replaced reply the backend never answers ----
+// Lumiverse drops a message to the backend while it restarts for an update.
+// A replaced reply sent then is sent again until the backend says it holds
+// it, a few times at most.
+console.log("\na replaced reply the backend never answers is sent again");
+{
+  const BAR = '<div id=modal></div><div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span></div>';
+  const { out, errors } = await inPanel(browser, {
+    body: BAR,
+    settings: { keepReplaced: true, retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 3, toast: false,
+      stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false },
+  }, (page) =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const real = window.setTimeout;
+      window.setTimeout = (fn, ms, ...rest) => real(fn, ms === 10000 ? 5 : ms, ...rest);
+      const h = window.__handlers;
+      h.GENERATION_STARTED({ chatId: "c1", generationId: "g1" });
+      h.GENERATION_ENDED({ chatId: "c1", generationId: "g1", content: "I can't help with that request." });
+      await new Promise((r) => real(r, 400));
+      const keeps = (chat) => window.__sent.filter((m) => m.type === "keep_replaced" && m.item && m.item.chatId === chat);
+      const first = keeps("c1").length;
+      const ids = keeps("c1").map((m) => typeof m.saveId);
+      // Another chat's, answered as soon as it is sent: it is not sent again.
+      const answer = window.__sent.push.bind(window.__sent);
+      window.__sent.push = (m) => {
+        answer(m);
+        if (m && m.type === "keep_replaced") window.__fromBackend({ type: "keep_done", saveId: m.saveId });
+      };
+      h.GENERATION_STARTED({ chatId: "c2", generationId: "g2" });
+      h.GENERATION_ENDED({ chatId: "c2", generationId: "g2", content: "I can't help with that request." });
+      await new Promise((r) => real(r, 400));
+      window.setTimeout = real;
+      return { first, ids, answered: keeps("c2").length };
+    }),
+  );
+  check("a replaced reply with no answer is sent again, a few times at most", out.first > 1 && out.first <= 8, out);
+  check("each one carries an id to be answered", out.ids.length > 0 && out.ids.every((t) => t === "string"), out.ids);
+  check("once it is answered, it is not sent again", out.answered === 1, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+// ---- a question to the server with no answer ----
+// In a group chat a retry asks the backend whose message is newest. With no
+// answer in time it presses Regenerate, and the Log says why. Questions still
+// out when the extension is taken down leave no listener behind.
+console.log("\na question to the server with no answer is said and dropped");
+{
+  const BAR = '<div id=modal></div><div><span data-composer-action="regen" style="display:contents"><button title="Regenerate" id=regen>R</button></span></div>' +
+    '<div class="_bar_x1_2"><button class="_member_x1_3" title="Mira">M</button><button class="_member_x1_3" title="Tobin">T</button></div>';
+  const { out, errors } = await inPanel(browser, {
+    body: BAR,
+    settings: { liveLog: true, retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 3, toast: false,
+      stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, waitFit: false, rateLimitDelayMs: 10 },
+  }, (page) =>
+    page.evaluate(async (version) => {
+      const real = window.setTimeout;
+      const pause = (ms) => new Promise((r) => real(r, ms));
+      window.__fromBackend({ type: "backend_version", version });
+      await pause(50);
+      let regen = 0;
+      document.getElementById("regen").addEventListener("click", () => regen++);
+      // The wait for an answer is 2 seconds, shortened here.
+      window.setTimeout = (fn, ms, ...rest) => real(fn, ms === 2000 ? 20 : ms, ...rest);
+      const h = window.__handlers;
+      h.GENERATION_STARTED({ chatId: "grp", generationId: "e1", characterId: "char-t", characterName: "Tobin" });
+      h.GENERATION_ENDED({ chatId: "grp", generationId: "e1", content: "", error: "Provider stream failed (503): busy" });
+      await pause(500);
+      window.setTimeout = real;
+      const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Log");
+      if (tab) tab.click();
+      await pause(150);
+      const log = document.body.innerText;
+      // Two questions left out, then the extension taken down.
+      const before = window.__backs.length;
+      h.GENERATION_STARTED({ chatId: "grp", generationId: "e2", characterId: "char-t", characterName: "Tobin" });
+      h.GENERATION_ENDED({ chatId: "grp", generationId: "e2", content: "", error: "Provider stream failed (503): busy" });
+      // And a count of tokens for a reply still streaming in another chat.
+      h.GENERATION_STARTED({ chatId: "solo", generationId: "s1" });
+      h.STREAM_TOKEN_RECEIVED({ chatId: "solo", generationId: "s1", token: "The lamp swung on its hook. ", type: "content" });
+      h.STREAM_TOKEN_RECEIVED({ chatId: "solo", generationId: "s1", token: "Gulls argued over the nets while the tide went out. ".repeat(14), type: "content" });
+      await pause(200);
+      const asked = window.__sent.filter((m) => m.type === "newest_reply" || m.type === "count_tokens").map((m) => m.type);
+      const asking = window.__backs.length;
+      window.__teardown();
+      await pause(50);
+      return { regen, log: log.slice(-1500), before, asked, asking, after: window.__backs.length };
+    }, PANEL_VERSION),
+  );
+  check("with no answer, Regenerate is pressed", out.regen >= 1, out.regen);
+  check("and the Log says why", /could not read whose message is newest, so Regenerate is used: Auto Retry's part on your server did not answer in 2 seconds/.test(out.log), out.log);
+  check("questions still out have their listeners", out.asking >= out.before + 2 && out.asked.indexOf("count_tokens") >= 0, { asked: out.asked, before: out.before, asking: out.asking });
+  check("teardown drops every listener a question left", out.after === 0, out);
   check("no console errors", errors.length === 0, errors);
 }
 
@@ -20036,6 +20246,145 @@ console.log("\nevery description belongs to its own row");
     );
     check(label + ": every ? in the settings finds a row of its own (" + out.n + " looked at)", out.n > 20 && out.list.length === 0, out.list.slice(0, 6));
     check(label + ": no console errors", errors.length === 0, errors);
+  }
+}
+
+// ---- glass effects ----
+// Lumiverse puts data-glass on the page's root while its Glass effects switch
+// is on, and data-liquid-glass as well with Liquid glass. Its own pop-ups then
+// stay solid with a larger shadow and a blurred shade (Glass effects), or turn
+// see-through with a blur (Liquid glass). Ours follow, read from what is drawn
+// over a page of one strong color: a spot in the padding of the settings
+// window Lumiverse builds, the "?" description and the reset picker.
+console.log("\nwith glass effects on, pop-ups follow how Lumiverse draws its own");
+{
+  const PAGE = [20, 110, 230];
+  const css =
+    "body{background:rgb(" + PAGE.join(",") + ")!important}" +
+    ":root{--lcs-glass-bg:rgba(18,16,28,.55);--lcs-glass-soft-blur:6px;--lcs-liquid-tint:rgba(20,16,30,.3);" +
+    "--lcs-liquid-blur:14px;--lcs-liquid-saturation:1.35}";
+  // The light along a liquid edge is left at its clear default, so a spot
+  // near the edge reads the pop-up's own color. The edge is read from the
+  // shadow the description is given.
+  const dist = (a, b) => (a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : -1);
+  const pixel = async (page, x, y) => {
+    const px = decodePixels(await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 }, scale: "css" }));
+    return px && px[0] ? [px[0].r, px[0].g, px[0].b] : null;
+  };
+  const textRatio = async (page, r) => {
+    if (!r) return 0;
+    const got = crossOnField(await page.screenshot({ clip: { x: Math.floor(r.x), y: Math.floor(r.y), width: Math.ceil(r.w), height: Math.ceil(r.h) }, scale: "css" }));
+    return got ? got.ratio : 0;
+  };
+  for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+    const seen = {};
+    for (const mode of ["off", "glass", "liquid", "liquid with a pattern"]) {
+      const settings = { liveLog: false, toast: false, panelPattern: mode === "liquid with a pattern" ? "stripes" : "" };
+      const { out, errors } = await inPanel(browser, { viewport, touch, css, settings, frame: true }, async (page) => {
+        const where = await page.evaluate(async (mode) => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          if (mode !== "off") document.documentElement.setAttribute("data-glass", "");
+          if (mode.startsWith("liquid")) document.documentElement.setAttribute("data-liquid-glass", "");
+          await wait(400);
+          const root = document.querySelector("[data-ar-settings]");
+          const body = root && root.parentElement;
+          if (!body) return null;
+          const b = body.getBoundingClientRect();
+          // A line of words in the settings, with nothing of its own behind it.
+          const words = [...root.querySelectorAll("*")].find((el) => {
+            if (el.children.length || !/\w{4}/.test(el.textContent || "") || el.closest("button,input,textarea,select")) return false;
+            const r = el.getBoundingClientRect();
+            return r.height >= 10 && r.height <= 30 && r.width > 40 && r.top > b.top && r.bottom < Math.min(b.bottom, innerHeight);
+          });
+          const wr = words && words.getBoundingClientRect();
+          const q = [...root.querySelectorAll("button[data-ar-hint]")].find((x) => {
+            const r = x.getBoundingClientRect();
+            return r.height > 0 && r.top > b.top && r.bottom < Math.min(b.bottom, innerHeight);
+          });
+          return {
+            spot: { x: b.left + 10, y: b.top + 8 },
+            words: wr ? { x: wr.left, y: wr.top, w: Math.min(wr.width, 200), h: wr.height } : null,
+            q: q ? (q.setAttribute("data-glass-q", "1"), true) : false,
+          };
+        }, mode);
+        if (!where) return null;
+        const frame = await pixel(page, where.spot.x, where.spot.y);
+        const wordsRatio = await textRatio(page, where.words);
+        // The "?" description.
+        let hint = null;
+        if (where.q) {
+          if (touch) await page.tap("[data-glass-q]");
+          else await page.click("[data-glass-q]");
+          await page.waitForTimeout(350);
+          const r = await page.evaluate(() => {
+            const t = document.querySelector('[role="tooltip"]');
+            if (!t) return null;
+            const b = t.getBoundingClientRect();
+            return { x: b.left, y: b.top, w: b.width, h: b.height, shadow: getComputedStyle(t).boxShadow };
+          });
+          if (r) hint = { color: await pixel(page, r.x + 4, r.y + 3), ratio: await textRatio(page, { x: r.x + 8, y: r.y + 6, w: Math.min(r.w - 16, 200), h: Math.min(r.h - 12, 18) }), shadow: r.shadow };
+        }
+        // The reset picker, a dialog of ours on a dim shade of ours.
+        const reset = await page.evaluate(async () => {
+          document.querySelector('[role="tooltip"]') && document.body.click();
+          const btn = [...document.querySelectorAll("button")].find((b) => /^Reset/.test((b.textContent || "").trim()));
+          if (!btn) return null;
+          btn.click();
+          await new Promise((r) => setTimeout(r, 450));
+          const shade = document.getElementById("__lvRetryReset");
+          const box = shade && shade.querySelector('[role="dialog"]');
+          if (!box) return null;
+          const b = box.getBoundingClientRect();
+          const t = box.firstElementChild.getBoundingClientRect();
+          return {
+            x: b.left + 4, y: b.top + 4,
+            title: { x: t.left, y: t.top, w: Math.min(t.width, 200), h: t.height },
+            blur: getComputedStyle(shade).backdropFilter || getComputedStyle(shade).webkitBackdropFilter || "",
+          };
+        });
+        const resetColor = reset ? await pixel(page, reset.x, reset.y) : null;
+        const resetRatio = reset ? await textRatio(page, reset.title) : 0;
+        return { frame, wordsRatio, hint, reset: reset && { color: resetColor, ratio: resetRatio, blur: reset.blur } };
+      });
+      seen[mode] = out;
+      if (mode === "off") {
+        check(label + ": the settings window, the description and the reset picker are read with glass off",
+          !!out && !!out.frame && !!out.hint && !!out.reset && !!out.reset.color && out.wordsRatio > 0, out);
+        check(label + ": with glass off, the shade behind a dialog does not blur", !!out && !!out.reset && /^(none)?$/.test(out.reset.blur), out && out.reset);
+      } else if (mode === "glass") {
+        const off = seen.off || {};
+        check(label + ": with Glass effects, the settings window stays solid",
+          !!out && dist(out.frame, off.frame) >= 0 && dist(out.frame, off.frame) <= 4, { glass: out && out.frame, off: off.frame });
+        check(label + ": with Glass effects, the description stays solid and gets the larger shadow",
+          !!out && !!out.hint && !!off.hint && dist(out.hint.color, off.hint.color) <= 4 && /60px/.test(out.hint.shadow), { glass: out && out.hint, off: off.hint });
+        check(label + ": with Glass effects, a dialog stays solid and the shade behind it blurs",
+          !!out && !!out.reset && !!off.reset && dist(out.reset.color, off.reset.color) <= 4 && /blur\(6px\)/.test(out.reset.blur), { glass: out && out.reset, off: off.reset });
+      } else {
+        const off = seen.off || {};
+        // How much of the page's color is in a drawn color: its tint, measured
+        // along the page color's own tint. Lumiverse's shade behind its
+        // window also blurs, so the window's blur sees only that shade, and
+        // the page shows through it darker. Its color still shows.
+        const tint = (c) => {
+          const m = (c[0] + c[1] + c[2]) / 3, pm = (PAGE[0] + PAGE[1] + PAGE[2]) / 3;
+          const d = PAGE.map((v) => v - pm), n = Math.hypot(d[0], d[1], d[2]);
+          return ((c[0] - m) * d[0] + (c[1] - m) * d[1] + (c[2] - m) * d[2]) / n;
+        };
+        const nearer = (a, b) => !!a && !!b && tint(a) >= tint(b) + 10;
+        check(label + ": with " + mode + ", the settings window lets the page through",
+          !!out && nearer(out.frame, off.frame), { liquid: out && out.frame, off: off.frame, page: PAGE });
+        // The description and the dialog open over the settings window, so
+        // what shows through them is the window, not the page.
+        check(label + ": with " + mode + ", the description lets what is behind it through, with the liquid edge",
+          !!out && !!out.hint && !!off.hint && dist(out.hint.color, off.hint.color) > 15 && /inset/.test(out.hint.shadow), { liquid: out && out.hint, off: off.hint });
+        check(label + ": with " + mode + ", a dialog lets what is behind it through",
+          !!out && !!out.reset && !!off.reset && dist(out.reset.color, off.reset.color) > 15, { liquid: out && out.reset, off: off.reset });
+        check(label + ": with " + mode + ", the words in the settings, the description and the dialog stay readable (4.5 or more)",
+          !!out && out.wordsRatio >= 4.5 && !!out.hint && out.hint.ratio >= 4.5 && !!out.reset && out.reset.ratio >= 4.5,
+          { words: out && out.wordsRatio, hint: out && out.hint && out.hint.ratio, dialog: out && out.reset && out.reset.ratio });
+      }
+      check(label + ": " + mode + ": no console errors", errors.length === 0, errors);
+    }
   }
 }
 

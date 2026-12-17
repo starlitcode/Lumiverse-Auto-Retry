@@ -8,6 +8,23 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.39.0
+
+_2026-12-16_
+
+### Added
+
+- **Matches Lumiverse's Glass effects.** With **Glass effects** on in Lumiverse's Theme settings, the boxes Auto Retry opens stay solid and get the same larger shadow as Lumiverse's own pop-ups, and the dimmed page behind them is blurred. With **Liquid glass** on, the settings window, the descriptions, the floating Log and the boxes it opens turn to glass, the way Lumiverse's own pop-ups do.
+
+### Fixed
+
+- **The speed check counted with the wrong model.** **It came in faster than a set speed** counted tokens with the model of your default connection, which is not always the chat's. It now uses the chat's own model, and the default only when it cannot tell which that is.
+- **A save your account could not keep warned again and again.** The same warning came back about every 10 seconds, up to 7 times, and then said the save had not reached your account. Your account had answered. Now the warning shows once, the save is not sent again, and it stays in this browser for the next load.
+- **A reply kept through an update could be lost.** With **Keep it through an update** on, a replaced reply kept while Lumiverse was restarting could be dropped with no sign. It is now sent again until your account answers.
+- **A group chat retry fell back with no reason given.** When the check of whose message was newest got no answer in time, the retry pressed **Regenerate**, which can write as another character, and the Log said nothing. The Log now says why.
+
+---
+
 ## 5.38.1
 
 _2026-12-16_

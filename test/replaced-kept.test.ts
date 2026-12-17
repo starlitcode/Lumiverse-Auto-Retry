@@ -152,6 +152,22 @@ describe("the reply a retry replaced", () => {
     expect(mem.sent.filter((x) => x.msg.type === "forget_done").map((x) => x.msg.saveId)).toEqual(["s3"]);
   });
 
+  // A reply sent to be kept is answered the same way, so the panel can stop
+  // sending it again.
+  test("a reply sent to be kept is answered once it is kept, and not before", async () => {
+    const h = boot();
+    await h.ask({ type: "keep_replaced", item: item("c1", "One", 1), save: true, saveId: "k0" });
+    const after = boot(h.stored, [], { "replaced.json": 1 });
+    await after.ask({ type: "keep_replaced", item: item("c2", "Two", 2), save: true, saveId: "k1" });
+    expect(after.sent.some((x) => x.msg.type === "keep_done")).toBe(false);
+    await after.ask({ type: "keep_replaced", item: item("c2", "Two", 2), save: true, saveId: "k2" });
+    expect(after.sent.filter((x) => x.msg.type === "keep_done").map((x) => x.msg.saveId)).toEqual(["k2"]);
+    expect(after.stored["u1:replaced.json"].map((r: any) => r.chatId)).toEqual(["c1", "c2"]);
+    const mem = boot();
+    await mem.ask({ type: "keep_replaced", item: item("c3", "Three", 3), save: false, saveId: "k3" });
+    expect(mem.sent.filter((x) => x.msg.type === "keep_done").map((x) => x.msg.saveId)).toEqual(["k3"]);
+  });
+
   // After an update the panel can clear a reply before the backend has read
   // the saved copy back in. The read then brought it back.
   test("a Clear that comes before the saved copy is read stays cleared", async () => {

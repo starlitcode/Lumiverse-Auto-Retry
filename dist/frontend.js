@@ -264,7 +264,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.38.1";
+const VERSION = "5.39.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -5771,6 +5771,28 @@ export function setup(ctx, opts) {
         seenOnAccount[what] = w.sent;
         delete waitingOn[what];
         keepUnsent();
+        failSaid.delete(what);
+    }
+    // The backend answered that the account would not take a save. Sent again,
+    // it would fail the same way and say so each time, so it is not sent
+    // again. It stays marked as not on the account, with no id, so the next
+    // load sends it up if nobody saved since (see oursIsNewer). True when the
+    // reader is to be told: once for each kind of save, until a save of that
+    // kind reaches the account again.
+    const failSaid = new Set();
+    function failedUp(msg) {
+        const what = String((msg && msg.what) || "");
+        const w = waitingOn[what];
+        // A failure names the save it is for. One from an older backend names
+        // none, and is for the save still waiting.
+        if (w && w.id && (!msg.saveId || msg.saveId === w.id)) {
+            waitingOn[what] = { id: "", base: w.base, sent: "" };
+            keepUnsent();
+        }
+        if (failSaid.has(what))
+            return false;
+        failSaid.add(what);
+        return true;
     }
     // At a load: true when a change made here never reached the account and
     // nobody has saved there since. The caller then sends it up. Otherwise the
@@ -6830,11 +6852,77 @@ export function setup(ctx, opts) {
         replaced.set(key, { text: body, reason: reason, at: at });
         while (replaced.size > REPLACED_MAX)
             replaced.delete(replaced.keys().next().value);
+        const w = { id: "", item: { chatId: key, text: body, reason: reason, at: at }, tries: 0 };
+        keepWaiting.set(key, w);
+        sendKeep(w);
+        if (!keepTimer)
+            keepTimer = setTimeout(sendKeeps, UNSENT_AGAIN_MS);
+        if (!keepCleanup) {
+            keepCleanup = true;
+            disposers.push(() => {
+                if (keepTimer)
+                    clearTimeout(keepTimer);
+                keepTimer = null;
+            });
+        }
+    }
+    const keepWaiting = new Map();
+    let keepTimer = null;
+    let keepCleanup = false;
+    function sendKeep(w) {
+        w.id = "ar-keep-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+        w.tries++;
         try {
             if (canSend())
-                ctx.sendToBackend({ type: "keep_replaced", item: { chatId: key, text: body, reason: reason, at: at }, save: replacedSaving() });
+                ctx.sendToBackend({ type: "keep_replaced", item: w.item, save: replacedSaving(), saveId: w.id });
         }
         catch (_) { }
+    }
+    function sendKeeps() {
+        keepTimer = null;
+        if (tornDown)
+            return;
+        for (const [chat, w] of Array.from(keepWaiting)) {
+            if (w.tries > UNSENT_TRIES)
+                keepWaiting.delete(chat);
+            else
+                sendKeep(w);
+        }
+        if (keepWaiting.size)
+            keepTimer = setTimeout(sendKeeps, UNSENT_AGAIN_MS);
+    }
+    function keepsDone(msg) {
+        for (const [chat, w] of Array.from(keepWaiting)) {
+            if (!msg || w.id !== msg.saveId)
+                continue;
+            keepWaiting.delete(chat);
+            if (!keepWaiting.size && keepTimer) {
+                clearTimeout(keepTimer);
+                keepTimer = null;
+            }
+            return true;
+        }
+        return false;
+    }
+    // The account would not take the replaced replies. The backend holds them
+    // in memory all the same, so the save that failed is not sent again: a
+    // kept reply is dropped from the list waiting, and a Clear stays in this
+    // browser for the next load. True when the reader is to be told, once
+    // until a save of the replaced replies works again.
+    let replacedFailSaid = false;
+    function replacedFailed(msg) {
+        const id = msg && msg.saveId;
+        if (id && id === clearId) {
+            if (clearTimer)
+                clearTimeout(clearTimer);
+            clearTimer = null;
+        }
+        else if (id)
+            keepsDone(msg);
+        if (replacedFailSaid)
+            return false;
+        replacedFailSaid = true;
+        return true;
     }
     // The chats whose replaced reply was cleared, until the backend answers that
     // the clear is kept. Lumiverse drops a message to the backend while it
@@ -6891,6 +6979,8 @@ export function setup(ctx, opts) {
         }
     }
     function clearReplaced(chat) {
+        // A reply still being sent for this chat would bring it back.
+        keepWaiting.delete(chat);
         if (clearWaiting.indexOf(chat) < 0)
             clearWaiting.push(chat);
         clearWaiting = clearWaiting.slice(-200);
@@ -6901,6 +6991,7 @@ export function setup(ctx, opts) {
     function clearsDone(msg) {
         if (!msg || msg.saveId !== clearId)
             return;
+        replacedFailSaid = false;
         clearWaiting = [];
         keepClears();
         if (clearTimer)
@@ -7842,6 +7933,7 @@ export function setup(ctx, opts) {
         el.id = "__lvRetryLog";
         markOwnUI(el);
         el.setAttribute("data-ar-card", "1");
+        el.setAttribute("data-ar-glass", "1");
         el.style.cssText =
             "position:fixed;right:8px;bottom:8px;z-index:" + Z_LIVE_LOG + ";width:min(340px,92vw);height:min(300px,50vh);min-width:200px;min-height:120px;max-width:96vw;max-height:85vh;display:flex;flex-direction:column;background-color:var(--lumiverse-card-bg-solid,rgb(24,20,34));background-image:linear-gradient(var(--lumiverse-bg-elevated,rgba(35,30,48,.9)),var(--lumiverse-bg-elevated,rgba(35,30,48,.9)));border:1px solid var(--lumiverse-border,rgba(255,255,255,.14));border-radius:var(--lumiverse-radius-md,10px);box-shadow:var(--lumiverse-shadow-md,0 8px 24px rgba(0,0,0,.4));font-family:var(--lumiverse-font-family,system-ui);font-size:13px;color:var(--lumiverse-text,#e9e4f0);overflow:hidden";
         const parts = buildPanelParts(true);
@@ -11760,6 +11852,11 @@ export function setup(ctx, opts) {
             // Only Lumiverse's own shade, laid over the whole page, is moved.
             if (!shade || shade.parentElement !== document.body || getComputedStyle(shade).position !== "fixed")
                 frame = shade = null;
+            // The host's window turns to glass with Liquid glass on, as Lumiverse's
+            // own pop-ups do (see the glass rules in markMotion). Its frame has no
+            // shadow of its own, so it is marked apart from the boxes that do.
+            if (frame)
+                frame.setAttribute("data-ar-glass", "frame");
         }
         catch (_) {
             frame = shade = null;
@@ -11932,6 +12029,30 @@ export function setup(ctx, opts) {
                     "background-image:" + lift + "!important;" +
                     "background-color:" + mix + "!important;" +
                     "background-image:linear-gradient(" + mix + "," + mix + ")!important;";
+                // Glass effects, from Lumiverse's Theme settings, put data-glass on
+                // the page's root, and Liquid glass adds data-liquid-glass. Every
+                // pop-up of ours (data-ar-glass) and the dim shade behind it
+                // (data-ar-shade) follow how Lumiverse draws its own pop-ups then:
+                // - With Glass effects, a pop-up stays solid and gets the larger
+                //   shadow, and the shade blurs the page behind it.
+                // - With Liquid glass, a pop-up takes the liquid tint and blurs what
+                //   is behind it, with the rim and the light along its edge. The blur
+                //   is never under 10px, so the words stay readable over a busy page.
+                // None of these pop-ups sticks to a box that scrolls, so the blur
+                // does not make them vanish on a phone. Marked important, since each
+                // sets its own background and shadow on the element itself, and the
+                // host's window sets its background there too.
+                const liquidBlur = "blur(max(10px,var(--lcs-liquid-blur,10px))) saturate(var(--lcs-liquid-saturation,1.35)) var(--lcs-liquid-filter, )";
+                const softBlur = "blur(var(--lcs-glass-soft-blur,6px)) var(--lcs-liquid-filter, )";
+                const bigShadow = "var(--lumiverse-shadow-xl,0 20px 60px rgba(0,0,0,.5))";
+                const glass = 'html[data-glass] [data-ar-glass="1"]{box-shadow:' + bigShadow + "!important}" +
+                    "html[data-glass] [data-ar-shade]{backdrop-filter:" + softBlur + ";-webkit-backdrop-filter:" + softBlur + "}" +
+                    "html[data-liquid-glass] [data-ar-glass]{background-color:var(--lcs-liquid-tint,transparent)!important;" +
+                    "background-image:none!important;" +
+                    "backdrop-filter:" + liquidBlur + "!important;-webkit-backdrop-filter:" + liquidBlur + "!important;" +
+                    "box-shadow:inset 1px 1px 0 -1px var(--lcs-liquid-specular,transparent)," +
+                    "inset 0 0 5px 0 var(--lcs-liquid-specular,transparent)," +
+                    "inset 0 0 3px 1px var(--lcs-liquid-rim,transparent)," + bigShadow + "!important}";
                 const el = document.createElement("style");
                 el.id = "__lvRetryMotionStyle";
                 el.textContent =
@@ -11939,6 +12060,7 @@ export function setup(ctx, opts) {
                         "html[data-ar-still] [data-ar-float] .lv-ar-hold{display:none}" +
                         "@media (prefers-reduced-motion: reduce){" + rules("") + "}" +
                         patterns +
+                        glass +
                         "html[data-ar-pattern] #__lvRetryLogBody,html[data-ar-pattern] #__lvRetryStatus{" + solid +
                         "margin:6px 8px;border-radius:var(--lumiverse-radius,8px);" +
                         "border:1px solid var(--lumiverse-border,rgba(255,255,255,.12))}" +
@@ -12219,7 +12341,7 @@ export function setup(ctx, opts) {
         // No member bar: not a group chat, and nothing is asked.
         if (bar.length < 2)
             return null;
-        const newest = await askNewest(chatId, s.speakerId);
+        const newest = await askNewest(chatId, s.speakerId, (why) => log("retry", "could not read whose message is newest, so Regenerate is used:", why));
         if (!newest)
             return null;
         // The failed reply is still there: Regenerate redoes it. Matched by the
@@ -12254,29 +12376,41 @@ export function setup(ctx, opts) {
         s.councilWait = false;
     }
     // Whose message is newest in a chat: role, and the character of a reply.
-    // Null when the backend cannot say in time.
+    // Null when the backend cannot say in time, and missed is told why, in
+    // words for the Log.
     const NEWEST_ASK_MS = 2000;
-    function askNewest(chatId, characterId) {
+    function askNewest(chatId, characterId, missed) {
         return new Promise((resolve) => {
-            if (!backendVersion || !ctx || typeof ctx.sendToBackend !== "function" || typeof ctx.onBackendMessage !== "function")
+            if (!ctx || typeof ctx.sendToBackend !== "function" || typeof ctx.onBackendMessage !== "function") {
+                missed("this version of Lumiverse cannot carry a question to Auto Retry's part on your server");
                 return resolve(null);
+            }
+            if (!backendVersion) {
+                missed("Auto Retry's part on your server is not running");
+                return resolve(null);
+            }
             const requestId = "ar-newest-" + Date.now() + "-" + Math.random().toString(36).slice(2);
             let off = null;
             let timer = null;
-            const done = (r) => {
+            const drop = () => {
                 try {
                     off && off();
                 }
                 catch (_) { }
+                off = null;
                 clearTimeout(timer);
+                openAsks.delete(drop);
+            };
+            const done = (r) => {
+                drop();
                 if (r && r.ok)
                     resolve({ role: String(r.role || ""), characterId: String(r.characterId || ""), messageId: String(r.messageId || ""), name: String(r.name || "").trim() });
                 else {
-                    if (r && r.why)
-                        log("retry", "could not read whose message is newest, so Regenerate is used:", String(r.why));
+                    missed(r ? String(r.why || "no reason was given") : "Auto Retry's part on your server did not answer in " + NEWEST_ASK_MS / 1000 + " seconds");
                     resolve(null);
                 }
             };
+            openAsks.add(drop);
             try {
                 off = ctx.onBackendMessage((msg) => {
                     if (msg && msg.type === "newest_is" && msg.requestId === requestId)
@@ -12286,10 +12420,22 @@ export function setup(ctx, opts) {
                 ctx.sendToBackend({ type: "newest_reply", requestId: requestId, chatId: chatId, characterId: characterId });
             }
             catch (_) {
-                done(null);
+                done({ ok: false, why: "the panel could not reach Auto Retry's part on your server" });
             }
         });
     }
+    // Questions to the backend still out, each with the way to drop its
+    // listener and timer, so teardown leaves none behind.
+    const openAsks = new Set();
+    disposers.push(() => {
+        for (const drop of Array.from(openAsks)) {
+            try {
+                drop();
+            }
+            catch (_) { }
+        }
+        openAsks.clear();
+    });
     // Returns which control it clicked, or null if nothing was clicked.
     const fireRetry = () => {
         const picked = pickRetryControl();
@@ -13488,7 +13634,12 @@ export function setup(ctx, opts) {
             bar = Array.from(document.querySelectorAll(MEMBER_BUTTON)).filter((b) => !b.closest(OTHER_UI));
         }
         catch (_) { }
-        const newest = chatId === NO_CHAT ? null : await askNewest(chatId, s.speakerId);
+        // Only a group chat needs the answer, so only there is a missing one
+        // logged.
+        const newest = chatId === NO_CHAT ? null : await askNewest(chatId, s.speakerId, (why) => {
+            if (bar.length >= 2)
+                log("retry", "could not read whose message is newest:", why);
+        });
         if (tornDown || Date.now() < s.suppressUntil || !cfg.enabled || chatIsOff(chatId) || s.live)
             return continueCalledOff(chatId);
         if (leftBeforePress(chatId, "continue"))
@@ -14235,13 +14386,20 @@ export function setup(ctx, opts) {
             }
             catch (_) { }
         };
-        const finish = (ok, why, landed, changed, unsure) => {
+        // Teardown drops the listener and the timer, and the outcome is not
+        // waited for.
+        const drop = () => {
             try {
                 off && off();
             }
             catch (_) { }
             off = null;
             clearTimeout(timer);
+            openAsks.delete(drop);
+        };
+        openAsks.add(drop);
+        const finish = (ok, why, landed, changed, unsure) => {
+            drop();
             // Stood down while the reroll was being added: the reader has taken
             // over, so the outcome is only logged.
             const current = s.atOnce === run;
@@ -14928,7 +15086,7 @@ export function setup(ctx, opts) {
         s.speedText = "";
         s.speedAsked = false;
     }
-    function timeBatch(s, text) {
+    function timeBatch(s, text, chatId) {
         const n = text.length;
         if (!(n > 0))
             return;
@@ -14949,7 +15107,7 @@ export function setup(ctx, opts) {
                 s.speedAsked = true;
                 const sample = s.speedText;
                 s.speedText = "";
-                askTokenCount(sample).then((tokens) => {
+                askTokenCount(sample, chatId).then((tokens) => {
                     const per = charsPerTokenOf(sample.length, tokens);
                     if (per)
                         s.charsPerToken = per;
@@ -14960,23 +15118,30 @@ export function setup(ctx, opts) {
         s.speedChars = (s.speedChars || 0) + n;
     }
     // How many tokens a piece of text is, by Lumiverse's tokenizer for the
-    // chat's model. 0 when the backend cannot say in time, and the speed is then
-    // worked out at 4 characters to a token. Why it could not is logged once.
+    // chat's model. The chat goes with it, so the backend can find that model.
+    // 0 when the backend cannot say in time, and the speed is then worked out
+    // at 4 characters to a token. Why it could not is logged once.
     const TOKEN_ASK_MS = 3000;
     let tokenCountSaid = false;
-    function askTokenCount(text) {
+    function askTokenCount(text, chatId) {
         return new Promise((resolve) => {
             if (!backendVersion || !ctx || typeof ctx.sendToBackend !== "function" || typeof ctx.onBackendMessage !== "function")
                 return resolve(0);
             const requestId = "ar-tokens-" + Date.now() + "-" + Math.random().toString(36).slice(2);
             let off = null;
             let timer = null;
-            const done = (r) => {
+            const drop = () => {
                 try {
                     off && off();
                 }
                 catch (_) { }
+                off = null;
                 clearTimeout(timer);
+                openAsks.delete(drop);
+            };
+            openAsks.add(drop);
+            const done = (r) => {
+                drop();
                 if (r && r.ok && Number(r.tokens) > 0)
                     return resolve(Number(r.tokens));
                 if (!tokenCountSaid) {
@@ -14991,7 +15156,7 @@ export function setup(ctx, opts) {
                         done(msg);
                 });
                 timer = setTimeout(() => done(null), TOKEN_ASK_MS);
-                ctx.sendToBackend({ type: "count_tokens", requestId: requestId, text: text });
+                ctx.sendToBackend({ type: "count_tokens", requestId: requestId, text: text, chatId: chatId === NO_CHAT ? "" : chatId });
             }
             catch (_) {
                 done(null);
@@ -15044,7 +15209,7 @@ export function setup(ctx, opts) {
                     s.buf = s.buf.slice(-STREAM_BUF_MAX);
             }
         }
-        timeBatch(s, tokenText(p));
+        timeBatch(s, tokenText(p), chatId);
         // Another tab times its own reply. Timed here too, a stall would be
         // stopped and retried by both tabs.
         if (s.othersReply)
@@ -15182,7 +15347,7 @@ export function setup(ctx, opts) {
             catch (_) { }
             off = null;
             clearTimeout(timer);
-            endAsks.delete(drop);
+            openAsks.delete(drop);
             if (s.endAsk !== mine)
                 return;
             s.endAsk = null;
@@ -15221,7 +15386,7 @@ export function setup(ctx, opts) {
             catch (_) { }
             clearTimeout(timer);
         };
-        endAsks.add(drop);
+        openAsks.add(drop);
         try {
             off = ctx.onBackendMessage((msg) => {
                 if (msg && msg.type === "ended_how" && msg.requestId === requestId)
@@ -15234,13 +15399,6 @@ export function setup(ctx, opts) {
             done(null);
         }
     }
-    // Questions still out, so teardown leaves no listener or timer behind.
-    const endAsks = new Set();
-    disposers.push(() => {
-        for (const drop of Array.from(endAsks))
-            drop();
-        endAsks.clear();
-    });
     function judgeEnd(p) {
         if (!p)
             return;
@@ -15799,6 +15957,7 @@ export function setup(ctx, opts) {
         const el = document.createElement("div");
         el.setAttribute("role", "tooltip");
         markOwnUI(el);
+        el.setAttribute("data-ar-glass", "1");
         el.textContent = text;
         el.style.cssText =
             "position:fixed;z-index:" + Z_HINT + ";box-sizing:border-box;padding:8px 10px;" +
@@ -16395,6 +16554,7 @@ export function setup(ctx, opts) {
             t = document.createElement("div");
             t.id = "__lvRetryToast";
             markOwnUI(t);
+            t.setAttribute("data-ar-glass", "1");
             // Below the hint popover and the float menu, not above them. This appears
             // on its own; those are opened by the user, and a notification landing on
             // top of a menu turns a tap on "Hide this button" into a tap on Cancel.
@@ -17290,8 +17450,10 @@ export function setup(ctx, opts) {
             // nothing about it is sent while those are unread or on the way.
             const settingsKnown = !unread.settings && !settingsWaiting;
             const held = replaced.size > 0;
-            if (!cfg.keepReplaced)
+            if (!cfg.keepReplaced) {
                 replaced.clear();
+                keepWaiting.clear();
+            }
             if (settingsKnown && !cfg.keepReplaced && (held || replacedSaveSent !== false)) {
                 try {
                     if (canSend())
@@ -20249,6 +20411,7 @@ export function setup(ctx, opts) {
         const box = document.createElement("div");
         box.setAttribute("role", "dialog");
         box.setAttribute("data-ar-card", "1");
+        box.setAttribute("data-ar-glass", "1");
         box.setAttribute("aria-modal", "true");
         box.setAttribute("aria-label", "Reset settings");
         // Focused on open so Escape and the tab order start inside the box rather
@@ -20593,6 +20756,7 @@ export function setup(ctx, opts) {
             "position:fixed;inset:0;z-index:" + Z_OVERLAY + ";display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--lumiverse-modal-backdrop,rgba(0,0,0,.6));font-family:var(--lumiverse-font-family,system-ui)";
         const box = document.createElement("div");
         box.setAttribute("data-ar-card", "1");
+        box.setAttribute("data-ar-glass", "1");
         box.style.cssText =
             "display:flex;flex-direction:column;gap:10px;width:min(720px,96vw);height:min(80vh,640px);box-sizing:border-box;padding:14px;background-color:var(--lumiverse-card-bg-solid,rgb(24,20,34));background-image:linear-gradient(var(--lumiverse-bg-elevated,rgba(35,30,48,.9)),var(--lumiverse-bg-elevated,rgba(35,30,48,.9)));border:1px solid var(--lumiverse-border,rgba(255,255,255,.16));border-radius:var(--lumiverse-radius-lg,12px);box-shadow:var(--lumiverse-shadow-xl,0 20px 60px rgba(0,0,0,.5));color:var(--lumiverse-text,#eee)";
         const title = document.createElement("div");
@@ -20673,6 +20837,7 @@ export function setup(ctx, opts) {
         const box = document.createElement("div");
         box.setAttribute("role", "dialog");
         box.setAttribute("data-ar-card", "1");
+        box.setAttribute("data-ar-glass", "1");
         box.setAttribute("aria-modal", "true");
         box.setAttribute("aria-label", NOTE_RETRY_LABEL);
         box.tabIndex = -1;
@@ -20846,6 +21011,7 @@ export function setup(ctx, opts) {
         const box = document.createElement("div");
         box.setAttribute("role", "dialog");
         box.setAttribute("data-ar-card", "1");
+        box.setAttribute("data-ar-glass", "1");
         box.setAttribute("aria-modal", "true");
         box.setAttribute("aria-label", "Before you turn this on");
         box.tabIndex = -1;
@@ -21573,23 +21739,34 @@ export function setup(ctx, opts) {
                         clearsDone(msg);
                         return;
                     }
+                    if (msg.type === "keep_done") {
+                        if (keepsDone(msg))
+                            replacedFailSaid = false;
+                        return;
+                    }
                     if (msg.type === "account_saved") {
                         savedUp(msg);
                         return;
                     }
                     if (msg.type === "account_save_failed" && msg.what === "replaced") {
                         log("problem", "the replaced reply could not be saved on the server");
+                        if (!replacedFailed(msg))
+                            return;
                         showToast("The reply a retry replaced could not be saved on your server, so an update or a restart will clear it.", { force: true, kind: "error" });
                         return;
                     }
                     if (msg.type === "account_save_failed" && msg.what === "state") {
                         log("problem", "the account copy of the chats switched off could not be saved");
+                        if (!failedUp(msg))
+                            return;
                         showToast("The chats you switched off are saved in this browser, but could not be saved to your account, so they will not follow you to another device.", { force: true, kind: "error" });
                         return;
                     }
                     if (msg.type === "account_save_failed") {
                         const what = msg.what === "presets" ? "presets" : "settings";
                         log("problem", "the account copy of the " + what + " could not be saved");
+                        if (!failedUp({ what: what, saveId: msg.saveId }))
+                            return;
                         showToast("Your " + what + " are saved in this browser, but could not be saved to your account, so they will not follow you to another device.", { force: true, kind: "error" });
                         return;
                     }

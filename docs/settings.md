@@ -84,6 +84,7 @@ If nothing has changed since you last saved, **Save** says the settings are alre
 - Saves reach your account in the order you make them, so an older save never ends up as the stored copy.
 - Part of Auto Retry runs on your Lumiverse server. If the settings open before that part has started, they ask your account again once it is ready.
 - Your account answers each save. Lumiverse can lose a save and say nothing, such as while your phone has lost its connection or during an update. A save with no answer is sent again. After a minute, a warning says it is saved in this browser only.
+- When your account answers that it could not keep a save, the save is not sent again. A warning says so once, and the save is kept in this browser.
 - A change that never arrived is sent again at the next load. If no other device has saved since, the change made here is sent to your account. If one has, the account's copy is used.
 - They apply from the next reply.
 - Long text boxes, like your own refusal phrases, have an **Expand** button that opens a bigger editor.
