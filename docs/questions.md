@@ -98,6 +98,10 @@ Yes. Choose **Retry with a note**, type your note, and press **Retry with this n
 
 No. A note has no character limit, and it is sent exactly as typed. One retry can carry up to 10 notes. A long note costs more on that retry, since a model charges for each word it is sent. See [Sending a note with the retry](detection.md#sending-a-note-with-the-retry).
 
+**Does it work with a preset that writes a tracker or buttons into every reply?**
+
+Yes. A reply that ends on a tracker, a box drawn with HTML or a row of buttons is not taken as cut off, so it is not retried for that. A reply cut off in the middle of a tracker is still retried. See [Code and trackers](detection.md#code-and-trackers).
+
 ## Refusals
 
 **Why did it miss a refusal?**
