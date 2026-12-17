@@ -74,6 +74,10 @@ An error like that comes back the same every time, so a retry would only waste t
 
 Sometimes. A swapped-in model often writes much faster. Turn on **It came in faster than a set speed**, and set a speed well above your model's normal one. The Log shows each reply's speed, so you can see what is normal. See [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast).
 
+**Does the speed check judge the whole reply, thinking included?**
+
+Yes. The thinking and the reply count together as one speed, the average from the first text that arrives to the last. A reply is judged for speed only after it passes every other check. A short reply, a continued reply and an impersonation are never judged. See [What is judged](detection.md#what-is-judged).
+
 **Why is the speed in the Log not the same as my provider's?**
 
 Auto Retry counts tokens with Lumiverse's tokenizer for the model you picked. Your provider can count them a little differently, and it times the reply on its own side. Set the speed from the numbers in the Log, not the provider's. See [How the speed is measured](detection.md#how-the-speed-is-measured).

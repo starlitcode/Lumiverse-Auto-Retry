@@ -611,10 +611,20 @@ The retry presses **Impersonate** the way the button is set, so it uses your def
 5. In **Tokens a second that count as too fast**, type a number well above your highest normal speed. About twice your normal speed is a good start.
 6. A reply faster than that is retried, like any other bad reply. The Log says how fast it was.
 
+### What is judged
+
+- The whole reply is judged as one speed: the average from the first batch of text to the last. It is not the fastest moment.
+- The thinking and the reply count together, as one speed. They are not judged apart. The model takes time to write its thinking too, so leaving it out would make a reply with long thinking look slow, and a faster model could pass.
+- The speed is checked last. A reply is judged for speed only once it has passed every other check, such as a refusal or a cut-off. A reply with another problem is retried for that problem.
+- A reply over your number is retried, like any other bad reply. It counts toward the same retry limit.
+
 ### How the speed is measured
 
-- Auto Retry watches the text as it streams in, thinking included.
+- Auto Retry watches the text as it streams in.
 - A token is a piece of a word. Tokens are counted with Lumiverse's own tokenizer for the chat's model. A tokenizer is the tool that splits text into tokens.
+- To find the chat's model, Auto Retry first finds the connection. A connection is a provider and model saved in Lumiverse's Connections. It is the connection of the last reply Auto Retry saw in this chat, or else the connection the chat is set to.
+- When that is the connection the chat is set to, and the chat is also set to a model of its own, that model is used. Otherwise it is the connection's own model.
+- When Auto Retry cannot tell, Lumiverse counts with the model of your default connection.
 - Once 600 characters have arrived after the first batch, Auto Retry asks Lumiverse to count them. That says how many characters make one token for this model. The whole reply is turned into tokens at that rate.
 - The count is asked while the reply still streams, so it is ready when the reply ends. The chat keeps the rate for its next replies.
 - Until the first count comes back, or if Lumiverse cannot count, a token is taken as about 4 characters. The Log says so once.

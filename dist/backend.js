@@ -34,7 +34,7 @@
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.38.1';
+const VERSION = '5.39.0';
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
 // follow the user between devices. The browser copy is a fast local cache, not
@@ -247,7 +247,9 @@ function cleanReplaced(r) {
 // nothing, since the account's copy may have it on.
 // True once what is held is where it belongs: on the account when it saves a
 // copy, or in memory alone when it does not.
-async function saveReplaced(userId, on, changed = false) {
+// saveId: the panel's id for the message that asked, sent back with a
+// failure so the panel stops sending it again.
+async function saveReplaced(userId, on, changed = false, saveId) {
     if (!on && !changed)
         return true;
     const k = userKey(userId);
@@ -273,7 +275,7 @@ async function saveReplaced(userId, on, changed = false) {
                 spindle.log.warn('auto-retry: could not save the replaced replies to the account');
             }
             catch (__) { }
-            replyTo(userId, { type: 'account_save_failed', what: 'replaced' });
+            replyTo(userId, { type: 'account_save_failed', what: 'replaced', saveId: typeof saveId === 'string' ? saveId : undefined });
         }
     });
     return kept;
@@ -448,6 +450,27 @@ async function waitFitFor(userId, chatId, connectionId) {
     if (!c)
         c = list.find((x) => x && x.is_default);
     return c ? fitInfo(c) : null;
+}
+// The model the chat's replies are written with, for counting tokens.
+// Lumiverse counts with the default connection's model when none is named,
+// which is not always the chat's. The connection is the one the interceptor
+// last named in this chat, then the chat's own; the model is the one the chat
+// is set to on its own connection, or else that connection's model, as for
+// tries at once. Empty when it cannot be told, and Lumiverse then uses the
+// default connection's model.
+async function chatModel(userId, chatId) {
+    if (!chatId)
+        return '';
+    const read = await chatMeta(chatId, userId);
+    const meta = read.meta || {};
+    const bound = typeof meta.connection_profile_id === 'string' ? meta.connection_profile_id.trim() : '';
+    const connectionId = connByChat.get(chatConnKey(userId, chatId)) || bound;
+    if (!connectionId)
+        return '';
+    if (connectionId === bound && typeof meta.connection_model === 'string' && meta.connection_model.trim())
+        return meta.connection_model.trim();
+    const c = (await connectionList(userId)).find((x) => x && String(x.id) === connectionId);
+    return c && typeof c.model === 'string' ? c.model.trim() : '';
 }
 // Called from the interceptor. It must not hold the reply up, so the answer
 // goes to the panel when it is ready. Only to the account named: with no
@@ -1326,7 +1349,9 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
                         spindle.log.warn('auto-retry: could not save settings to the account');
                     }
                     catch (__) { }
-                    replyTo(userId, { type: 'account_save_failed', what: 'settings' });
+                    // The id goes back with the failure, so the panel stops sending
+                    // this save again.
+                    replyTo(userId, { type: 'account_save_failed', what: 'settings', saveId: payload.saveId });
                 }
             });
             return;
@@ -1426,14 +1451,19 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
         // Whose message is newest in a chat, for a retry in a group chat: its
         // role, and the character that wrote it when it is a reply.
         // How many tokens a piece of a reply is, by the tokenizer Lumiverse uses
-        // for the chat's model. The panel turns the characters it timed into
-        // tokens with it, for the speed check. The text stays on the server.
+        // for the chat's model (see chatModel). The panel turns the characters it
+        // timed into tokens with it, for the speed check. The text stays on the
+        // server.
         if (payload.type === 'count_tokens') {
             const say = (m) => replyTo(userId, { type: 'tokens_counted', requestId: payload.requestId, ...m });
             if (!spindle.tokens || typeof spindle.tokens.countText !== 'function')
                 return say({ ok: false, why: 'this version of Lumiverse does not let an extension count tokens' });
             try {
-                const got = await spindle.tokens.countText(String(payload.text || ''), { userId: userId });
+                const model = await chatModel(userId, payload.chatId ? String(payload.chatId) : '');
+                const options = { userId: userId };
+                if (model)
+                    options.model = model;
+                const got = await spindle.tokens.countText(String(payload.text || ''), options);
                 const tokens = Number(got && got.total_tokens);
                 if (!(tokens > 0))
                     return say({ ok: false, why: 'Lumiverse counted no tokens' });
@@ -1607,7 +1637,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
                         spindle.log.warn('auto-retry: could not save presets to the account');
                     }
                     catch (__) { }
-                    replyTo(userId, { type: 'account_save_failed', what: 'presets' });
+                    replyTo(userId, { type: 'account_save_failed', what: 'presets', saveId: payload.saveId });
                 }
             });
             return;
@@ -1642,7 +1672,10 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             while (list.length > REPLACED_PER_USER)
                 list.shift();
             replacedKept.set(userKey(userId), list);
-            await saveReplaced(userId, payload.save === true);
+            const kept = await saveReplaced(userId, payload.save === true, false, payload.saveId);
+            // Answered once it is kept, so the panel can stop sending it.
+            if (kept && typeof payload.saveId === 'string' && payload.saveId)
+                replyTo(userId, { type: 'keep_done', saveId: payload.saveId });
             return;
         }
         if (payload.type === 'forget_replaced') {
@@ -1665,7 +1698,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
             replacedKept.set(userKey(userId), all ? [] : replacedFor(userId).filter((x) => chats.indexOf(x.chatId) < 0));
             // Everything forgotten with saving off is the switch being turned off,
             // so the saved copy is emptied too.
-            const kept = await saveReplaced(userId, payload.save === true, payload.all === true);
+            const kept = await saveReplaced(userId, payload.save === true, payload.all === true, payload.saveId);
             // Answered once it is kept, so the panel can stop sending it.
             if (kept && typeof payload.saveId === 'string' && payload.saveId)
                 replyTo(userId, { type: 'forget_done', saveId: payload.saveId });
@@ -1694,7 +1727,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
                         spindle.log.warn('could not save the chats switched off to the account: ' + ((e && e.message) || String(e)));
                     }
                     catch (_) { }
-                    replyTo(userId, { type: 'account_save_failed', what: 'state' });
+                    replyTo(userId, { type: 'account_save_failed', what: 'state', saveId: payload.saveId });
                 }
             });
             return;

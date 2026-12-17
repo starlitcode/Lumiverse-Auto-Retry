@@ -187,6 +187,23 @@ describe("the shared store holds no account's data", () => {
     expect(h.sent.filter((x) => x.msg && x.msg.type === "account_save_failed").map((x) => x.msg.what)).toEqual(["settings", "presets", "state"]);
   });
 
+  // The panel sends a save again until it is answered. A failure is an
+  // answer too, and names the save it is for, so the panel stops sending
+  // that one.
+  test("a save the account refuses is answered with its id", async () => {
+    const h = bootShared();
+    h.breakAccount();
+    await h.ask({ type: "save_settings", settings: { maxRetries: 4 }, saveId: "s1" }, "alice");
+    await h.ask({ type: "save_presets", presets: { retry: [] }, saveId: "s2" }, "alice");
+    await h.ask({ type: "save_state", state: { chatsOff: [] }, saveId: "s3" }, "alice");
+    await h.ask({ type: "keep_replaced", item: { chatId: "c1", text: "The kettle boiled dry.", reason: "a refusal", at: 1 }, save: true, saveId: "s4" }, "alice");
+    await h.ask({ type: "forget_replaced", chats: ["c1"], save: true, saveId: "s5" }, "alice");
+    await wait(20);
+    expect(h.sent.filter((x) => x.msg && x.msg.type === "account_save_failed").map((x) => x.msg.what + ":" + x.msg.saveId))
+      .toEqual(["settings:s1", "presets:s2", "state:s3", "replaced:s4", "replaced:s5"]);
+    expect(h.sent.some((x) => x.msg && (x.msg.type === "keep_done" || x.msg.type === "forget_done"))).toBe(false);
+  });
+
   test("an old shared copy is moved into the first account that reads it, then deleted", async () => {
     const h = bootShared();
     h.shared["state.json"] = JSON.stringify({ chatsOff: ["chat-old"], builtInSeen: "", movedSeen: "" });

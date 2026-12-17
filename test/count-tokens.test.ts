@@ -10,7 +10,8 @@ import { join } from "node:path";
 
 const BACKEND = readFileSync(join(import.meta.dir, "..", "dist", "backend.js"), "utf8");
 
-function boot(tokens: any) {
+// host: more of the stand-in Lumiverse, such as its chats and connections.
+function boot(tokens: any, host: any = {}) {
   let frontendHandler: any = null;
   const sent: any[] = [];
   const spindle: any = {
@@ -22,9 +23,10 @@ function boot(tokens: any) {
     log: { info() {}, warn() {}, error() {} },
   };
   if (tokens) spindle.tokens = tokens;
+  Object.assign(spindle, host);
   new Function("spindle", BACKEND)(spindle);
-  return async (text: string) => {
-    await frontendHandler({ type: "count_tokens", requestId: "t1", text }, "u1");
+  return async (text: string, chatId?: string) => {
+    await frontendHandler({ type: "count_tokens", requestId: "t1", text, chatId }, "u1");
     return sent.filter((m) => m && m.type === "tokens_counted" && m.requestId === "t1").pop();
   };
 }
@@ -51,5 +53,38 @@ describe("counting a piece of a reply", () => {
   test("a count of nothing is not used", async () => {
     const got = await boot({ countText: async () => ({ total_tokens: 0 }) })("some text");
     expect(got.ok).toBe(false);
+  });
+});
+
+// Lumiverse counts with the default connection's model when none is named.
+// The chat's own model is named instead, found the way tries at once find it.
+describe("the model a piece of a reply is counted with", () => {
+  const counter = () => {
+    const asked: any[] = [];
+    return { asked, tokens: { countText: async (_t: string, options: any) => { asked.push(options); return { total_tokens: 90 }; } } };
+  };
+  const chats = (metadata: any) => ({ get: async (id: string) => (id === "chat-9" ? { id, metadata } : null) });
+  const connections = { list: async () => [{ id: "conn-a", model: "orrin-large", is_default: true }, { id: "conn-b", model: "kest-2" }] };
+
+  test("the model the chat is set to on its own connection", async () => {
+    const c = counter();
+    await boot(c.tokens, { chats: chats({ connection_profile_id: "conn-b", connection_model: "kest-2-mini" }), connections })("some text", "chat-9");
+    expect(c.asked[0].model).toBe("kest-2-mini");
+  });
+  test("or else the model of the connection the chat is set to", async () => {
+    const c = counter();
+    await boot(c.tokens, { chats: chats({ connection_profile_id: "conn-b" }), connections })("some text", "chat-9");
+    expect(c.asked[0].model).toBe("kest-2");
+  });
+  test("a chat with no connection of its own names no model, so Lumiverse uses the default", async () => {
+    const c = counter();
+    await boot(c.tokens, { chats: chats({}), connections })("some text", "chat-9");
+    expect("model" in c.asked[0]).toBe(false);
+  });
+  test("a chat that cannot be read names no model, and the count still comes back", async () => {
+    const c = counter();
+    const got = await boot(c.tokens, { chats: { get: async () => { throw new Error("no such chat"); } }, connections })("some text", "chat-9");
+    expect("model" in c.asked[0]).toBe(false);
+    expect(got).toMatchObject({ ok: true, tokens: 90 });
   });
 });
