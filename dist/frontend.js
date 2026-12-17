@@ -20868,8 +20868,9 @@ export function setup(ctx, opts) {
         closeResetPicker = close;
     }
     // Full-size editor for a multiline field. Opens a large textarea over the
-    // modal so long rule lists are easier to read and edit. Done writes the text
-    // back; Cancel, Escape, or a click outside discards.
+    // modal so long rule lists are easier to read and edit. Done, Escape or a
+    // tap outside the box writes the text back, so a stray tap never loses an
+    // edit. Only Cancel throws it away.
     function openExpandEditor(label, initial, onDone) {
         if (typeof document === "undefined")
             return;
@@ -20904,9 +20905,13 @@ export function setup(ctx, opts) {
             "display:flex;justify-content:flex-end;gap:8px;flex:none";
         const cancel = btn("Cancel", false);
         const done = btn("Done", true);
+        const keep = () => {
+            onDone(ta.value);
+            close();
+        };
         const onKey = (e) => {
             if (e && e.key === "Escape")
-                close();
+                keep();
         };
         function close() {
             leaveAway(overlay);
@@ -20918,13 +20923,10 @@ export function setup(ctx, opts) {
                 closeExpandEditor = null;
         }
         cancel.addEventListener("click", close);
-        done.addEventListener("click", () => {
-            onDone(ta.value);
-            close();
-        });
+        done.addEventListener("click", keep);
         overlay.addEventListener("click", (e) => {
             if (e.target === overlay)
-                close();
+                keep();
         });
         document.addEventListener("keydown", onKey);
         row.appendChild(cancel);

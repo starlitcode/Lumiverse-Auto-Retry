@@ -18,6 +18,7 @@ _2026-12-17_
 
 ### Fixed
 
+- **Tapping outside the big editor threw away what you typed.** Tapping outside the box, or pressing Escape, closed it without saving. Now both keep what you typed, as **Done** does. Only **Cancel** throws it away. Reported by a Discord user.
 - **A tapped tab or button sometimes did not go down.** On a phone, a quick tap could press a button in the settings or a tab of the Log without the key moving, most often just after an update or after the page sat idle. The key now goes down on every tap and springs back up.
 - **The speed check counted with the wrong model.** **It came in faster than a set speed** counted tokens with the model of your default connection, which is not always the chat's. It now uses the chat's own model, and the default only when it cannot tell which that is.
 - **A save your account could not keep warned again and again.** The same warning came back about every 10 seconds, up to 7 times, and then said the save had not reached your account. Your account had answered. Now the warning shows once, the save is not sent again, and it stays in this browser for the next load.

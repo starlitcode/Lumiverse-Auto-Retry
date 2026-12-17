@@ -722,6 +722,45 @@ console.log("\nThe Questions link beside the search box");
   }
 }
 
+console.log("\nthe full-size editor keeps what was typed unless Cancel is pressed");
+{
+  // A tap outside the box, or Escape, writes the text back, as Done does.
+  // Only Cancel throws it away, so a stray tap never loses an edit.
+  await inPanel(browser, { viewport: { width: 1280, height: 860 } }, async (page) => {
+    await page.waitForTimeout(300);
+    const label = await page.evaluate(async () => {
+      for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+      await new Promise((r) => setTimeout(r, 500));
+      const ex = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Expand" && b.getClientRects().length);
+      const ta = ex && ex.closest("div").parentElement.querySelector("textarea");
+      return ta ? ta.getAttribute("aria-label") : null;
+    });
+    check("there is a field with Expand to try", !!label, String(label));
+    if (!label) return;
+    const edit = async (text, how) => {
+      await page.evaluate((label) => {
+        const ta = document.querySelector('textarea[aria-label="' + label + '"]');
+        const ex = [...ta.parentElement.querySelectorAll("button")].find((b) => b.textContent.trim() === "Expand");
+        ex.click();
+      }, label);
+      await page.waitForTimeout(300);
+      const big = page.locator("[data-ar-shade] textarea");
+      await big.fill(text);
+      if (how === "outside") await page.mouse.click(3, 3);
+      else if (how === "escape") await page.keyboard.press("Escape");
+      else await page.locator('[data-ar-shade] button:has-text("Cancel")').click();
+      await page.waitForTimeout(500);
+      return page.evaluate((label) => ({ value: document.querySelector('textarea[aria-label="' + label + '"]').value, open: [...document.querySelectorAll("[data-ar-shade] textarea")].some((t) => t.getClientRects().length && getComputedStyle(t.closest("[data-ar-shade]")).opacity !== "0") }), label);
+    };
+    const out = await edit("harbor fog", "outside");
+    check("a tap outside the full-size editor keeps what was typed", out.value === "harbor fog", out);
+    const esc = await edit("harbor fog\nlow tide", "escape");
+    check("Escape keeps what was typed too", esc.value === "harbor fog\nlow tide", esc);
+    const cancel = await edit("thrown", "cancel");
+    check("Cancel throws what was typed away", cancel.value === "harbor fog\nlow tide", cancel);
+  });
+}
+
 console.log("\na press is drawn on a busy page");
 {
   // On a phone, Chrome can draw :active late for a short tap, or not at
