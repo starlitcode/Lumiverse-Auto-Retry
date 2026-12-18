@@ -16,6 +16,10 @@ _2026-12-18_
 
 - **Expand for Debug info.** **Debug info** has an **Expand** button beside **Build preview**, as Auto Refine and Auto Foley have. It opens the report in the bigger editor, so a long report is easier to read and edit before you copy it. An empty report is built first.
 
+### Changed
+
+- **Debug info is laid out as in Auto Refine and Auto Foley.** **Copy** is in the row with **Build preview** and **Expand**, and the report box shows eight lines.
+
 ---
 
 ## 5.39.3

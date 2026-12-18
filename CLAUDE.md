@@ -379,6 +379,15 @@ Every change to the panel or the page has to work on a phone and on a laptop.
   same in all three extensions. A slider is only for a value set by eye or
   by ear: the hue, saturation and lightness of a color, a picture's zoom,
   and a volume, such as Auto Foley's Mixer and floating player.
+- **Debug info** is laid out the same in all three. A tick box for each
+  part, whose name says everything in that part. Then **Build preview**,
+  **Expand** and **Copy** in one row, with Copy as the main button. Then the
+  report in a box of 8 lines that can be edited, kept when the panel is
+  drawn again. Then a line that says how a press went, including a copy
+  that failed. Expand and Copy build the report first when the box is
+  empty. A tick box picks parts of something. A switch is a setting.
+- The Log has its Copy and clear buttons at its top. **Show in the Log**
+  is a fold in Auto Refine and Auto Foley, and settings in Auto Retry.
 - Every dropdown has the drawn arrow: a small rotated square with two
   borders, in the theme's muted text color, on a box around the dropdown.
   Folds and section headings use the triangles ▶ and ▼. The browser's own
