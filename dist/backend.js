@@ -34,7 +34,7 @@
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.39.2';
+const VERSION = '5.39.3';
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
 // follow the user between devices. The browser copy is a fast local cache, not
@@ -995,7 +995,7 @@ async function tryAtOnce(payload, userId) {
             // A reroll is built the way a swipe is. A new reply is built the way a
             // normal turn is, from the chat as it stands, ending on your message.
             const generationType = target.kind === 'reroll' ? 'swipe' : 'normal';
-            const own = { leave: target.kind === 'reroll' ? target.id : '', messages: null, connectionId: '' };
+            const own = { leave: target.kind === 'reroll' ? target.id : '', messages: null, connectionId: '', type: generationType };
             ownDry.set(chatId, own);
             let dry;
             try {
@@ -1799,6 +1799,11 @@ const promptInterceptor = async (messages, context) => {
         if (context && context.dryRun === true) {
             const own = context.chatId ? ownDry.get(String(context.chatId)) : undefined;
             if (!own || !Array.isArray(messages))
+                return messages;
+            // Another extension can build a prompt for the same chat at the same
+            // time, such as a preview with a preset of its own. Only the first one
+            // of the kind asked for is taken, and theirs is left as it is.
+            if (own.messages || String(context.generationType || '').toLowerCase() !== own.type)
                 return messages;
             const kept = own.leave
                 ? messages.filter((m) => !(m && m.__isChatHistory && String(m.sourceMessageId) === own.leave))

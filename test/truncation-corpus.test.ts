@@ -132,6 +132,10 @@ const FINISHED: Array<[string, string]> = [
   ["note signed with a dash", "The key is under the blue pot. Do not let the goat in.\n— Ruth"],
   ["note signed with a rank and name", "Report to the lower dock at first bell. Bring the charts.\n- Captain Ferro"],
   ["note ending on xoxo", "See you at the fair tomorrow, and wear the green scarf!\n\nxoxo"],
+  // A tracker in a tag a preset made up, closed, with one quote mark or
+  // asterisk inside it that a stat line left unpaired.
+  ["a closed tracker with one quote mark in it", 'Ivo shut the ledger. "Tomorrow," he said.\n\n<ledger>\nLast words: "the bridge\nMood: tired\n</ledger>'],
+  ["a closed tracker with one asterisk in it", 'Ivo shut the ledger.\n\n<pc-state>\nWeather: *rain\n</pc-state>'],
 ];
 
 describe("a finished reply is never called cut off", () => {
@@ -201,6 +205,8 @@ const CUT: Array<[string, string]> = [
   ["a dash line that is dialogue", "She turned at the door.\n— Where are you"],
   ["a closing with too many words after it", "Keep the lamp lit.\n\nYours always,\nOdo and the rest of the crew who"],
   ["a dash name after a cut sentence", "The key is under the blue pot and the\n— Ruth"],
+  // Close to a closed tracker, and still cut: the open quote is in the story.
+  ["dialogue left open before a closed tracker", 'Ivo shut the ledger. "Tomorrow we take the\n\n<ledger>\nMood: tired\n</ledger>'],
 ];
 
 describe("a reply that was cut off is still caught", () => {

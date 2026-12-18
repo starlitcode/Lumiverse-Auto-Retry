@@ -374,6 +374,7 @@ const trackerEndings: Array<[string, string]> = [
   ["a stat in parentheses", "(Affection +2)"],
   ["a day and time header", "Day 3 | Evening"],
   ["a horizontal box rule", "────────────────"],
+  ["data split by pipes with dots", "@set|room.light|dim"],
 ];
 // A tracker can sit at the start, in the middle or at the end, with each line
 // in backticks after a divider.
@@ -395,6 +396,6 @@ describe("a reply that ends on a tracker is finished", () => {
 });
 // And one cut off inside what looks like a tracker or a line of dialogue is still cut.
 describe("a tracker-shaped line cut off is still cut", () => {
-  for (const t of ["Mara: I was going to", "Mood: she walks to the", "\u{1F4CD} She walked toward the", "She turned and said: Run | the", "Bram: Run, before the"])
+  for (const t of ["Mara: I was going to", "Mood: she walks to the", "\u{1F4CD} She walked toward the", "She turned and said: Run | the", "Bram: Run, before the", "She typed run|walk into the"])
     test(t, () => expect({ t, cut: cut("Wren shut the door.\n\n" + t, true) }).toEqual({ t, cut: true }));
 });

@@ -8,6 +8,23 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.39.3
+
+_2026-12-18_
+
+### Fixed
+
+- **A story with a tracker at the end is not taken for thinking.** With a tracker block at the end of a reply in a tag listed under **Extra thinking tag names**, and a comment or a second block after it, the story above it was taken for a plan written before thinking. The reply then read as thinking with no reply, and a good reply was retried. Now a block counts as thinking in front of the reply only when story words come after it.
+- **A closed tracker does not make a reply look cut off.** One quote mark or asterisk inside a tracker block with a tag a preset made up, such as a stat line, could make a finished reply read as cut off. A block that closed is now left out of those counts, as closed HTML boxes already were.
+- **A reply you canceled in another extension's pop-up is not retried.** Another extension can ask you before a reply is sent. When you said no, the error it gave was retried, and you were asked again. An error that says the request or reply was canceled now counts as a stop.
+- **Escape in another extension is not a stop.** Escape that closed another extension's window or game was remembered as you stopping the reply, so its error was not retried. Now Escape counts only when Lumiverse used it to stop the reply.
+- **A reply waiting on a pop-up is not stuck.** While a pop-up from another extension held a reply before it was sent, no text came, and the reply was stopped as stuck. Now the wait for a reply that has not started holds while a pop-up is open.
+- **Other windows are left alone.** After a retry, a new window on the page with nothing in it to answer, such as a reader or a game, was hidden for a moment. A button with the right name inside another extension's own `<dialog>` window could also be pressed in place of Lumiverse's. Now neither happens.
+- **Several tries at once uses its own prompt.** When another extension built a preview of the same chat at the same time, the tries could be sent with that preview's prompt. Now they only use the one Lumiverse built for them.
+- **Another extension's button works on the first tap.** With a description open, a tap on a button in another extension's part of the page only closed the description. Now the tap goes through as well.
+
+---
+
 ## 5.39.2
 
 _2026-12-17_

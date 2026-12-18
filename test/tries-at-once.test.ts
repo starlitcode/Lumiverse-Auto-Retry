@@ -40,6 +40,8 @@ function boot(opts?: {
   // The one account the chat belongs to. Looked up under any other, it is
   // not found, as on a server shared by several accounts.
   owner?: string;
+  // Another extension's preview of the same chat, built while this one's is.
+  theirDry?: { type: string; messages: any[] };
 }) {
   let onFrontend: any = null;
   let interceptor: any = null;
@@ -109,6 +111,10 @@ function boot(opts?: {
         // The connection Lumiverse picked for the chat, which only the
         // interceptor is told.
         if (interceptor) built = await interceptor(built, { chatId: input.chatId, generationType: input.generationType, dryRun: true, userId, connectionId: "conn-chat" });
+        // Another extension building its own preview of the same chat while
+        // this one is still open, with a preset of its own.
+        if (interceptor && opts && opts.theirDry)
+          await interceptor(opts.theirDry.messages.map((m: any) => Object.assign({}, m)), { chatId: input.chatId, generationType: opts.theirDry.type, dryRun: true, userId, connectionId: "conn-theirs" });
         const shown = opts && opts.display ? opts.display : Array.isArray(built) ? built : built.messages;
         return { messages: shown, parameters: { temperature: 0.85, max_tokens: 700 }, model: "lamplight-large" };
       },
@@ -345,6 +351,26 @@ describe("the calls", () => {
     expect(replies.length).toBe(3);
     expect(replies.every((r) => /walks out into the rain/.test(r.msg.content))).toBe(true);
     expect(h.stage("done").length).toBe(1);
+  });
+
+  // The tries use the prompt Lumiverse built for them, never another
+  // extension's preview of the same chat that happens to be built at once.
+  test("another extension's preview built at the same time is not used", async () => {
+    const h = boot({ theirDry: { type: "impersonate", messages: [{ role: "system", content: "A preset from somewhere else." }] } });
+    await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 1 });
+    await h.settle();
+    const text = JSON.stringify(h.quietCalls[0].messages);
+    expect(text).toContain("Built by the host.");
+    expect(text).not.toContain("A preset from somewhere else.");
+  });
+
+  test("and one of the same kind built just after is not used either", async () => {
+    const h = boot({ theirDry: { type: "normal", messages: [{ role: "system", content: "A preset from somewhere else." }] } });
+    await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 1 });
+    await h.settle();
+    const text = JSON.stringify(h.quietCalls[0].messages);
+    expect(text).toContain("Built by the host.");
+    expect(text).not.toContain("A preset from somewhere else.");
   });
 
   test("a hand-edited count cannot go past the cap", async () => {

@@ -426,6 +426,8 @@ With streaming off, `stuckTimeoutMs` would stop a slow reply that is still being
 - It still asks its part on the server how the reply ended each time the wait runs out, so a reply that ended without the tab getting the message is still found.
 - A reply that has not come back an hour after it started is stopped and retried as stuck. An hour is the longest any wait can be fitted to (see [How long it waits](#how-long-it-waits)).
 - The first text that arrives as it is written means streaming is on again, and `stuckTimeoutMs` works as before.
+
+While a pop-up is open, `stuckTimeoutMs` waits. Another extension can hold a reply before it is sent, with a pop-up that asks you something, and no text comes until you answer. Once the pop-up is closed, the wait runs again. The Log says so once for each reply.
 - This is learned again in each browser tab. The first reply in a tab, before any reply has come back whole, can still be retried as stuck.
 
 A tab can miss Lumiverse's message that a reply ended, most often on a phone or in a tab left in the background. So when either wait runs out, Auto Retry first asks its own part on your Lumiverse server how the reply ended. This takes up to a second and a half:

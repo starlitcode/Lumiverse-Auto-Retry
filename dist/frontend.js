@@ -264,7 +264,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.39.2";
+const VERSION = "5.39.3";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -1670,11 +1670,13 @@ function withoutClosedContainers(shown) {
             break; // a tag that never finished; markupLeftOpen has it
         const tag = shown.slice(lt, gt + 1);
         i = gt + 1;
-        const m = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/.exec(tag);
+        const m = /^<(\/?)([a-zA-Z][\w:-]*)/.exec(tag);
         if (!m)
             continue;
         const name = m[2].toLowerCase();
-        if (HTML_CONTAINER_LIST.indexOf(name) < 0)
+        // A tag somebody invented, such as a tracker a preset writes, is a
+        // container too.
+        if (HTML_CONTAINER_LIST.indexOf(name) < 0 && HTML_KNOWN.indexOf(name) >= 0)
             continue;
         if (m[1] === "/") {
             // Back to the nearest opener of the same name, dropping anything left
@@ -4174,11 +4176,20 @@ function thinkBlockShapes(alt) {
 }
 // Where a thinking block ends when plain text comes before it, or -1. A
 // model can write a summary of its plan, then the block, then the reply. The
-// block has to start a line and have more text after it. A block in a word
+// block has to start a line and have words after it. A block in a word
 // format also has to end its line, so a character's thought tagged inside a
 // sentence is part of the reply. A block at the very start is an ordinary
 // one. Example tags are already hidden when this runs, so a pair quoted inside
 // the block is not its end.
+// Whether text holds any words once comments, blocks in a thinking tag name or
+// with a hyphen in their tag name, and every tag are taken out. A tracker in
+// one of the reader's extra tag names after the story is not the reply.
+function wordsIn(t, alt) {
+    let rest = String(t).replace(/<!--[\s\S]*?-->/g, " ");
+    rest = rest.replace(new RegExp("<(" + alt + ")(?:\\s[^<>]*)?>[\\s\\S]*?<\\/\\1\\s*>", "gi"), " ");
+    rest = rest.replace(/<([a-zA-Z][\w]*-[\w-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1\s*>/g, " ");
+    return /[\p{L}\p{N}]/u.test(rest.replace(/<\/?[a-zA-Z][^<>]*>/g, " "));
+}
 function planThenBlockEnd(t, alt) {
     const low = t.toLowerCase();
     let at = -1;
@@ -4193,7 +4204,7 @@ function planThenBlockEnd(t, alt) {
         if (!t.slice(0, hit.index).trim())
             continue;
         const stop = hit.index + hit[0].length;
-        if (!t.slice(stop).trim())
+        if (!wordsIn(t.slice(stop), alt))
             continue;
         at = hit.index;
         end = stop;
@@ -4845,8 +4856,12 @@ function isHardError(err, cfg) {
 }
 // An ending that reads as a stop: the words a browser or a server gives a call
 // that was called off. Matched at the start only, so "connection aborted" from
-// a provider stays an error.
-const STOP_ERROR = /^(?:AbortError\b|(?:the|this) (?:operation|request) was aborted|the user aborted|generation (?:was )?(?:aborted|cancell?ed|stopped))/i;
+// a provider stays an error. An error that says a request or reply was
+// canceled is a stop too, such as the one another extension's check gives when
+// the person cancels a reply before it is sent. Trying again would only ask
+// them again. "cancell?ed" takes both spellings, since it matches what other
+// code writes.
+const STOP_ERROR = /^(?:AbortError\b|(?:the|this) (?:operation|request) was aborted|the user aborted|generation (?:was )?(?:aborted|cancell?ed|stopped))|\bcancell?ed (?:this|the) (?:request|generation|reply)\b|\b(?:request|generation|reply) (?:was |has been )?cancell?ed\b/i;
 // ---- which errors are worth trying again ----
 // The same in Auto Retry and Auto Refine, so the two agree. errorKind reads an
 // error as "hard" (waiting cannot fix it), "wait" (it clears if you wait), or
@@ -11855,6 +11870,21 @@ export function setup(ctx, opts) {
         const s = st(chatId);
         const since = s.liveSince ? Date.now() - s.liveSince : 0;
         const left = WAIT_MAX_SECS * 1000 - since;
+        // A pop-up that is not Auto Retry's is open, so the reply may be waiting
+        // on the person: an extension can ask something in a pop-up of its own
+        // before the request is sent. The wait starts again rather than stopping
+        // a reply they are still answering for, up to the same hour.
+        if (left > 0 && askingPopUp()) {
+            if (s.popUpSaidFor !== s.genId) {
+                s.popUpSaidFor = s.genId;
+                log("replies", "no words have come in yet, but a pop-up is open, so the reply may be waiting on you. It is not stopped as stuck while the pop-up is open.");
+            }
+            if (s.live && cfg.enabled && Number(cfg.stuckTimeoutMs) > 0) {
+                s.startArmedAt = Date.now();
+                armStart(s, chatId, Math.min(waitFor(s, "stuckTimeoutMs"), left));
+            }
+            return;
+        }
         if (sawWholeReplyAtOnce && left > 0) {
             if (s.wholeSaidFor !== s.genId) {
                 s.wholeSaidFor = s.genId;
@@ -11869,6 +11899,24 @@ export function setup(ctx, opts) {
         if (sawWholeReplyAtOnce)
             log("replies", "the reply has not come back an hour after it started, so it is stopped as stuck");
         abortAndRetry(chatId, "stuck");
+    }
+    // Whether a pop-up that is not Auto Retry's own is open on the page: one
+    // Lumiverse draws for an extension, or a modal <dialog>. Only its presence
+    // is read, never what is in it.
+    function askingPopUp() {
+        if (typeof document === "undefined")
+            return false;
+        try {
+            for (const el of Array.prototype.slice.call(document.querySelectorAll('[data-spindle-modal], dialog[open], [aria-modal="true"]'))) {
+                if (el.closest && el.closest(OWN_UI))
+                    continue;
+                if (typeof el.getClientRects === "function" && el.getClientRects().length === 0)
+                    continue;
+                return true;
+            }
+        }
+        catch (_) { }
+        return false;
     }
     // Asks the backend which connection the reply just started is written by.
     // The interceptor names it again once Lumiverse has picked it, which is the
@@ -12440,6 +12488,11 @@ export function setup(ctx, opts) {
                 return false;
             if (!raised && el.closest && el.closest(OTHER_UI))
                 return false;
+            // Lumiverse's own Stop, Regenerate and Continue are never inside a
+            // <dialog>. One that is belongs to an extension's own pop-up, which may
+            // not carry Lumiverse's mark.
+            if (!raised && el.closest && el.closest("dialog"))
+                return false;
             if (el.disabled)
                 return false;
             if (el.getAttribute && el.getAttribute("aria-disabled") === "true")
@@ -12912,6 +12965,25 @@ export function setup(ctx, opts) {
         catch (_) { }
         return String(v).replace(/\s+/g, " ").trim();
     };
+    // Whether a dialog holds a button Auto Retry would press to answer it.
+    function holdsConfirm(box) {
+        let list = [];
+        try {
+            list = box.querySelectorAll('button,[role="button"]');
+        }
+        catch (_) {
+            return false;
+        }
+        const mine = userConfirmLabels();
+        for (const el of Array.prototype.slice.call(list)) {
+            const label = buttonLabel(el);
+            if (!label)
+                continue;
+            if (mine.indexOf(label.toLowerCase()) >= 0 || CONFIRM_LABELS.some((re) => re.test(label)))
+                return true;
+        }
+        return false;
+    }
     // Everything currently on screen that could pass as a confirm button. Taken
     // before our click so anything already there is ruled out afterward.
     function confirmSnapshot() {
@@ -13363,6 +13435,11 @@ export function setup(ctx, opts) {
             if (before.has(el))
                 continue; // was already on screen, not ours
             if (hidden.indexOf(el) >= 0)
+                continue;
+            // Only a dialog with a button Auto Retry would press is hidden. Any
+            // other one that opens at the same time, such as another extension's
+            // own pop-up with no mark, stays in sight.
+            if (!holdsConfirm(el))
                 continue;
             // Never our own panels, and never another extension's part of the page,
             // which can open a pop-up of its own while a retry is on its way.
@@ -15566,6 +15643,7 @@ export function setup(ctx, opts) {
     function onEnd(p) {
         if (!p)
             return;
+        settleEscape();
         const chatId = chatForGeneration(p);
         const s = st(chatId);
         s.standingBy = otherTab(p) && !s.takenOver;
@@ -15584,6 +15662,7 @@ export function setup(ctx, opts) {
     // fix itself, retried as a refusal, or retried as an error. Used for an
     // ending this tab heard, and for one the backend told it about.
     function endedWithError(chatId, error) {
+        settleEscape();
         const s = st(chatId);
         const words = errorText(error);
         // A reply that was stopped is not a failed one. Lumiverse reports a stop
@@ -16197,17 +16276,44 @@ export function setup(ctx, opts) {
     // Lumiverse stops the reply in the chat you are in when Escape is pressed,
     // wherever on the page the key lands. A press with nothing running there
     // stops nothing, and is not counted.
+    //
+    // A key pressed inside another extension's part of the page, or inside
+    // Auto Retry's own, is theirs. Lumiverse's own handler runs after this one
+    // and marks the key as used (preventDefault) when it stops the reply. So the
+    // press is read once every handler has had it: a key that another
+    // extension took for itself, such as a game or a reader closing on Escape,
+    // never reached Lumiverse and stopped nothing.
+    //
+    // The ending of a reply can arrive before that read, so it reads the key
+    // first (settleEscape).
+    let escapeHeard = null;
+    function settleEscape() {
+        const e = escapeHeard;
+        escapeHeard = null;
+        if (!e || !e.defaultPrevented)
+            return;
+        let running = false;
+        chats.forEach((s, id) => {
+            if ((lastChatId == null || String(id) === String(lastChatId)) && (s.live || s.expectingStart))
+                running = true;
+        });
+        if (running)
+            youPressedStop();
+    }
     function onDocKey(e) {
         try {
             if (!e || e.key !== "Escape" || e.isComposing)
                 return;
-            let running = false;
-            chats.forEach((s, id) => {
-                if ((lastChatId == null || String(id) === String(lastChatId)) && (s.live || s.expectingStart))
-                    running = true;
-            });
-            if (running)
-                youPressedStop();
+            const t = e.target;
+            if (t && t.closest && (t.closest(OWN_UI) || t.closest(OTHER_UI)))
+                return;
+            escapeHeard = e;
+            setTimeout(() => {
+                try {
+                    settleEscape();
+                }
+                catch (_) { }
+            }, 0);
         }
         catch (_) { }
     }
@@ -16465,7 +16571,15 @@ export function setup(ctx, opts) {
             }
             catch (_) { }
             hideHint();
-            blockNextClick();
+            // A tap on another extension's part of the page closes the description
+            // and still goes through, so their button works the first time.
+            let theirs = false;
+            try {
+                theirs = !!(t && t.closest && t.closest(OTHER_UI));
+            }
+            catch (_) { }
+            if (!theirs)
+                blockNextClick();
         };
         // A long description scrolls inside itself. That scroll is someone reading
         // it, not the anchor moving, so it is the one scroll that leaves it open.
@@ -22301,6 +22415,7 @@ export function setup(ctx, opts) {
 // whether a color pairing is readable. All of them are pure functions of their
 // input, so they can be checked without a browser.
 export const __testing = {
+    STOP_ERROR,
     waitWhy,
     streamSpeed,
     FAST_WHY,
