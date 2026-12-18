@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.40.0
+
+_2026-12-18_
+
+### Added
+
+- **Expand for Debug info.** **Debug info** has an **Expand** button beside **Build preview**, as Auto Refine and Auto Foley have. It opens the report in the bigger editor, so a long report is easier to read and edit before you copy it. An empty report is built first.
+
+---
+
 ## 5.39.3
 
 _2026-12-18_
