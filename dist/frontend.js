@@ -13370,6 +13370,7 @@ export function setup(ctx, opts) {
                     "[data-ar-check]::before{content:\"\";position:absolute;inset:-6px}" +
                     "button[data-ar-btn]{min-height:32px!important}" +
                     "[data-ar-sechead]{min-height:32px;box-sizing:border-box}" +
+                    "[data-ar-tickrow]{min-height:32px}" +
                     "select[data-ar-field]{min-height:32px}}" +
                     // A drawn arrow on every dropdown, the same as Auto Foley's, in place
                     // of the browser's own, which differs on every device and ignores the
@@ -17721,6 +17722,7 @@ export function setup(ctx, opts) {
         for (const it of items) {
             // The box and only the box, the same as every switch on the panel.
             const row = document.createElement("div");
+            row.setAttribute("data-ar-tickrow", "1");
             row.style.cssText = "display:flex;align-items:center;gap:8px;font-size:13px";
             const cb = checkBox();
             cb.checked = true;
@@ -19099,7 +19101,7 @@ export function setup(ctx, opts) {
             const dArea = document.createElement("textarea");
             dArea.setAttribute("data-ar-debug", "1");
             dArea.setAttribute("aria-label", "Debug info");
-            dArea.rows = 6;
+            dArea.rows = 8;
             dArea.placeholder =
                 "Press Build preview to fill this, then edit out anything private before copying.";
             // A box like the others, which lights up under the pointer and when
@@ -19115,7 +19117,7 @@ export function setup(ctx, opts) {
                 dArea.value = buildDebugInfo(opts());
                 sayLine(dStatus, "Built. Edit anything you want to remove, then Copy.", false, body);
             });
-            const copyBtn = btn("Copy", false);
+            const copyBtn = btn("Copy", true);
             copyBtn.addEventListener("click", async () => {
                 if (!dArea.value.trim())
                     dArea.value = buildDebugInfo(opts());
@@ -19136,13 +19138,16 @@ export function setup(ctx, opts) {
                     dArea.value = val;
                 });
             });
+            // Laid out the same in all three extensions: the tick boxes, then Build
+            // preview, Expand and Copy in one row, then the box, then the line that
+            // says how a press went.
             const dTop = document.createElement("div");
             dTop.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
             dTop.appendChild(buildBtn);
             dTop.appendChild(expandBtn);
+            dTop.appendChild(copyBtn);
             body.appendChild(dTop);
             body.appendChild(dArea);
-            body.appendChild(copyBtn);
             body.appendChild(dStatus);
             sec.appendChild(body);
             handle.setOpen = makeCollapsible(h, body, caret, "Debug info");

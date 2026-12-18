@@ -722,8 +722,9 @@ console.log("\nThe Questions link beside the search box");
   }
 }
 
-// Debug info has Expand beside Build preview, as in Auto Refine and Auto
-// Foley, so a long report can be read and edited at full size.
+// Debug info is laid out as in Auto Refine and Auto Foley: the tick boxes,
+// then Build preview, Expand and Copy in one row, then the box. Expand opens
+// a long report at full size.
 console.log("\nDebug info opens in the full-size editor");
 {
   for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
@@ -745,6 +746,26 @@ console.log("\nDebug info opens in the full-size editor");
         return { ex: true, build: true, beside: Math.abs(e.top - b.top) < 4 && e.left >= b.right, h: e.height, inside: e.right <= m.right + 0.5 };
       });
       check(label + ": Debug info has Expand beside Build preview", !!row && row.beside && row.inside, JSON.stringify(row));
+      const shape = await page.evaluate(() => {
+        const area = document.querySelector("#modal [data-ar-debug]");
+        const body = area.parentElement;
+        const kids = [...body.children].filter((n) => n.getClientRects().length);
+        const row = kids.find((n) => n.tagName === "DIV" && n.querySelector("button"));
+        const order = kids
+          .map((n) => (n.querySelector("[data-ar-check]") ? "ticks" : n === row ? "buttons" : n === area ? "box" : "other"))
+          .filter((o) => o !== "other");
+        return {
+          ticks: body.querySelectorAll("[data-ar-check]").length,
+          buttons: row ? [...row.querySelectorAll("button")].map((b) => b.textContent.trim()) : [],
+          order: order.join(","),
+          rows: area.rows,
+          tickRow: Math.min(...[...body.querySelectorAll("[data-ar-tickrow]")].map((r) => r.getBoundingClientRect().height)),
+        };
+      });
+      check(label + ": a tick box for each part", shape.ticks === 4, JSON.stringify(shape));
+      check(label + ": then Build preview, Expand and Copy in one row", shape.buttons.join("|") === "Build preview|Expand|Copy", JSON.stringify(shape.buttons));
+      check(label + ": then a box of 8 lines", shape.order === "ticks,buttons,box" && shape.rows === 8, JSON.stringify(shape));
+      if (touch) check(label + ": each tick row is at least 32 pixels high", shape.tickRow >= 31.5 && shape.tickRow < 100, String(shape.tickRow));
       if (touch) check(label + ": Expand is at least 32 pixels high to tap", !!row && row.h >= 31.5, JSON.stringify(row));
       if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/retry-debug-expand-" + label + ".png" });
       await page.evaluate(() => {
