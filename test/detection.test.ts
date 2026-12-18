@@ -628,6 +628,23 @@ describe("refusal detection ignores the model's thinking", () => {
       test("a block with nothing after it leaves the text in front of it", () => {
         expect(stripThinking("She opened the door.\n<reasoning>\nnotes\n</reasoning>", {})).toContain("She opened the door.");
       });
+      // A preset can write a tracker at the end of the reply, in a tag the
+      // reader lists as an extra thinking tag name, then a comment or a
+      // second block. Nothing after the tracker has words, so the story in
+      // front of it is the reply and not a plan.
+      const extra = { refusalThinkTags: "ledger\nwatch" };
+      test("a tracker in an extra tag name with only a comment after it leaves the story", () => {
+        const text = "Wren set the lantern down.\n<ledger>Mood: tired</ledger>\n<!-- turn end -->";
+        expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");
+      });
+      test("a tracker followed by a second tracker leaves the story", () => {
+        const text = "Wren set the lantern down.\n<ledger>Mood: tired</ledger>\n<watch>Hour: late</watch>";
+        expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");
+      });
+      test("a tracker followed by another extension's block leaves the story", () => {
+        const text = "Wren set the lantern down.\n<ledger>Mood: tired</ledger>\n<gate-log>Turn 4</gate-log>";
+        expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");
+      });
     });
 
     // A square-bracket opener counts only at the start. In the middle of a

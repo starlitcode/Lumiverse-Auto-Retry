@@ -1989,6 +1989,35 @@ console.log("\nthe picker and the input box");
   check("no console errors", errors.length === 0, errors);
 }
 
+// A tap outside an open description closes it, and the click of that tap is
+// kept from reaching what lies under it in Auto Retry's own panel. A tap on
+// another extension's part of the page is theirs, and still goes through.
+console.log("\na tap on another extension's button closes the description and still works");
+{
+  const { out, errors } = await inPanel(
+    browser,
+    { viewport: { width: 400, height: 860 }, touch: true,
+      body: '<div id=modal></div><div data-spindle-ext="other"><button id=theirs>Next page</button></div>' },
+    (page) =>
+      page.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        let theirClicks = 0;
+        const theirs = document.getElementById("theirs");
+        theirs.addEventListener("click", () => theirClicks++);
+        const q = document.querySelector("#modal button[data-ar-hint]");
+        q.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        q.click();
+        await wait(300);
+        theirs.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        theirs.click();
+        await wait(50);
+        return { theirClicks };
+      }),
+  );
+  check("their button works on the first tap", out.theirClicks === 1, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
 // ---- what each part of a row answers to ----
 {
   // Only the switch flips the switch. The words beside it name it for a screen
@@ -6210,6 +6239,46 @@ console.log("\na reply that is streaming is not stuck");
   check("no console errors", errors.length === 0, errors);
 }
 
+// Another extension can hold a reply before it is sent, in a pop-up that
+// asks the person something. No words come in while it waits for them, and
+// that is not a stuck reply.
+console.log("\na reply waiting on a pop-up is not stuck");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">R</button>' +
+    '<div data-spindle-modal="gatekeeper" id=ask><p>Send this reply?</p><button>Send</button></div>');
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const handlers = {};
+    let clicks = 0;
+    document.querySelector("[data-testid=regenerate]").addEventListener("click", () => clicks++);
+    window.__setup(
+      {
+        events: { on: (n, fn) => { handlers[n] = fn; return () => {}; } },
+        sendToBackend: () => {},
+        onBackendMessage: () => () => {},
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }) },
+      },
+      { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 2,
+        toast: false, stuckTimeoutMs: 80, idleTimeoutMs: 0, pauseWhenFailing: false },
+    );
+    handlers.GENERATION_STARTED({ chatId: "c1", generationId: "g" });
+    await new Promise((r) => setTimeout(r, 300));
+    const whileAsking = clicks;
+    document.getElementById("ask").remove();
+    await new Promise((r) => setTimeout(r, 400));
+    return { whileAsking, afterClosed: clicks };
+  });
+  await page.close();
+  check("no words while a pop-up waits for the person is not stuck", out.whileAsking === 0, out);
+  check("once the pop-up is gone, a reply with no words is stuck again", out.afterClosed >= 1, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
 console.log("\nfit the wait to the model");
 {
   // The switch sits straight under the two waits, works with a tap on a phone
@@ -6725,6 +6794,38 @@ console.log("\nregeneration feedback");
     };
     if (theirs) theirs.remove();
 
+    // An overlay with nothing in it to answer, such as a reader or a game
+    // that opens just after the click, is not hidden even for a moment.
+    pressed.length = 0;
+    let reader = null;
+    const looks = [];
+    raise = () => { reader = openDialog({ role: "dialog" }, ["Close", "Next page"]); };
+    const watchReader = setInterval(() => {
+      if (reader) looks.push(getComputedStyle(reader).opacity + "/" + getComputedStyle(reader).pointerEvents);
+    }, 4);
+    await retryOnce(500);
+    clearInterval(watchReader);
+    const overlay = { pressed: pressed.slice(), hiddenAtAll: looks.some((l) => l !== "1/auto"), looks: looks.length };
+    if (reader) reader.remove();
+
+    // A button in another <dialog> on the page is never pressed in place of
+    // the host's own, even one with the same name.
+    pressed.length = 0;
+    const theater = document.createElement("dialog");
+    const theirRegen = document.createElement("button");
+    theirRegen.textContent = "Regenerate";
+    theirRegen.setAttribute("title", "Regenerate");
+    let theirRegenClicks = 0;
+    theirRegen.addEventListener("click", () => theirRegenClicks++);
+    theater.appendChild(theirRegen);
+    document.body.appendChild(theater);
+    theater.show();
+    raise = null;
+    const hostBefore = regenClicks;
+    await retryOnce(500);
+    const inDialog = { theirs: theirRegenClicks, host: regenClicks - hostBefore };
+    theater.remove();
+
     // Found by the component name alone, with no dialog role and no telltale
     // class, which is how the real box identifies itself.
     pressed.length = 0;
@@ -6750,7 +6851,7 @@ console.log("\nregeneration feedback");
     await wait(400);
     const afterGood = pressed.slice();
 
-    return { feedback, refused, preexisting, otherExt, byComponent, afterRerender, afterGood };
+    return { feedback, refused, preexisting, otherExt, overlay, inDialog, byComponent, afterRerender, afterGood };
   });
   await page.close();
   check("the feedback box is skipped, never canceled",
@@ -6767,6 +6868,12 @@ console.log("\nregeneration feedback");
   check("another extension's pop-up is not pressed",
     out.otherExt.pressed.length === 0, out.otherExt.pressed);
   check("and is never hidden", out.otherExt.visible, out.otherExt);
+  check("an overlay with nothing to answer is not pressed",
+    out.overlay.pressed.length === 0, out.overlay.pressed);
+  check("and is never hidden, not even for a moment",
+    out.overlay.looks > 0 && !out.overlay.hiddenAtAll, out.overlay);
+  check("a Regenerate button inside another <dialog> is not pressed",
+    out.inDialog.theirs === 0 && out.inDialog.host === 1, out.inDialog);
   check("the box is found by its component name alone",
     out.byComponent.length === 1 && out.byComponent[0] === "Skip", out.byComponent);
   check("a rebuilt toolbar button is not mistaken for the box",
@@ -20352,9 +20459,23 @@ console.log("\na reply you stopped is not retried as an error");
       window.__h.GENERATION_STARTED({ chatId: "c1", generationId: "g1" });
       window.__h.STREAM_TOKEN_RECEIVED({ chatId: "c1", generationId: "g1", content: "She set the" });
     });
+    // Lumiverse stops a reply on Escape with a listener on the page that
+    // marks the key as used. Another extension that takes Escape for itself,
+    // such as a game or a reader closing, keeps it from reaching that
+    // listener, so Lumiverse stops nothing.
+    if (how === "escape") await page.evaluate(() => document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); }
+    }));
+    if (how === "escape-theirs") await page.evaluate(() => {
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); }
+      });
+      // Opened after Auto Retry, as a reader or game is, on the page itself.
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); }, true);
+    });
     // A real press, so the page's own listeners hear it the way they would.
     if (how === "button") await page.click("[data-testid=stop]");
-    if (how === "escape") await page.keyboard.press("Escape");
+    if (how === "escape" || how === "escape-theirs") await page.keyboard.press("Escape");
     if (how === "theirs") await page.click("[data-testid=theirs]");
     // Longer than the two and a half seconds a stop is remembered by time alone.
     if (ending.late) await page.waitForTimeout(2700);
@@ -20377,6 +20498,12 @@ console.log("\na reply you stopped is not retried as an error");
   }
   check("a stop button in another extension's part of the page is not yours: the error is still retried",
     (await runOne("theirs", { error: gateway })) >= 1);
+  check("Escape that another extension took for itself stopped nothing: the error is still retried",
+    (await runOne("escape-theirs", { error: gateway })) >= 1);
+  // Another extension's check can cancel a reply before it is sent, when the
+  // person says no in its pop-up. Asking again would only ask them again.
+  check("a request another extension canceled is not retried",
+    (await runOne("none", { error: "The gatekeeper canceled this request before sending." })) === 0);
   // "Generation cancelled" is Lumiverse's own wording, so it is matched as
   // Lumiverse writes it.
   for (const words of ["AbortError: Generation aborted", "The operation was aborted.", "Generation cancelled"])

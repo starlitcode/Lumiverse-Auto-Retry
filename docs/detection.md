@@ -538,6 +538,9 @@ Lumiverse writes a failed request with the provider's error number in brackets, 
 
 A reply you stopped is not an error. The stop button and Escape are both remembered, and whatever Lumiverse reports for that reply afterward is not retried.
 
+- Escape counts only when Lumiverse used it to stop the reply. Escape that closed another extension's window or game stopped nothing, so it is not a stop.
+- An error that says the request or reply was canceled is a stop too. Another extension can cancel a reply before it is sent, when you say no in its pop-up. Trying again would only ask you again.
+
 The built-in list cannot know every provider's wording, so **Your own hard failures** lets you add wording, one per line. It only shows while **Skip hard failures** is on. Auto Refine reads errors with the same list, so the two extensions agree on which errors are worth trying again.
 
 Some providers do not report an error at all. They write the error as the reply, as if a character had said it. **Your own hard failures** is checked against the reply's text too:
@@ -710,7 +713,7 @@ Nine formats are recognized. The first three use these tag names: `think`, `thin
 
 **A written plan in front of a thinking block** is thinking too. Some models write a summary of their plan in plain text, then their thinking block, then the reply. This works for every format above, and for your own markers from a connection:
 
-- The block has to start a line and have more text after it.
+- The block has to start a line and have words after it. Comments, tags and other blocks after it do not count. So a story with a tracker block at the end, and a comment or a second tracker after that, is still the reply.
 - Then everything up to the end of the block is thinking.
 - A block that uses a tag name, such as `<thought>`, also has to end its line. So a thought tagged inside a sentence, such as `She looked away. <thought>Too late.</thought>`, stays part of the reply.
 
