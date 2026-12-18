@@ -264,7 +264,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.39.3";
+const VERSION = "5.40.0";
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -19098,6 +19098,7 @@ export function setup(ctx, opts) {
             const dStatus = saidLineEl("font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
             const dArea = document.createElement("textarea");
             dArea.setAttribute("data-ar-debug", "1");
+            dArea.setAttribute("aria-label", "Debug info");
             dArea.rows = 6;
             dArea.placeholder =
                 "Press Build preview to fill this, then edit out anything private before copying.";
@@ -19124,7 +19125,22 @@ export function setup(ctx, opts) {
                 else
                     sayLine(dStatus, "Could not copy here. Select the text and copy it by hand.", false, body);
             });
-            body.appendChild(buildBtn);
+            // Expand opens the report in the big editor, as the other long boxes
+            // do, so a long report can be read and edited at full size. An empty
+            // box is built first, since there is nothing to read in it yet.
+            const expandBtn = btn("Expand", false);
+            expandBtn.addEventListener("click", () => {
+                if (!dArea.value.trim())
+                    dArea.value = buildDebugInfo(opts());
+                openExpandEditor("Debug info", dArea.value, (val) => {
+                    dArea.value = val;
+                });
+            });
+            const dTop = document.createElement("div");
+            dTop.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+            dTop.appendChild(buildBtn);
+            dTop.appendChild(expandBtn);
+            body.appendChild(dTop);
             body.appendChild(dArea);
             body.appendChild(copyBtn);
             body.appendChild(dStatus);

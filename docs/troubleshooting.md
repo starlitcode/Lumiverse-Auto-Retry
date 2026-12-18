@@ -16,7 +16,7 @@ Check the top of the settings panel first. A missing permission shows no error. 
 
 1. Tick the parts you want.
 2. Press **Build preview**.
-3. Edit the text to take out anything private.
+3. Edit the text to take out anything private. **Expand** opens it in a bigger editor, which is easier on a phone.
 4. Copy it.
 
 Nothing leaves your device until you paste it somewhere.

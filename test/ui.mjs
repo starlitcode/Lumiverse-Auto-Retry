@@ -722,6 +722,49 @@ console.log("\nThe Questions link beside the search box");
   }
 }
 
+// Debug info has Expand beside Build preview, as in Auto Refine and Auto
+// Foley, so a long report can be read and edited at full size.
+console.log("\nDebug info opens in the full-size editor");
+{
+  for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+    await inPanel(browser, { viewport, touch }, async (page) => {
+      await page.waitForTimeout(300);
+      const row = await page.evaluate(async () => {
+        for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+        await new Promise((r) => setTimeout(r, 500));
+        const area = document.querySelector("#modal [data-ar-debug]");
+        if (!area) return null;
+        const body = area.parentElement;
+        const ex = [...body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Expand");
+        const build = [...body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Build preview");
+        if (!ex || !build) return { ex: !!ex, build: !!build };
+        ex.scrollIntoView({ block: "center" });
+        const e = ex.getBoundingClientRect();
+        const b = build.getBoundingClientRect();
+        const m = document.querySelector("#modal").getBoundingClientRect();
+        return { ex: true, build: true, beside: Math.abs(e.top - b.top) < 4 && e.left >= b.right, h: e.height, inside: e.right <= m.right + 0.5 };
+      });
+      check(label + ": Debug info has Expand beside Build preview", !!row && row.beside && row.inside, JSON.stringify(row));
+      if (touch) check(label + ": Expand is at least 32 pixels high to tap", !!row && row.h >= 31.5, JSON.stringify(row));
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/retry-debug-expand-" + label + ".png" });
+      await page.evaluate(() => {
+        const body = document.querySelector("#modal [data-ar-debug]").parentElement;
+        [...body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Expand").click();
+      });
+      await page.waitForTimeout(400);
+      const big = page.locator("[data-ar-shade] textarea");
+      const opened = await big.inputValue().catch(() => "");
+      check(label + ": an empty report is built first, then shown in the full-size editor", /Auto Retry v[\d.]+ debug info/.test(opened), opened.slice(0, 80));
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/retry-debug-big-" + label + ".png" });
+      await big.fill("Auto Retry debug info, with one line taken out");
+      await page.locator('[data-ar-shade] button:has-text("Done")').click();
+      await page.waitForTimeout(500);
+      const back = await page.evaluate(() => document.querySelector("#modal [data-ar-debug]").value);
+      check(label + ": Done puts the edited report back in the box", back === "Auto Retry debug info, with one line taken out", back);
+    });
+  }
+}
+
 console.log("\nthe full-size editor keeps what was typed unless Cancel is pressed");
 {
   // A tap outside the box, or Escape, writes the text back, as Done does.
