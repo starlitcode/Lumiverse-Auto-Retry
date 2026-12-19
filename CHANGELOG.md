@@ -14,7 +14,7 @@ _2026-12-19_
 
 ### Fixed
 
-- **The buttons in the notice for a Lumiverse on main did not go down when tapped.** **Back**, **Play**, **Next** and **Got it** now go down and spring back like the panel's buttons. Auto Refine and Auto Foley have the same fix.
+- **The buttons in the notice for a Lumiverse on main did not go down when tapped.** **Back**, **Play**, **Next** and **Got it** now go down and spring back like the panel's buttons, and their light bottom edge goes away while they are down. Auto Refine and Auto Foley have the same fix.
 
 ---
 
