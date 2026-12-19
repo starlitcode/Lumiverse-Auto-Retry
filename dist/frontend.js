@@ -11493,12 +11493,12 @@ export function setup(ctx, opts) {
         "[hidden]{display:none!important}" +
         "@media (pointer:coarse){button{min-height:40px}.seg button{min-height:36px}}" +
         ":host([data-still]) .film *{transition:none!important;animation:none!important}" +
-        // A button goes down 2 pixels when pressed and springs back, like the
-        // panel's keys. A touch marks it with data-down, since a phone can draw
+        // A button goes down 2 pixels when pressed, its bottom edge goes with it,
+        // and it springs back, like the panel's keys. A touch marks it with data-down, since a phone can draw
         // :active late or not at all. Reduce motion keeps the edge and stops
         // the movement.
-        "@media (prefers-reduced-motion:no-preference){:host(:not([data-still])) button{transition:transform 180ms cubic-bezier(.3,1.5,.5,1)}" +
-        ":host(:not([data-still])) button:not(:disabled):is(:active,[data-down]){transform:translateY(2px);transition:transform 60ms cubic-bezier(0,0,.58,1)}}";
+        "@media (prefers-reduced-motion:no-preference){:host(:not([data-still])) button{transition:transform 180ms cubic-bezier(.3,1.5,.5,1),box-shadow 180ms cubic-bezier(.3,1.5,.5,1)}" +
+        ":host(:not([data-still])) button:not(:disabled):is(:active,[data-down]){transform:translateY(2px);box-shadow:inset 0 0 0 color-mix(in srgb,currentColor 30%,transparent);transition:transform 60ms cubic-bezier(0,0,.58,1),box-shadow 60ms cubic-bezier(0,0,.58,1)}}";
     function stagingNotice(o) {
         let done = false;
         let tries = 0;
