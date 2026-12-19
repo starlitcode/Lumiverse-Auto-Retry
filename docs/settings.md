@@ -171,6 +171,8 @@ Use this for a scene where the model is meant to refuse, or a chat you are using
 
 Auto Retry does nothing in that chat. Every other chat still gets retries. The button changes to **Turn on here**. This is the only place the switch is.
 
+While at least one chat is switched off, a line under the button counts them, with **Turn them all back on**. It opens and closes smoothly.
+
 Everything that shows whether Auto Retry is running follows the chat you are in: this button, the line under the on-screen panel's tabs, the floating button, and the Extras entry. None of them says "on" in a chat you switched off.
 
 While you are in a chat you switched off, a line at the top of the settings says so. This is there because a chat switched off weeks ago looks the same as the extension not working.

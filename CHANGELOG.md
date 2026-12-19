@@ -8,6 +8,20 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.0
+
+_2026-12-18_
+
+### Added
+
+- **Turn them all back on.** While at least one chat is switched off, a line under the **This chat** row counts them, with **Turn them all back on**. It opens and closes smoothly. Auto Refine and Auto Foley have the same line.
+
+### Changed
+
+- **The line about this chat fades to its new words.** The line at the top of the settings changes with a short fade when you switch the chat off or on.
+
+---
+
 ## 5.40.0
 
 _2026-12-18_

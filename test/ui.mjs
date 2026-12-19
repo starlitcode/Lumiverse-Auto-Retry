@@ -6703,7 +6703,7 @@ console.log("\nswitching off a temporary chat");
     };
     const root = () => document.getElementById("modal");
     const btn = () => [...root().querySelectorAll("button")].find((x) => /Turn (off|on) here/.test(x.textContent));
-    const note = () => { const w = root().querySelector("[data-ar-chat-switch]"); return w ? w.innerText.split("\n").pop() : ""; };
+    const note = () => { const w = root().querySelector("[data-ar-chat-note]"); return w ? w.innerText : ""; };
 
     await enter("temp1");
     window.__acts["auto-retry-settings"].cb();
@@ -10335,6 +10335,73 @@ console.log("\nrefusal note");
 // where the model is meant to refuse in the middle of a day of ordinary chats.
 // Turning the whole extension off for that means remembering to turn it back
 // on, and forgetting looks exactly like the extension having stopped working.
+console.log("\nturning every chat back on");
+{
+  // The row under This chat counts the chats switched off and turns them all
+  // back on. The count opens and closes over several frames, as the line at
+  // the top of the panel does, so the rows under it move with it.
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><div id=host></div>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const handlers = {};
+    const acts = {};
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__setup(
+      {
+        events: { on: (n, fn) => { handlers[n] = fn; return () => {}; } },
+        ui: {
+          showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+          registerInputBarAction: (o) => { const a = { onClick: (cb) => { a.cb = cb; return () => {}; }, destroy: () => {} }; acts[o.id] = a; return a; },
+        },
+      },
+      { enabled: true, toast: false },
+    );
+    const row = () => document.querySelector("[data-ar-chat-switch]");
+    const many = () => row().querySelector("[data-ar-chats-off]");
+    const shown = () => many().style.display !== "none" && many().getBoundingClientRect().height > 0;
+    const heights = async (ms) => {
+      const hs = [];
+      const t0 = performance.now();
+      while (performance.now() - t0 < ms) {
+        await new Promise((r) => requestAnimationFrame(r));
+        hs.push(Math.round(many().getBoundingClientRect().height * 10) / 10);
+      }
+      return hs;
+    };
+    handlers.GENERATION_STARTED({ chatId: "A", generationId: "a1" });
+    await wait(10);
+    acts["auto-retry-settings"].cb();
+    await wait(60);
+    const before = shown();
+    row().querySelector("button").click();
+    const opening = await heights(450);
+    const text = many().textContent;
+    handlers.GENERATION_STARTED({ chatId: "B", generationId: "b1" });
+    await wait(30);
+    row().querySelector("button").click();
+    await wait(450);
+    const two = many().textContent;
+    many().querySelector("button").click();
+    const closing = await heights(450);
+    return { before, opening, closing, text, two, after: shown(), button: row().querySelector("button").textContent };
+  });
+  const between = (hs) => { const top = Math.max(...hs); return hs.filter((h) => h > 0.5 && h < top - 0.5).length; };
+  check("with no chat switched off, the count is hidden", out.before === false, String(out.before));
+  check("switching one chat off shows the count and the way back", /1 chat switched off/.test(out.text) && /Turn them all back on/.test(out.text), out.text);
+  check("the count opens over several frames", between(out.opening) >= 3, JSON.stringify(out.opening));
+  check("a second chat is counted", /2 chats switched off/.test(out.two), out.two);
+  check("Turn them all back on hides the count", out.after === false, String(out.after));
+  check("it closes over several frames", between(out.closing) >= 3, JSON.stringify(out.closing));
+  check("the chat open is on again", out.button === "Turn off here", out.button);
+  check("no page errors", errors.length === 0, errors.join(" | "));
+  await page.close();
+}
+
 console.log("\nper-chat switch");
 {
   const page = await browser.newPage();

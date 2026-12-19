@@ -270,7 +270,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.40.0";
+const VERSION = "5.41.0";
 
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
@@ -10751,6 +10751,16 @@ export function setup(ctx: Ctx, opts?: any) {
     } catch (_) {}
   }
 
+  // Every chat switched back on at once. The list is cut to its last chat,
+  // and switching that one back on saves the empty list and repaints
+  // everything that describes a chat, as one switch does.
+  function allChatsOn() {
+    if (!chatsOff.length) return;
+    const last = chatsOff[chatsOff.length - 1];
+    chatsOff = [last];
+    setChatOff(last, false);
+  }
+
   // Returns whether the change will be remembered after a reload: on the
   // account, or failing that in this browser.
   function setChatOff(chatId: any, off: boolean): boolean {
@@ -19261,8 +19271,46 @@ export function setup(ctx: Ctx, opts?: any) {
     const act = btn("", false);
     act.style.cssText += "min-height:0;padding:5px 12px;font-size:12px;flex:none";
     const note = document.createElement("div");
+    note.setAttribute("data-ar-chat-note", "1");
     note.style.cssText =
       "font-size:12px;line-height:1.45;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+    // How many chats are switched off, with the way to turn them all back
+    // on. It opens and closes with the count, as the line at the top does.
+    const many: any = document.createElement("div");
+    many.setAttribute("data-ar-chats-off", "1");
+    many.style.cssText = "display:none;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap";
+    const count = document.createElement("span");
+    count.style.cssText =
+      "flex:1 1 140px;min-width:0;font-size:12px;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
+    const back = btn("Turn them all back on", false);
+    back.style.cssText += "min-height:0;padding:5px 12px;font-size:12px;flex:none";
+    back.addEventListener("click", () => allChatsOn());
+    many.appendChild(count);
+    many.appendChild(back);
+    const showMany = (on: boolean) => {
+      const first = !many._arSeen;
+      many._arSeen = true;
+      const shown = many.style.display !== "none" && many._arWant !== false;
+      many._arWant = on;
+      if (!on) {
+        if (!shown || first) {
+          many.style.display = "none";
+          return;
+        }
+        foldAway(many, () => {
+          if (many._arWant === false) many.style.display = "none";
+        });
+        return;
+      }
+      const wasHidden = many.style.display === "none";
+      many.style.display = "flex";
+      if (first || shown || noMotion()) return;
+      try {
+        unfold(many, wasHidden, true);
+      } catch (_) {}
+    };
+    let noteSeen = false;
+    let noteWas = "";
 
     const paint = () => {
       const known = lastChatId != null;
@@ -19304,6 +19352,17 @@ export function setup(ctx: Ctx, opts?: any) {
           : off
             ? "Auto Retry is switched off in this chat. Every other chat still gets retries. This is remembered on your account, so it follows you to other devices."
             : "Switch Auto Retry off in this chat alone, for a scene where the model is meant to refuse. Every other chat still gets retries.";
+      // New words fade in, as they do on the line at the top.
+      if (noteSeen && note.textContent !== noteWas && !noMotion() && typeof note.animate === "function") {
+        try {
+          note.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+        } catch (_) {}
+      }
+      noteSeen = true;
+      noteWas = note.textContent || "";
+      const n = chatsOff.length;
+      count.textContent = n + (n === 1 ? " chat switched off" : " chats switched off");
+      showMany(n > 0);
     };
     act.addEventListener("click", () => {
       const off = chatIsOff(lastChatId);
@@ -19340,6 +19399,7 @@ export function setup(ctx: Ctx, opts?: any) {
     top.appendChild(act);
     row.appendChild(top);
     row.appendChild(note);
+    row.appendChild(many);
     return row;
   }
 
