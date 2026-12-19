@@ -851,6 +851,60 @@ console.log("\nthe full-size editor keeps what was typed unless Cancel is presse
 
 console.log("\na press is drawn on a busy page");
 {
+  for (const gap of [60, 120, 200]) {
+    const noActive = "html [data-ar-btn]:active:not([data-ar-down]),html [data-ar-tab]:active:not([data-ar-down]){transform:none!important;transition:none!important}";
+    await inPanel(browser, { viewport: { width: 390, height: 760 }, touch: true, css: noActive, settings: { liveLog: true } }, async (page) => {
+      await page.waitForTimeout(300);
+      // Two quick taps, the second landing while the key is still down from
+      // the first, on a phone whose frames are slow. While a finger is on
+      // the key it stays down: it never comes back up under the finger and
+      // goes down again, which reads as a flicker.
+      const at = await page.evaluate((sel) => {
+        const b = Array.from(document.querySelectorAll(sel)).find((x) => {
+          if (!x.getBoundingClientRect().width) return false;
+          x.scrollIntoView({ block: "center" });
+          const r = x.getBoundingClientRect();
+          const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!h && h.closest(sel) === x;
+        });
+        // A copy with no handlers, so the taps change nothing else.
+        const k = b.cloneNode(true);
+        b.replaceWith(k);
+        const r = k.getBoundingClientRect();
+        window.__seq = [];
+        window.__under = false;
+        addEventListener("pointerdown", () => { window.__under = true; }, true);
+        addEventListener("pointerup", () => { window.__under = false; }, true);
+        const step = () => {
+          const t = getComputedStyle(k).transform;
+          window.__seq.push([new DOMMatrix(t === "none" ? undefined : t).m42, window.__under]);
+          const s = performance.now();
+          while (performance.now() - s < 30) {}
+          window.__probe = requestAnimationFrame(step);
+        };
+        window.__probe = requestAnimationFrame(step);
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      }, "#modal [data-ar-btn]:not(:disabled)");
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      await page.waitForTimeout(30);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(gap);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      await page.waitForTimeout(140);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(700);
+      const seq = await page.evaluate(() => { cancelAnimationFrame(window.__probe); return window.__seq; });
+      // Frames drawn with a finger on the key, from the fourth on, where it
+      // is less than halfway down.
+      let held = 0, up = 0;
+      for (const [y, under] of seq) {
+        held = under ? held + 1 : 0;
+        if (held > 3 && y < 1) up++;
+      }
+      check("a second tap " + gap + " ms after the first: the key stays down under the finger", up === 0, up + " frames up: " + seq.map(([y, u]) => (u ? "*" : "") + y.toFixed(1)).join(" "));
+    });
+  }
   // On a phone, Chrome can draw :active late for a short tap, or not at
   // all, and a page busy as the finger lands, such as just after an update
   // or a long idle, holds the tap back further. The key still goes down:

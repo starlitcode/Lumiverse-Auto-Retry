@@ -8,6 +8,20 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.2
+
+_2026-12-19_
+
+### Fixed
+
+- **A long notification was cut off.** Lumiverse shows at most 500 characters of a notification, so a longer warning lost its end, such as what Lumiverse said went wrong. A longer one now ends at a whole sentence and says that the Log has the whole message, and the Log has all of it. Each notification also stays up long enough to read it, up to 30 seconds. Auto Refine and Auto Foley have the same fix.
+
+### Changed
+
+- **A nudge is shorter.** The built-in note set **A nudge** no longer says "Nothing about the scene has changed." That line argued with the model and asked it for nothing. If you took **A nudge**, you are told that it has changed.
+
+---
+
 ## 5.41.1
 
 _2026-12-19_
