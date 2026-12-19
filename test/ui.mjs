@@ -928,6 +928,52 @@ console.log("\na press is drawn on a busy page");
       check(say + ": it ends back up", Math.abs(ys[ys.length - 1]) < 0.05, String(ys[ys.length - 1]));
     });
   }
+  // Drawn again under the finger, as the panel is just after an update while
+  // the settings and the chat come in. The key in that place is a new one,
+  // and the press goes on there.
+  for (const [what, sel] of [["a tab", '[data-ar-tab]:not([aria-selected="true"])'], ["a button", "#modal [data-ar-btn]:not(:disabled)"]]) {
+    const say = what + ", drawn again while it is pressed";
+    await inPanel(browser, { viewport: { width: 390, height: 760 }, touch: true, css: noActive, settings: { liveLog: true } }, async (page) => {
+      await page.waitForTimeout(300);
+      const at = await page.evaluate((sel) => {
+        const b = Array.from(document.querySelectorAll(sel)).find((x) => {
+          if (!x.getBoundingClientRect().width) return false;
+          x.scrollIntoView({ block: "center" });
+          const r = x.getBoundingClientRect();
+          return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === x;
+        });
+        if (!b) return null;
+        const r = b.getBoundingClientRect();
+        const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
+        // Each new copy is put in place of the one there, twice, as two
+        // answers arriving one after the other would.
+        document.addEventListener("pointerdown", () => {
+          for (const ms of [20, 120]) setTimeout(() => { const old = document.elementFromPoint(x, y).closest("[data-ar-btn], [data-ar-tab]"); const copy = old.cloneNode(true); copy.removeAttribute("data-ar-down"); copy.style.removeProperty("--ar-press"); copy.addEventListener("click", (e) => e.stopImmediatePropagation(), true); old.replaceWith(copy); }, ms);
+        }, { capture: true, once: true });
+        b.addEventListener("click", (e) => e.stopImmediatePropagation(), true);
+        window.__deep = 0;
+        const step = () => {
+          const k = document.elementFromPoint(x, y);
+          const n = k && k.closest("[data-ar-btn], [data-ar-tab]");
+          if (n) { const t = getComputedStyle(n).transform; window.__deep = Math.max(window.__deep, new DOMMatrix(t === "none" ? undefined : t).m42); }
+          window.__probe = requestAnimationFrame(step);
+        };
+        window.__probe = requestAnimationFrame(step);
+        return { x, y };
+      }, sel);
+      check(say + ": the key is on the page", !!at, JSON.stringify(at));
+      if (!at) return;
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      await page.waitForTimeout(100);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(900);
+      const deep = await page.evaluate(() => { cancelAnimationFrame(window.__probe); return window.__deep; });
+      check(say + ": the key in its place goes all the way down", deep >= 1.9, deep.toFixed(2) + " pixels");
+      const after = await page.evaluate((at) => { const n = document.elementFromPoint(at.x, at.y).closest("[data-ar-btn], [data-ar-tab]"); return getComputedStyle(n).transform + (n.hasAttribute("data-ar-down") ? " down" : ""); }, at);
+      check(say + ": it comes back up", after === "none" || after === "matrix(1, 0, 0, 1, 0, 0)", after);
+    });
+  }
 }
 
 console.log("\nrows under a switch close smoothly on a busy page");
