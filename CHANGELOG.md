@@ -17,6 +17,10 @@ _2026-12-18_
 - **Turn them all back on.** While at least one chat is switched off, a line under the **This chat** row counts them, with **Turn them all back on**. It opens and closes smoothly. Auto Refine and Auto Foley have the same line.
 - **The switch for this chat in the menus.** The floating button's menu has **Turn off in this chat**, or **Turn on in this chat** in a chat you switched off. With the button off, the Extras menu has the same switch while **Retry with a note in the Extras menu** is on. Its mark is a square speech bubble with the power sign. Auto Refine and Auto Foley have the same switch.
 
+### Fixed
+
+- **Fixed again: a tapped tab or button sometimes did not go down.** 5.39.0 said this was fixed, but it missed one case. Just after an update or a long idle, a phone can take longer to draw each of its first frames than the whole press lasts, so the key was drawn up again before it was seen going down. The key now moves one drawn frame at a time: it goes down, holds and springs back over several frames, however slowly they come.
+
 ### Changed
 
 - **The line about this chat fades to its new words.** The line at the top of the settings changes with a short fade when you switch the chat off or on.
