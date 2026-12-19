@@ -490,7 +490,15 @@ are the defaults. An effect the owner asks for overrides them.
   tap ends, keeps it for at least 90 ms and two frames, and drops it on
   pointercancel, so a touch that scrolls never presses. The press rules
   read the mark as well as `:active`. A mouse press is left to `:active`.
-  The check "a press is drawn on a busy page" guards this.
+  While marked, the key is moved by the code one frame at a time, with a
+  `--…-press` value from 0 to 1, as `stepFold` moves a part: down, held,
+  then the spring, each frame capped at `FOLD_FRAME_MS`. It is never a CSS
+  transition: just after an update or a long idle, a phone can take longer
+  to draw a frame than the whole press lasts, and a transition on the clock
+  is over before it is seen. `KEY_PRESS_MS`, `KEY_SPRING_MS` and their curves
+  hold the numbers.
+  The check "a press is drawn on a busy page" guards this, with slow
+  frames as well.
 
 ## Notifications
 
