@@ -24,7 +24,7 @@ _2026-12-18_
 
 ### Changed
 
-- **The dim behind a pop-up comes in like Auto Refine's.** Its color fades in, and with Glass effects on, the blur of the page behind it grows at the same pace, in place of the whole dim fading as one layer. With Liquid glass on, the pop-up's own blur is drawn from the start, not only once the fade ends. Auto Foley's big editor does the same.
+- **The dim behind a pop-up comes in like Auto Refine's.** Its color fades in, and with Glass effects on, the blur of the page behind it grows at the same pace, in place of the whole dim fading as one layer. With Liquid glass on, the pop-up's own blur is drawn from the start, not only once the fade ends. The settings window does the same. Auto Foley's big editor and Auto Refine's pop-ups do the same.
 - **The line about this chat fades to its new words.** The line at the top of the settings changes with a short fade when you switch the chat off or on.
 
 ---

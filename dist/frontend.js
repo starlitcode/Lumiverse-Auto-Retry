@@ -12361,8 +12361,27 @@ export function setup(ctx, opts) {
         };
         const IN = [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }];
         const OUT = [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(4px)" }];
+        // The shade fades its color, and its blur grows from nothing, at the
+        // same pace, as the big editor's does. Faded as one layer, a blur in the
+        // window, such as its glass with Liquid glass on, would see only the
+        // shade and come on all at once at the end.
+        const dim = (box, out) => {
+            try {
+                const cs = getComputedStyle(box);
+                const lit = { backgroundColor: cs.backgroundColor };
+                const off = { backgroundColor: "transparent" };
+                if (cs.backdropFilter && cs.backdropFilter !== "none") {
+                    lit.backdropFilter = cs.backdropFilter;
+                    off.backdropFilter = "blur(0)";
+                }
+                return play(box, out ? [lit, off] : [off, lit]);
+            }
+            catch (_) {
+                return null;
+            }
+        };
         if (shade && frame && !noMotion()) {
-            play(shade, [{ opacity: 0 }, { opacity: 1 }]);
+            dim(shade, false);
             play(frame, IN);
         }
         const ghostOut = () => {
@@ -12381,8 +12400,8 @@ export function setup(ctx, opts) {
                     modalGhosts.delete(copy);
                     copy.remove();
                 };
-                const a = play(copy, [{ opacity: 1 }, { opacity: 0 }]);
-                play(copy.firstElementChild, [{ transform: "none" }, { transform: "translateY(4px)" }]);
+                const a = dim(copy, true);
+                play(copy.firstElementChild, OUT);
                 if (a)
                     a.onfinish = gone;
                 setTimeout(gone, MS + 200);
@@ -12409,7 +12428,7 @@ export function setup(ctx, opts) {
             if (!shade || !frame || noMotion())
                 return done();
             shade.style.pointerEvents = "none";
-            const a = play(shade, [{ opacity: 1 }, { opacity: 0 }]);
+            const a = dim(shade, true);
             play(frame, OUT);
             if (a)
                 a.onfinish = done;
