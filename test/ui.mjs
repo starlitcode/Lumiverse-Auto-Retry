@@ -19431,11 +19431,18 @@ for (const still of [false, true]) {
             .getElementById(id)
             .getAnimations()
             .map((a) => JSON.stringify(a.effect.getKeyframes().map((k) => [k.opacity, k.transform])));
-        return { shade: keys("shade"), frame: keys("frame") };
+        const colors = (id) =>
+          document
+            .getElementById(id)
+            .getAnimations()
+            .map((a) => a.effect.getKeyframes().map((k) => k.backgroundColor || ""));
+        return { shade: keys("shade"), frame: keys("frame"), shadeColor: colors("shade") };
       }),
   );
   if (!still) {
-    check("the shade fades in", out.shade.some((k) => k.startsWith('[["0"')), out);
+    // Its color fades in, and it is never faded as one layer, so a blur in
+    // the frame sees the page the whole time.
+    check("the shade fades in, by its color", out.shadeColor.some((k) => k[0] === "transparent") && !out.shade.some((k) => k.includes('"0"')), out);
     check("the frame fades in and slides 4 pixels", out.frame.some((k) => k.includes("translateY(4px)")), out);
   } else {
     check("with reduce motion on, nothing moves", !out.shade.length && !out.frame.length, out);
