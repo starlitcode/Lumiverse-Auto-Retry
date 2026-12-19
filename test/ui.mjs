@@ -10402,6 +10402,94 @@ console.log("\nturning every chat back on");
   await page.close();
 }
 
+console.log("\nthe switch for this chat in the menus");
+{
+  // The Extras menu and the floating button's menu each have the switch for
+  // the chat on screen, with a mark of its own that has a line through it
+  // while the chat is off.
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, "<div id=modal></div><div id=host></div>");
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const boot = (over) => {
+      const handlers = {};
+      const acts = {};
+      const host = document.createElement("div");
+      document.getElementById("host").appendChild(host);
+      window.__setup(
+        {
+          events: { on: (n, fn) => { handlers[n] = fn; return () => {}; } },
+          ui: {
+            showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+            registerInputBarAction: (o) => { const a = { o, onClick: (cb) => { a.cb = cb; return () => {}; }, destroy: () => { delete acts[o.id]; } }; acts[o.id] = a; return a; },
+            showContextMenu: (o) => { (window.__menus ||= []).push(o); return Promise.resolve({ selectedKey: window.__pick === undefined ? null : window.__pick }); },
+            createFloatWidget: () => ({ root: host, destroy: () => {}, setPosition: () => {} }),
+          },
+        },
+        Object.assign({ enabled: true, toast: false, showExtrasToggle: true, showChatButton: false }, over),
+      );
+      return { handlers, acts, host };
+    };
+    const ids = (acts) => Object.keys(acts).filter((k) => /chat-o/.test(k)).sort().join();
+    const r = {};
+    // The Extras menu, with the floating button off.
+    const x = boot({ showFloatingToggle: false, showExtrasActions: true });
+    r.noChat = ids(x.acts);
+    x.handlers.GENERATION_STARTED({ chatId: "A", generationId: "a1" });
+    await wait(20);
+    r.inChat = ids(x.acts);
+    const onMark = x.acts["auto-retry-chat-off"] && x.acts["auto-retry-chat-off"].o.iconSvg;
+    r.label = x.acts["auto-retry-chat-off"] && x.acts["auto-retry-chat-off"].o.label;
+    r.others = Object.keys(x.acts).filter((k) => !/chat-o/.test(k)).map((k) => x.acts[k].o.iconSvg);
+    r.onMark = onMark;
+    x.acts["auto-retry-chat-off"].cb();
+    await wait(20);
+    r.afterOff = ids(x.acts);
+    r.offMark = x.acts["auto-retry-chat-on"] && x.acts["auto-retry-chat-on"].o.iconSvg;
+    r.offLabel = x.acts["auto-retry-chat-on"] && x.acts["auto-retry-chat-on"].o.label;
+    x.acts["auto-retry-chat-on"].cb();
+    await wait(20);
+    r.afterOn = ids(x.acts);
+    // Without Retry with a note in the Extras menu, there is none.
+    const y = boot({ showFloatingToggle: false, showExtrasActions: false });
+    y.handlers.GENERATION_STARTED({ chatId: "A", generationId: "a2" });
+    await wait(20);
+    r.notAsked = ids(y.acts);
+    // The floating button's menu holds it instead.
+    const z = boot({ showFloatingToggle: true, showExtrasActions: true });
+    z.handlers.GENERATION_STARTED({ chatId: "C", generationId: "c1" });
+    await wait(20);
+    r.floatExtras = ids(z.acts);
+    window.__menus = [];
+    window.__pick = "chat";
+    z.host.querySelector("button").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+    await wait(60);
+    r.menu1 = (window.__menus[0] && window.__menus[0].items || []).map((i) => i.label).filter(Boolean);
+    window.__pick = null;
+    z.host.querySelector("button").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+    await wait(60);
+    r.menu2 = (window.__menus[1] && window.__menus[1].items || []).map((i) => i.label).filter(Boolean);
+    return r;
+  });
+  check("no entry while no chat is open", out.noChat === "", out.noChat);
+  check("in a chat, the Extras menu offers to turn it off there", out.inChat === "auto-retry-chat-off" && out.label === "Turn Auto Retry off in this chat", out.inChat + " " + out.label);
+  check("its mark is not any other entry's", !!out.onMark && out.others.indexOf(out.onMark) < 0, out.onMark);
+  check("pressed, it offers to turn it back on", out.afterOff === "auto-retry-chat-on" && out.offLabel === "Turn Auto Retry on in this chat", out.afterOff + " " + out.offLabel);
+  check("with a line through the mark", !!out.offMark && out.offMark !== out.onMark && out.offMark.indexOf(out.onMark.replace(/<\/svg>$/, "")) === 0, out.offMark);
+  check("pressed again, it is back to the first", out.afterOn === "auto-retry-chat-off", out.afterOn);
+  check("not in the Extras menu unless asked for", out.notAsked === "", out.notAsked);
+  check("not in the Extras menu while the floating button is up", out.floatExtras === "", out.floatExtras);
+  check("the floating button's menu has Turn off in this chat", out.menu1.indexOf("Turn off in this chat") >= 0, out.menu1.join(" | "));
+  check("and, once picked, Turn on in this chat", out.menu2.indexOf("Turn on in this chat") >= 0, out.menu2.join(" | "));
+  check("no page errors", errors.length === 0, errors.join(" | "));
+  await page.close();
+}
+
 console.log("\nper-chat switch");
 {
   const page = await browser.newPage();
@@ -10535,8 +10623,8 @@ console.log("\nper-chat switch");
       noteShown, noteText, noteButtons, afterBack, menuBack, rowThere, saidBefore, saidAfter };
   });
   await page.close();
-  check("the hold menu keeps to the button's own business",
-    !out.menuOn.some((t) => /this chat/i.test(t)), out.menuOn);
+  check("the hold menu offers to turn it off in this chat",
+    out.menuOn.indexOf("Turn off in this chat") >= 0, out.menuOn);
   check("and still offers the way to the settings",
     out.menuOn.some((t) => /settings/i.test(t)), out.menuOn);
   // The ways in, then a line, then the one entry that takes the button away.
@@ -10567,8 +10655,8 @@ console.log("\nper-chat switch");
   check("and the row is the way back", out.afterBack.pressed === "true", out.afterBack);
   check("which takes it out of the list", !out.afterBack.stored.includes("A"), out.afterBack.stored);
   check("and puts the line away", !out.afterBack.noteShown, out.afterBack);
-  check("and the menu still stays out of it",
-    !out.menuBack.some((t) => /this chat/i.test(t)), out.menuBack);
+  check("and the menu follows the row",
+    out.menuBack.indexOf("Turn off in this chat") >= 0, out.menuBack);
   check("no console errors", errors.length === 0, errors);
 }
 

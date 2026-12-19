@@ -401,7 +401,12 @@ Every change to the panel or the page has to work on a phone and on a laptop.
   Refine's Refine the latest reply or Auto Foley's tab, carries the
   extension's own mark. An on/off entry shows the power sign, with a line
   through it while off. A floating button keeps the extension's mark, with
-  a line through it while off, since it has no label to say so.
+  a line through it while off, since it has no label to say so. The switch
+  for the chat on screen is a speech bubble with the power sign in it, with
+  a line through it while that chat is off: square in Auto Retry, round in
+  Auto Refine, and with sound waves beside it in Auto Foley. It is in the
+  Extras menu on the same terms as the extension's other entries there, and
+  in the floating button's menu.
 - Lumiverse's **UI Scale** zooms the whole page. A size read with
   `getBoundingClientRect` is in zoomed screen pixels, and a size written to a
   style is in CSS pixels. Convert before writing one back, as `cssHeight`

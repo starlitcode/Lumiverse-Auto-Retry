@@ -22,7 +22,7 @@ Open the settings and look at the top. Lumiverse may not have given it a permiss
 
 **How do I turn it off for one chat?**
 
-Open the settings. Under **Basics**, find the **This chat** row and press **Turn off here**. Every other chat keeps working. See [Turning it off in one chat](settings.md#turning-it-off-in-one-chat).
+Open the settings. Under **Basics**, find the **This chat** row and press **Turn off here**. Every other chat keeps working. The floating button's menu has the same switch, as **Turn off in this chat**. See [Turning it off in one chat](settings.md#turning-it-off-in-one-chat).
 
 **Why is Turn off here grayed out?**
 
