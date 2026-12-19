@@ -19758,8 +19758,10 @@ export function setup(ctx, opts) {
             });
             const copyBtn = btn("Copy", true);
             copyBtn.addEventListener("click", async () => {
-                if (!dArea.value.trim())
-                    dArea.value = buildDebugInfo(opts());
+                if (!dArea.value.trim()) {
+                    sayLine(dStatus, "Nothing to copy yet. Press Build preview first.", false, body);
+                    return;
+                }
                 const ok = await copyText(dArea.value);
                 if (ok)
                     sayLine(dStatus, "Copied. You can paste it into a bug report.", true, body);
@@ -19767,12 +19769,10 @@ export function setup(ctx, opts) {
                     sayLine(dStatus, "Could not copy here. Select the text and copy it by hand.", false, body);
             });
             // Expand opens the report in the big editor, as the other long boxes
-            // do, so a long report can be read and edited at full size. An empty
-            // box is built first, since there is nothing to read in it yet.
+            // do, so a long report can be read and edited at full size. It opens
+            // what the box holds, empty or not: only Build preview builds a report.
             const expandBtn = btn("Expand", false);
             expandBtn.addEventListener("click", () => {
-                if (!dArea.value.trim())
-                    dArea.value = buildDebugInfo(opts());
                 openExpandEditor("Debug info", dArea.value, (val) => {
                     dArea.value = val;
                 });
