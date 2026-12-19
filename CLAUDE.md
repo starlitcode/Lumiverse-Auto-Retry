@@ -392,6 +392,11 @@ Every change to the panel or the page has to work on a phone and on a laptop.
   counts. Say which was done.
 - Nothing may run off the side, overlap, or need sideways scrolling.
 - Tap targets on a phone are at least 32 pixels high.
+- A row of tabs never cuts a name short. When the names do not fit on
+  one line, as on a phone that draws text wider or in a narrow drawer,
+  `fitTabs` puts the tabs in two rows of equal columns, or more. Each
+  name is measured from its text, so a tab the row stretched does not
+  count as needing room.
 - Use hover where hover helps on a laptop, such as a highlight or a title on a
   button. Hover is only ever an extra. Phones have no hover, so everything a
   hover shows or does must also work with a click or a tap.

@@ -3216,9 +3216,9 @@ console.log("\nthe drawer panel on phone and desktop");
     check(name + ": the header's tabs and buttons stay inside it", out.headFits, out);
     check(name + ": nothing has to be scrolled sideways to reach", out.noSideScroll, out);
     check(name + ": the tabs stay a finger-sized target", out.tabH >= 30, out);
-    // 200px is the floor the panel can be dragged to, where something has to
-    // give. From a small phone up, every name fits.
-    if (drawerW >= 320) check(name + ": no tab name is cut short", out.cut.length === 0, out.cut);
+    // Down to 200px, the floor the panel can be dragged to, every name is
+    // whole: names that do not fit on one line go to a second row.
+    check(name + ": no tab name is cut short", out.cut.length === 0, out.cut);
     check(name + ": a long log line wraps instead of running off the edge", out.logWraps, out);
     check(name + ": Copy and Clear stay together", out.pairTogether, out);
     check(name + ": the status line still says what it is waiting for", /Retrying in/.test(out.text), out);

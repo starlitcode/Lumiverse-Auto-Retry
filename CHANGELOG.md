@@ -20,6 +20,7 @@ _2026-12-19_
 
 ### Fixed
 
+- **Tab names were cut short in a narrow panel.** The Log's tab names showed cut short with dots when the panel was narrow. When the names do not fit on one line, the tabs now go to two rows, with every name whole. Auto Refine and Auto Foley have the same fix. Reported by a Discord user.
 - **A part could jump as it opened near the bottom of the settings.** A part that opens with an arrow or a tick box could jump in one step at the end if the settings scrolled while it opened. It now keeps moving smoothly to its whole height. Auto Foley and Auto Refine have the same fix.
 - **Fixed again: a tapped tab or button sometimes did not go down.** 5.39.0 said this was fixed, but it missed one case. Just after an update or a long idle, a phone can take longer to draw each of its first frames than the whole press lasts, so the key was drawn up again before it was seen going down. The key now moves one drawn frame at a time: it goes down, holds and springs back over several frames, however slowly they come. Just after an update, the panel is also drawn again as your settings and the chat come in, and a key pressed in that moment was replaced under your finger with no press. The press now carries on to the new key in the same place.
 
