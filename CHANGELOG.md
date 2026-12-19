@@ -14,6 +14,7 @@ _2026-12-19_
 
 ### Fixed
 
+- **A light, quick tap did not show the button going down.** On a phone, a button or tab went down only when it was held a moment longer. It now goes down as soon as the finger touches it, and a touch that turns into a scroll lets it straight back up. Auto Refine and Auto Foley have the same fix.
 - **The buttons in the notice for a Lumiverse on main did not go down when tapped.** **Back**, **Play**, **Next** and **Got it** now go down and spring back like the panel's buttons, and their light bottom edge goes away while they are down. Auto Refine and Auto Foley have the same fix.
 
 ---
