@@ -11317,16 +11317,20 @@ export function setup(ctx, opts) {
         ".chat{position:absolute;inset:8% 10% 8% 6%;display:flex;flex-direction:column;gap:7%}" +
         ".chat i{display:block;height:5%;border-radius:4px;background:rgba(255,255,255,.08)}" +
         ".chat i:nth-child(2){width:70%}.chat i:nth-child(3){width:85%}.chat i:nth-child(4){width:50%}" +
-        ".edge{position:absolute;right:0;top:44%;width:3%;height:12%;border-radius:6px 0 0 6px;background:var(--lumiverse-primary,#9b87f3);opacity:.85}" +
-        ".phone .edge{width:6%;height:8%}" +
-        ".drawer{position:absolute;top:0;right:0;bottom:0;width:36%;display:flex;background:#171a2c;border-left:1px solid rgba(255,255,255,.1);transform:translateX(102%)}" +
-        ".phone .drawer{width:100%;flex-direction:column;border-left:0}" +
+        // The sparkle tab hangs off the drawer's outer edge, as in Lumiverse, so
+        // it slides out with the drawer and stays in sight once it is open. On a
+        // phone the open drawer leaves the tab's width of the screen free.
+        ".drawer{position:absolute;top:0;right:0;bottom:0;width:36%;display:flex;background:#171a2c;border-left:1px solid rgba(255,255,255,.1);transform:translateX(calc(100% + 1px))}" +
+        ".phone .drawer{width:94%;flex-direction:column}" +
+        ".edge{position:absolute;right:100%;top:44%;width:8.4%;height:12%;border-radius:6px 0 0 6px;background:var(--lumiverse-primary,#9b87f3);opacity:.85}" +
+        ".phone .edge{width:8.5%;height:9%}" +
+        ".edge{display:flex;align-items:center;justify-content:center}.edge svg{width:78%;fill:#fff}" +
         ".rail{width:16%;display:flex;flex-direction:column;align-items:center;gap:5%;padding:8% 0;background:#11131f}" +
         ".phone .rail{width:100%;height:8%;flex-direction:row;gap:6%;padding:0 6%}" +
         ".rail b{display:block;width:56%;aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.12)}" +
         ".phone .rail b{width:auto;height:50%}" +
-        ".gear{margin-top:auto;width:60%;aspect-ratio:1;border-radius:50%;border:2px solid rgba(255,255,255,.6);position:relative}" +
-        ".gear::after{content:'';position:absolute;inset:30%;border-radius:50%;background:rgba(255,255,255,.6)}" +
+        ".gear{margin-top:auto;width:60%;aspect-ratio:1;display:flex;color:rgba(255,255,255,.75)}" +
+        ".gear svg{width:100%;height:100%;fill:currentColor}" +
         ".phone .gear{margin:0 0 0 auto;width:auto;height:52%}" +
         ".dlines{flex:1;display:flex;flex-direction:column;gap:6%;padding:10% 8%}" +
         ".dlines i{display:block;height:6%;border-radius:3px;background:rgba(255,255,255,.07)}" +
@@ -11347,13 +11351,20 @@ export function setup(ctx, opts) {
         ".btns{display:flex;flex-wrap:wrap;gap:4px}" +
         ".btns span{padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.08);white-space:nowrap}" +
         ".btns .sw{background:var(--lumiverse-primary-020,rgba(147,112,219,.25));border:1px solid var(--lumiverse-primary-050,rgba(147,112,219,.5))}" +
-        ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);padding:4px 10px;border-radius:999px;background:#2a2340;white-space:nowrap;opacity:0}" +
+        ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#2a2340;white-space:nowrap;opacity:0}" +
+        // Small line icons on what each step ends on: the restart, and the
+        // branch once it says staging.
+        ".restart svg,.row .vs svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}" +
+        ".row .vs svg{vertical-align:-.3em;margin-right:3px}" +
         ".dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 3px rgba(0,0,0,.35);left:70%;top:70%;opacity:0;pointer-events:none;z-index:2}" +
         // The arrow's tip is its top corner, so it is turned around that point
         // and placed with it on the target.
         ".computer .dot{width:0;height:0;margin:0 0 0 -7px;border-radius:0;background:none;box-shadow:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform-origin:50% 0;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}" +
         ".dot.tap::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid rgba(255,255,255,.85);animation:lvsg-tap .6s ease-out both}" +
         ".computer .dot.tap::after{left:0;top:0;margin:-13px 0 0 -13px}" +
+        // Near the right edge the arrow leans the other way, so its body stays
+        // on the screen.
+        ".computer .dot.flip{transform:rotate(30deg)}" +
         "@keyframes lvsg-tap{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}" +
         // Where things are at each step. What a tap does comes once the pointer
         // has reached it.
@@ -11455,12 +11466,12 @@ export function setup(ctx, opts) {
                     '<p class="warn" role="alert"></p>' +
                     "<p>You can keep using it on main. To switch, the server owner does this:</p>" +
                     '<div class="seg" role="group" aria-label="Steps for"><button type="button" data-dev="phone">On a phone</button><button type="button" data-dev="computer">On a computer</button></div>' +
-                    '<div class="film" aria-hidden="true"><div class="chat"><i></i><i></i><i></i><i></i></div><div class="edge"></div>' +
-                    '<div class="drawer"><div class="rail"><b></b><b></b><b></b><span class="gear"></span></div><div class="dlines"><i></i><i></i><i></i></div></div>' +
+                    '<div class="film" aria-hidden="true"><div class="chat"><i></i><i></i><i></i><i></i></div>' +
+                    '<div class="drawer"><div class="edge"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg></div><div class="rail"><b></b><b></b><b></b><span class="gear"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M20.03 9.54 L22.72 9.53 L22.72 14.47 L20.03 14.46 L19.42 15.94 L21.33 17.83 L17.83 21.33 L15.94 19.42 L14.46 20.03 L14.47 22.72 L9.53 22.72 L9.54 20.03 L8.06 19.42 L6.17 21.33 L2.67 17.83 L4.58 15.94 L3.97 14.46 L1.28 14.47 L1.28 9.53 L3.97 9.54 L4.58 8.06 L2.67 6.17 L6.17 2.67 L8.06 4.58 L9.54 3.97 L9.53 1.28 L14.47 1.28 L14.46 3.97 L15.94 4.58 L17.83 2.67 L21.33 6.17 L19.42 8.06ZM15.4 12A3.4 3.4 0 1 0 8.6 12A3.4 3.4 0 1 0 15.4 12Z"/></svg></span></div><div class="dlines"><i></i><i></i><i></i></div></div>' +
                     '<div class="win"><div class="side"><div class="tabtrack"><span>Account</span><span>Display</span><span>Chat</span><span>Extensions</span><span>Guided Gen</span><span>Quick Replies</span><span>Web Search</span><span>Embeddings</span><span>Memory Cortex</span><span>Notifications</span><span>Voice</span><span>MCP Servers</span><span>Advanced</span><span>Data</span><span>Diagnostics</span><span class="op">Operator</span></div></div>' +
-                    '<div class="pane"><div class="rows"><div class="row"><span>Branch</span><em class="val"><span class="vm">main</span><span class="vs">staging</span></em></div><div class="row ipc"><span>Runner IPC</span><em>Connected</em></div>' +
+                    '<div class="pane"><div class="rows"><div class="row"><span>Branch</span><em class="val"><span class="vm">main</span><span class="vs"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>staging</span></em></div><div class="row ipc"><span>Runner IPC</span><em>Connected</em></div>' +
                     '<div class="sct">Server Controls</div><div class="btns"><span>Check for Updates</span><span class="sw">Switch to staging</span><span>Restart Server</span></div></div></div></div>' +
-                    '<div class="restart">The server restarts...</div><div class="dot"></div></div>' +
+                    '<div class="restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5"/></svg>The server restarts...</div><div class="dot"></div></div>' +
                     '<div class="ctl"><button type="button" data-go="back">Back</button><button type="button" data-go="play">Play</button><button type="button" data-go="next">Next</button></div>' +
                     '<ol class="steps"></ol>' +
                     '<p class="muted">Only the server owner can switch. If someone else runs your Lumiverse, send them these steps. This window shows once.</p>' +
@@ -11495,7 +11506,12 @@ export function setup(ctx, opts) {
                 // Measured on the screen, which Lumiverse's UI Scale zooms, and
                 // written in the film's own pixels.
                 const z = fr.width / (film.offsetWidth || fr.width) || 1;
-                dot.style.left = (r.left + r.width / 2 - fr.left) / z + "px";
+                const w = film.offsetWidth || fr.width / z;
+                const x = (r.left + r.width / 2 - fr.left) / z;
+                // The arrow leans away from a target near the right edge, and the
+                // round finger stays whole inside the screen.
+                dot.classList.toggle("flip", w - x < 24);
+                dot.style.left = (dev === "phone" ? Math.min(Math.max(x, 11), w - 11) : x) + "px";
                 dot.style.top = (r.top + r.height / 2 - fr.top) / z + "px";
             };
             const draw = () => {
