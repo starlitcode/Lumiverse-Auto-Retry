@@ -768,14 +768,32 @@ console.log("\nDebug info opens in the full-size editor");
       if (touch) check(label + ": each tick row is at least 32 pixels high", shape.tickRow >= 31.5 && shape.tickRow < 100, String(shape.tickRow));
       if (touch) check(label + ": Expand is at least 32 pixels high to tap", !!row && row.h >= 31.5, JSON.stringify(row));
       if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/retry-debug-expand-" + label + ".png" });
-      await page.evaluate(() => {
-        const body = document.querySelector("#modal [data-ar-debug]").parentElement;
-        [...body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Expand").click();
-      });
+      // Only Build preview builds a report. Copy on an empty box says so,
+      // and Expand opens the box as it is.
+      const debugPress = (name) =>
+        page.evaluate((n) => {
+          const body = document.querySelector("#modal [data-ar-debug]").parentElement;
+          [...body.querySelectorAll("button")].find((b) => b.textContent.trim() === n).click();
+        }, name);
+      await debugPress("Copy");
+      await page.waitForTimeout(300);
+      const emptyCopy = await page.evaluate(() => ({
+        box: document.querySelector("#modal [data-ar-debug]").value,
+        said: document.querySelector("#modal [data-ar-debug]").parentElement.textContent,
+      }));
+      check(label + ": Copy on an empty box builds nothing and says to build first", emptyCopy.box === "" && emptyCopy.said.includes("Nothing to copy yet. Press Build preview first."), emptyCopy.box.slice(0, 80));
+      await debugPress("Expand");
+      await page.waitForTimeout(400);
+      const emptyBig = await page.locator("[data-ar-shade] textarea").inputValue().catch(() => null);
+      check(label + ": Expand on an empty box opens it empty, with nothing built", emptyBig === "", String(emptyBig));
+      await page.locator('[data-ar-shade] button:has-text("Cancel")').click();
+      await page.waitForTimeout(500);
+      await debugPress("Build preview");
+      await debugPress("Expand");
       await page.waitForTimeout(400);
       const big = page.locator("[data-ar-shade] textarea");
       const opened = await big.inputValue().catch(() => "");
-      check(label + ": an empty report is built first, then shown in the full-size editor", /Auto Retry v[\d.]+ debug info/.test(opened), opened.slice(0, 80));
+      check(label + ": after Build preview, Expand shows the report in the full-size editor", /Auto Retry v[\d.]+ debug info/.test(opened), opened.slice(0, 80));
       if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/retry-debug-big-" + label + ".png" });
       await big.fill("Auto Retry debug info, with one line taken out");
       await page.locator('[data-ar-shade] button:has-text("Done")').click();

@@ -403,8 +403,8 @@ Every change to the panel or the page has to work on a phone and on a laptop.
   **Expand** and **Copy** in one row, with Copy as the main button. Then the
   report in a box of 8 lines that can be edited, kept when the panel is
   drawn again. Then a line that says how a press went, including a copy
-  that failed. Expand and Copy build the report first when the box is
-  empty.
+  that failed. Only Build preview builds the report: Expand opens the
+  box as it is, even empty, and Copy on an empty box says to build first.
 - The Log has its Copy and clear buttons at its top. **Show in the Log**
   is a fold in Auto Refine and Auto Foley, and settings in Auto Retry.
 - Every dropdown has the drawn arrow: a small rotated square with two
