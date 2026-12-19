@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.1
+
+_2026-12-19_
+
+### Fixed
+
+- **The buttons in the notice for a Lumiverse on main did not go down when tapped.** **Back**, **Play**, **Next** and **Got it** now go down and spring back like the panel's buttons. Auto Refine and Auto Foley have the same fix.
+
+---
+
 ## 5.41.0
 
 _2026-12-19_
