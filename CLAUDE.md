@@ -451,6 +451,10 @@ Every change to the panel or the page has to work on a phone and on a laptop.
 Motion stays calm: nothing flashes, and nothing moves busily. The rules below
 are the defaults. An effect the owner asks for overrides them.
 
+- The dim behind a pop-up or a big editor fades its color, never its
+  opacity, and its blur is on a layer of its own (`::before`) that grows
+  from nothing at the same pace. While a box's opacity moves, Chrome draws
+  it as a layer of its own, and a blur in it comes on all at once at the end.
 - Fades and slides come first. Anything that appears or goes, such as
   a pop-up, a card, an editor, a notice or a description, fades in and out
   and slides a little. It never grows or zooms.
