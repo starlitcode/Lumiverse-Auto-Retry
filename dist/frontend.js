@@ -11395,51 +11395,52 @@ export function setup(ctx, opts) {
         // Operator near the end of them. Everything in it is a box, moved by the
         // step the screen is on: on1 to on6 says the step, and at1 to at6 every
         // step reached.
-        // It is drawn dark with light words in light and dark themes alike, as
-        // a picture of the screen, so its words never take the theme's dark text.
-        ".film{position:relative;margin:0 auto 10px;border-radius:12px;overflow:hidden;background:#0d0f1c;color:#e4e4ef;border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));user-select:none;font-size:clamp(7px,1.5vw,11px)}" +
+        // It takes the theme's own colors, so in a light or a dark theme it
+        // looks like the reader's own Lumiverse. Every color in it comes from
+        // the --d- values set on the film.
+        ".film{position:relative;margin:0 auto 10px;border-radius:12px;overflow:hidden;--d-bg:var(--lumiverse-bg-deep,#0d0f1c);--d-panel:var(--lumiverse-bg,#171a2c);--d-win:var(--lumiverse-bg-elevated,#1b1d30);--d-ink:var(--lumiverse-text,#e4e4ef);--d-muted:var(--lumiverse-text-muted,rgba(235,235,245,.6));--d-fill:color-mix(in srgb,var(--d-ink) 8%,transparent);--d-line:color-mix(in srgb,var(--d-ink) 13%,transparent);--d-warn:color-mix(in srgb,var(--lumiverse-warning,#f59e0b) 45%,var(--d-ink));--d-ok:color-mix(in srgb,var(--lumiverse-success,#22c55e) 45%,var(--d-ink));background:var(--d-bg);color:var(--d-ink);border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));user-select:none;font-size:clamp(7px,1.5vw,11px)}" +
         ".film.computer{width:100%;aspect-ratio:16/10}" +
         ".film.phone{width:min(200px,62%);aspect-ratio:9/16;font-size:8.5px}" +
         ".film.snap *{transition:none!important}" +
         ".film *{transition:transform .5s cubic-bezier(.2,.8,.3,1),opacity .4s ease,background-color .4s ease,box-shadow .4s ease,left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1)}" +
         ".chat{position:absolute;inset:8% 10% 8% 6%;display:flex;flex-direction:column;gap:7%}" +
-        ".chat i{display:block;height:5%;border-radius:4px;background:rgba(255,255,255,.08)}" +
+        ".chat i{display:block;height:5%;border-radius:4px;background:var(--d-fill)}" +
         ".chat i:nth-child(2){width:70%}.chat i:nth-child(3){width:85%}.chat i:nth-child(4){width:50%}" +
         // The sparkle tab hangs off the drawer's outer edge, as in Lumiverse, so
         // it slides out with the drawer and stays in sight once it is open. On a
         // phone the open drawer leaves the tab's width of the screen free.
-        ".drawer{position:absolute;top:0;right:0;bottom:0;width:36%;display:flex;background:#171a2c;border-left:1px solid rgba(255,255,255,.1);transform:translateX(calc(100% + 1px))}" +
+        ".drawer{position:absolute;top:0;right:0;bottom:0;width:36%;display:flex;background:var(--d-panel);border-left:1px solid var(--d-line);transform:translateX(calc(100% + 1px))}" +
         ".phone .drawer{width:94%;flex-direction:column}" +
         ".edge{position:absolute;right:100%;top:44%;width:8.4%;height:12%;border-radius:6px 0 0 6px;background:var(--lumiverse-primary,#9b87f3);opacity:.85}" +
         ".phone .edge{width:8.5%;height:9%}" +
         ".edge{display:flex;align-items:center;justify-content:center}.edge svg{width:78%;fill:#fff}" +
-        ".rail{width:16%;display:flex;flex-direction:column;align-items:center;gap:5%;padding:8% 0;background:#11131f}" +
+        ".rail{width:16%;display:flex;flex-direction:column;align-items:center;gap:5%;padding:8% 0;background:color-mix(in srgb,var(--d-ink) 5%,var(--d-bg))}" +
         ".phone .rail{width:100%;height:8%;flex-direction:row;gap:6%;padding:0 6%}" +
-        ".rail b{display:block;width:56%;aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.12)}" +
+        ".rail b{display:block;width:56%;aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--d-ink) 14%,transparent)}" +
         ".phone .rail b{width:auto;height:50%}" +
-        ".gear{margin-top:auto;width:60%;aspect-ratio:1;display:flex;color:rgba(255,255,255,.75)}" +
+        ".gear{margin-top:auto;width:60%;aspect-ratio:1;display:flex;color:var(--d-muted)}" +
         ".gear svg{width:100%;height:100%;fill:currentColor}" +
         ".phone .gear{margin:0 0 0 auto;width:auto;height:52%}" +
         ".dlines{flex:1;display:flex;flex-direction:column;gap:6%;padding:10% 8%}" +
-        ".dlines i{display:block;height:6%;border-radius:3px;background:rgba(255,255,255,.07)}" +
-        ".win{position:absolute;display:flex;background:#1b1d30;border:1px solid rgba(255,255,255,.14);border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(6px)}" +
+        ".dlines i{display:block;height:6%;border-radius:3px;background:var(--d-fill)}" +
+        ".win{position:absolute;display:flex;background:var(--d-win);border:1px solid var(--d-line);border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(6px)}" +
         ".computer .win{left:8%;right:8%;top:8%;bottom:8%}" +
         ".phone .win{left:4%;right:4%;top:5%;bottom:5%;flex-direction:column}" +
-        ".side{position:relative;flex:none;width:26%;overflow:hidden;container-type:size;background:rgba(147,112,219,.07);border-right:1px solid rgba(255,255,255,.08)}" +
-        ".phone .side{width:auto;height:9%;border-right:0;border-bottom:1px solid rgba(255,255,255,.08);container-type:size}" +
+        ".side{position:relative;flex:none;width:26%;overflow:hidden;container-type:size;background:var(--lumiverse-primary-010,rgba(147,112,219,.07));border-right:1px solid var(--d-line)}" +
+        ".phone .side{width:auto;height:9%;border-right:0;border-bottom:1px solid var(--d-line);container-type:size}" +
         ".tabtrack{display:flex;flex-direction:column;gap:1px;padding:4px}" +
         ".phone .tabtrack{flex-direction:row;padding:0 4px;height:100%;align-items:center;width:max-content}" +
-        ".tabtrack span{display:block;flex:none;padding:2px 5px;border-radius:4px;white-space:nowrap;color:rgba(235,235,245,.6)}" +
+        ".tabtrack span{display:block;flex:none;padding:2px 5px;border-radius:4px;white-space:nowrap;color:var(--d-muted)}" +
         ".pane{flex:1;position:relative}" +
         ".rows{position:absolute;inset:7% 6% auto 6%;display:flex;flex-direction:column;gap:6px;opacity:0;transform:translateY(4px)}" +
-        ".row{display:flex;justify-content:space-between;gap:6px;padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.05)}" +
-        ".row em{font-style:normal;color:#fbbf6a}" +
-        ".row.ipc em{color:#86efac}" +
-        ".sct{margin-top:4px;color:rgba(235,235,245,.6);letter-spacing:.02em}" +
+        ".row{display:flex;justify-content:space-between;gap:6px;padding:3px 6px;border-radius:5px;background:var(--d-fill)}" +
+        ".row em{font-style:normal;color:var(--d-warn)}" +
+        ".row.ipc em{color:var(--d-ok)}" +
+        ".sct{margin-top:4px;color:var(--d-muted);letter-spacing:.02em}" +
         ".btns{display:flex;flex-wrap:wrap;gap:4px}" +
-        ".btns span{padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.08);white-space:nowrap}" +
+        ".btns span{padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--d-ink) 10%,transparent);white-space:nowrap}" +
         ".btns .sw{background:var(--lumiverse-primary-020,rgba(147,112,219,.25));border:1px solid var(--lumiverse-primary-050,rgba(147,112,219,.5))}" +
-        ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#2a2340;white-space:nowrap;opacity:0}" +
+        ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--d-win);border:1px solid var(--d-line);white-space:nowrap;opacity:0}" +
         // Small line icons on what each step ends on: the restart, and the
         // branch once it says staging.
         ".restart svg,.row .vs svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}" +
@@ -11447,8 +11448,8 @@ export function setup(ctx, opts) {
         ".dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 3px rgba(0,0,0,.35);left:70%;top:70%;opacity:0;pointer-events:none;z-index:2}" +
         // The arrow's tip is its top corner, so it is turned around that point
         // and placed with it on the target.
-        ".computer .dot{width:0;height:0;margin:0 0 0 -7px;border-radius:0;background:none;box-shadow:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform-origin:50% 0;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}" +
-        ".dot.tap::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(255,255,255,.85);animation:lvsg-tap .6s ease-out both}" +
+        ".computer .dot{width:0;height:0;margin:0 0 0 -7px;border-radius:0;background:none;box-shadow:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid var(--d-ink);transform-origin:50% 0;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}" +
+        ".dot.tap::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,var(--d-ink) 85%,transparent);animation:lvsg-tap .6s ease-out both}" +
         ".computer .dot.tap::after{left:0;top:0;margin:-13px 0 0 -13px}" +
         // Near the right edge the arrow leans the other way, so its body stays
         // on the screen.
@@ -11461,14 +11462,14 @@ export function setup(ctx, opts) {
         ".film.at3 .rows{opacity:1;transform:none}" +
         ".film.computer.at3 .tabtrack{transform:translateY(min(0px,calc(-100% + 100cqh)))}" +
         ".film.phone.at3 .tabtrack{transform:translateX(min(0px,calc(-100% + 100cqw)))}" +
-        ".film.computer.at3 .tabtrack .op{background:var(--lumiverse-primary-020,rgba(147,112,219,.3));color:#fff}" +
-        ".film.phone.at3 .tabtrack .op{box-shadow:inset 0 -2px 0 var(--lumiverse-primary,#9b87f3);border-radius:4px 4px 0 0;color:#fff}" +
-        ".film.on4 .row{box-shadow:0 0 0 2px #fbbf6a}" +
-        ".film.on4 .row.ipc{box-shadow:0 0 0 2px #86efac}" +
-        ".film.on5 .btns .sw{box-shadow:0 0 0 2px #fff}" +
+        ".film.computer.at3 .tabtrack .op{background:var(--lumiverse-primary-020,rgba(147,112,219,.3));color:var(--d-ink)}" +
+        ".film.phone.at3 .tabtrack .op{box-shadow:inset 0 -2px 0 var(--lumiverse-primary,#9b87f3);border-radius:4px 4px 0 0;color:var(--d-ink)}" +
+        ".film.on4 .row{box-shadow:0 0 0 2px var(--d-warn)}" +
+        ".film.on4 .row.ipc{box-shadow:0 0 0 2px var(--d-ok)}" +
+        ".film.on5 .btns .sw{box-shadow:0 0 0 2px var(--d-ink)}" +
         ".film.at5 .restart{opacity:1;transform:translate(-50%,0)}" +
         ".film.at6 .restart{opacity:0}" +
-        ".film.at6 .row em.val{color:#86efac}" +
+        ".film.at6 .row em.val{color:var(--d-ok)}" +
         // On step 3 the tabs scroll first, then Operator is tapped.
         ".film.on1 .drawer,.film.on2 .win,.film.on5 .restart{transition-delay:.95s}" +
         ".film.on3 .rows,.film.on3 .tabtrack .op{transition-delay:1.55s}" +

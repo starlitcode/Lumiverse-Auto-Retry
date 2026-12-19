@@ -58,17 +58,18 @@ Two skills are available. Load them before starting work.
   steps to switch, for a phone or a computer, and a small drawn screen that
   acts them out. In that drawing, what a step points at, such as the sparkle
   tab, the gear and Switch to staging, is drawn with detail, and the rest
-  stays plain boxes. The sparkle tab hangs off the drawer, as in Lumiverse,
-  so it stays in sight once the drawer is open. The pointer is aimed by
-  measuring its target. It warns and never stops the extension. The branch
-  comes from the backend (`lumiverse_branch`, `spindle.version.getBranch`).
-  Lumiverse Desktop and the Android app with its own server are not told,
-  since they cannot switch. Its read mark, `stagingSeen`, follows the
-  account. The window is shared with other extensions through the
-  `data-lv-staging-guide` marker and the `.others` line in its open shadow
-  root, so keep both. The code is the same in all three extensions: a change
-  goes into all of them. The idea and the shared window are from Mousepad's
-  Lumiverse update guard, credited in the README.
+  stays plain boxes. Its colors come from the theme, so it is light in a
+  light theme and dark in a dark one. The sparkle tab hangs off the drawer,
+  as in Lumiverse, so it stays in sight once the drawer is open. The pointer
+  is aimed by measuring its target. It warns and never stops the extension.
+  The branch comes from the backend (`lumiverse_branch`,
+  `spindle.version.getBranch`). Lumiverse Desktop and the Android app with
+  its own server are not told, since they cannot switch. Its read mark,
+  `stagingSeen`, follows the account. The window is shared with other
+  extensions through the `data-lv-staging-guide` marker and the `.others`
+  line in its open shadow root, so keep both. The code is the same in all
+  three extensions: a change goes into all of them. The idea and the shared
+  window are from Mousepad's Lumiverse update guard, credited in the README.
 - `src/` is the source. `dist/` is committed, readable, and is what Lumiverse
   loads. `bun run build` makes `dist` from `src`, and both go in the same commit.
   Never edit `dist` by hand.
