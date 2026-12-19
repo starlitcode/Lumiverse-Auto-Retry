@@ -11103,6 +11103,7 @@ export function setup(ctx: Ctx, opts?: any) {
     ".film{position:relative;margin:0 auto 10px;border-radius:12px;overflow:hidden;background:#0d0f1c;border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));user-select:none;font-size:clamp(7px,1.5vw,11px)}" +
     ".film.computer{width:100%;aspect-ratio:16/10}" +
     ".film.phone{width:min(200px,62%);aspect-ratio:9/16;font-size:8.5px}" +
+    ".film.snap *{transition:none!important}" +
     ".film *{transition:transform .5s cubic-bezier(.2,.8,.3,1),opacity .4s ease,background-color .4s ease,box-shadow .4s ease,left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1)}" +
     ".chat{position:absolute;inset:8% 10% 8% 6%;display:flex;flex-direction:column;gap:7%}" +
     ".chat i{display:block;height:5%;border-radius:4px;background:rgba(255,255,255,.08)}" +
@@ -11306,8 +11307,22 @@ export function setup(ctx: Ctx, opts?: any) {
         dot.style.left = (dev === "phone" ? Math.min(Math.max(x, 11), w - 11) : x) + "px";
         dot.style.top = (r.top + r.height / 2 - fr.top) / z + "px";
       };
+      // The step and device the drawing last showed.
+      let drawn = -1;
+      let drawnDev = "";
       const draw = () => {
         const steps = STAGING_STEPS[dev];
+        // Going back, jumping ahead or changing device puts the drawing at
+        // once where it was before this step, so the step plays from its
+        // start: going back to step 1 closes the drawer, then the tap opens
+        // it again. Going on one step keeps moving smoothly.
+        if (step !== drawn + 1 || dev !== drawnDev) {
+          film.className = "film " + dev + " snap";
+          for (let i = 1; i < step; i++) film.classList.add("at" + i);
+          void film.offsetWidth;
+        }
+        drawn = step;
+        drawnDev = dev;
         film.className = "film " + dev;
         for (let i = 1; i <= step; i++) film.classList.add("at" + i);
         if (step) film.classList.add("on" + step);
