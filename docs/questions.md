@@ -6,7 +6,7 @@ Please read this page before you ask for help. Each answer is short, and links t
 
 **Which version of Lumiverse do I need?**
 
-The `staging` version. Lumiverse comes in two versions: `staging` gets fixes and new features first, and `main` gets them later. Auto Retry is built and tested on `staging`. You can still use it on `main`, at your own risk. Some parts may not work and some settings may be missing there, and I cannot help with a problem that comes from something `main` does not have yet. See [Install](../README.md#install).
+The `staging` version. Lumiverse comes in two versions: `staging` gets fixes and new features first, and `main` gets them later. Auto Retry is built and tested on `staging`. You can still use it on `main`, at your own risk. Some parts may not work and some settings may be missing there, and I cannot help with a problem that comes from something `main` does not have yet. On `main`, a window shows once with the steps to switch, for a phone or a computer. See [Install](../README.md#install).
 
 **Where are the settings?**
 

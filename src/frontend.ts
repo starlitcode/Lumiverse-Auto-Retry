@@ -62,6 +62,8 @@ const BUILT_IN_SEEN_KEY = "lv-auto-retry:built-in-seen:v1";
 // key for the same two reasons, and separate from the one above so saying got it
 // to a line about a number never marks the note sets as seen too.
 const MOVED_SEEN_KEY = "lv-auto-retry:moved-seen:v1";
+// "1" once the notice for a Lumiverse on main has been read.
+const STAGING_SEEN_KEY = "lv-auto-retry:staging-seen:v1";
 // The settings search field. It needs an id because the browser's own clear
 // button inside it can only be reached from a stylesheet, not inline.
 const SEARCH_ID = "__lvRetrySearch";
@@ -10986,8 +10988,375 @@ export function setup(ctx: Ctx, opts?: any) {
       chatsOff: chatsOff.filter((c) => !cardless.has(c)),
       builtInSeen: readKey(BUILT_IN_SEEN_KEY),
       movedSeen: readKey(MOVED_SEEN_KEY),
+      stagingSeen: readKey(STAGING_SEEN_KEY),
     };
   }
+  // ---- the notice for a Lumiverse on main ----
+  // The extension is built and tested on Lumiverse's staging version. On a
+  // server running main it still starts, and the server owner is told once,
+  // in a window, how to switch. The window is shared with other extensions
+  // that mark theirs with data-lv-staging-guide: whichever asks first opens
+  // it, in an open shadow root, and the rest add their names to its .others
+  // line. Its "Got it", its X and a tap outside all count as read, and the
+  // mark follows the account. The Android app with its own server, and
+  // Lumiverse Desktop, cannot switch branch, so they are not told.
+  //
+  // The window shows the steps for a phone or for a computer, picked by the
+  // screen, with a switch for the other one, since the server owner may use
+  // a different device. A small drawn screen acts out each step while the
+  // step is lit in the list. It moves one step at a time, with Back and Next,
+  // and with Reduce motion on it waits for Next.
+  const STAGING_STEPS: Record<string, string[]> = {
+    phone: [
+      "Tap the sparkle tab at the edge of the screen to open the drawer.",
+      "Tap the gear at the right end of the drawer's top row. Settings opens.",
+      "Swipe the row of Settings tabs to the left, to near the end, then tap <b>Operator</b>.",
+      "Check that <b>Branch</b> says <b>main</b> and <b>Runner IPC</b> says <b>Connected</b>.",
+      "Under <b>Server Controls</b>, tap <b>Switch to staging</b>, then confirm. Save your work first: the server restarts for everyone.",
+      "Once Lumiverse is back, <b>Branch</b> says <b>staging</b>.",
+    ],
+    computer: [
+      "Click the sparkle tab at the edge of the screen to open the drawer. It is on the right unless you moved it.",
+      "Click the gear at the bottom of the drawer's side bar. Settings opens.",
+      "In the list of Settings tabs on the left, scroll down to near the end and click <b>Operator</b>.",
+      "Check that <b>Branch</b> says <b>main</b> and <b>Runner IPC</b> says <b>Connected</b>.",
+      "Under <b>Server Controls</b>, click <b>Switch to staging</b>, then confirm. Save your work first: the server restarts for everyone.",
+      "Once Lumiverse is back, <b>Branch</b> says <b>staging</b>.",
+    ],
+  };
+  // How long each step is shown while it plays, in milliseconds.
+  const STAGING_STEP_MS = 2800;
+  const STAGING_CSS =
+    ":host{display:block;color:var(--lumiverse-text,#ebebf5);font:14px/1.55 var(--lumiverse-font-family,system-ui)}" +
+    "*{box-sizing:border-box}" +
+    "p{margin:0 0 10px}" +
+    ".others{margin:0 0 10px;color:var(--lumiverse-text-muted,rgba(235,235,245,.7));overflow-wrap:anywhere}" +
+    ".others b{color:var(--lumiverse-text,#ebebf5)}" +
+    ".others b+b::before{content:', ';font-weight:400}" +
+    ".warn{padding:10px 12px;border-radius:var(--lumiverse-radius,8px);border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.1)}" +
+    ".muted{color:var(--lumiverse-text-muted,rgba(235,235,245,.7))}" +
+    ".seg{display:flex;gap:4px;margin:0 0 10px;padding:3px;border-radius:999px;background:var(--lumiverse-fill-subtle,rgba(255,255,255,.06));width:max-content;max-width:100%}" +
+    ".seg button{min-height:30px;padding:4px 14px;border-radius:999px;border:0;background:transparent;box-shadow:none;font-weight:500;color:var(--lumiverse-text-muted,rgba(235,235,245,.7))}" +
+    ".seg button[aria-pressed=true]{background:var(--lumiverse-primary-020,rgba(147,112,219,.2));color:var(--lumiverse-text,#ebebf5)}" +
+    // The drawn screen, laid out as Lumiverse is: the drawer opens from its
+    // tab at the edge, its gear opens Settings as a window of its own, with
+    // its tabs down the left on a computer and along the top on a phone, and
+    // Operator near the end of them. Everything in it is a box, moved by the
+    // step the screen is on: on1 to on6 says the step, and at1 to at6 every
+    // step reached.
+    ".film{position:relative;margin:0 auto 10px;border-radius:12px;overflow:hidden;background:#0d0f1c;border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));user-select:none;font-size:clamp(7px,1.5vw,11px)}" +
+    ".film.computer{width:100%;aspect-ratio:16/10}" +
+    ".film.phone{width:min(200px,62%);aspect-ratio:9/16;font-size:8.5px}" +
+    ".film *{transition:transform .5s cubic-bezier(.2,.8,.3,1),opacity .4s ease,background-color .4s ease,box-shadow .4s ease,left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1)}" +
+    ".chat{position:absolute;inset:8% 10% 8% 6%;display:flex;flex-direction:column;gap:7%}" +
+    ".chat i{display:block;height:5%;border-radius:4px;background:rgba(255,255,255,.08)}" +
+    ".chat i:nth-child(2){width:70%}.chat i:nth-child(3){width:85%}.chat i:nth-child(4){width:50%}" +
+    ".edge{position:absolute;right:0;top:44%;width:3%;height:12%;border-radius:6px 0 0 6px;background:var(--lumiverse-primary,#9b87f3);opacity:.85}" +
+    ".phone .edge{width:6%;height:8%}" +
+    ".drawer{position:absolute;top:0;right:0;bottom:0;width:36%;display:flex;background:#171a2c;border-left:1px solid rgba(255,255,255,.1);transform:translateX(102%)}" +
+    ".phone .drawer{width:100%;flex-direction:column;border-left:0}" +
+    ".rail{width:16%;display:flex;flex-direction:column;align-items:center;gap:5%;padding:8% 0;background:#11131f}" +
+    ".phone .rail{width:100%;height:8%;flex-direction:row;gap:6%;padding:0 6%}" +
+    ".rail b{display:block;width:56%;aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.12)}" +
+    ".phone .rail b{width:auto;height:50%}" +
+    ".gear{margin-top:auto;width:60%;aspect-ratio:1;border-radius:50%;border:2px solid rgba(255,255,255,.6);position:relative}" +
+    ".gear::after{content:'';position:absolute;inset:30%;border-radius:50%;background:rgba(255,255,255,.6)}" +
+    ".phone .gear{margin:0 0 0 auto;width:auto;height:52%}" +
+    ".dlines{flex:1;display:flex;flex-direction:column;gap:6%;padding:10% 8%}" +
+    ".dlines i{display:block;height:6%;border-radius:3px;background:rgba(255,255,255,.07)}" +
+    ".win{position:absolute;display:flex;background:#1b1d30;border:1px solid rgba(255,255,255,.14);border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(6px)}" +
+    ".computer .win{left:8%;right:8%;top:8%;bottom:8%}" +
+    ".phone .win{left:4%;right:4%;top:5%;bottom:5%;flex-direction:column}" +
+    ".side{position:relative;flex:none;width:26%;overflow:hidden;container-type:size;background:rgba(147,112,219,.07);border-right:1px solid rgba(255,255,255,.08)}" +
+    ".phone .side{width:auto;height:9%;border-right:0;border-bottom:1px solid rgba(255,255,255,.08);container-type:size}" +
+    ".tabtrack{display:flex;flex-direction:column;gap:1px;padding:4px}" +
+    ".phone .tabtrack{flex-direction:row;padding:0 4px;height:100%;align-items:center;width:max-content}" +
+    ".tabtrack span{display:block;flex:none;padding:2px 5px;border-radius:4px;white-space:nowrap;color:rgba(235,235,245,.6)}" +
+    ".pane{flex:1;position:relative}" +
+    ".rows{position:absolute;inset:7% 6% auto 6%;display:flex;flex-direction:column;gap:6px;opacity:0;transform:translateY(4px)}" +
+    ".row{display:flex;justify-content:space-between;gap:6px;padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.05)}" +
+    ".row em{font-style:normal;color:#fbbf6a}" +
+    ".row.ipc em{color:#86efac}" +
+    ".sct{margin-top:4px;color:rgba(235,235,245,.6);letter-spacing:.02em}" +
+    ".btns{display:flex;flex-wrap:wrap;gap:4px}" +
+    ".btns span{padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.08);white-space:nowrap}" +
+    ".btns .sw{background:var(--lumiverse-primary-020,rgba(147,112,219,.25));border:1px solid var(--lumiverse-primary-050,rgba(147,112,219,.5))}" +
+    ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);padding:4px 10px;border-radius:999px;background:#2a2340;white-space:nowrap;opacity:0}" +
+    ".dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 3px rgba(0,0,0,.35);left:70%;top:70%;opacity:0;pointer-events:none;z-index:2}" +
+    ".computer .dot{width:0;height:0;margin:0;border-radius:0;background:none;box-shadow:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}" +
+    ".dot.tap::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid rgba(255,255,255,.85);animation:lvsg-tap .6s ease-out both}" +
+    ".computer .dot.tap::after{left:0;top:0}" +
+    "@keyframes lvsg-tap{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}" +
+    // Where things are at each step. What a tap does comes once the pointer
+    // has reached it.
+    ".film.at1 .drawer{transform:none}" +
+    ".film.at2 .win{opacity:1;transform:none}" +
+    ".film.at3 .rows{opacity:1;transform:none}" +
+    ".film.computer.at3 .tabtrack{transform:translateY(calc(-100% + 100cqh))}" +
+    ".film.phone.at3 .tabtrack{transform:translateX(calc(-100% + 100cqw))}" +
+    ".film.computer.at3 .tabtrack .op{background:var(--lumiverse-primary-020,rgba(147,112,219,.3));color:#fff}" +
+    ".film.phone.at3 .tabtrack .op{box-shadow:inset 0 -2px 0 var(--lumiverse-primary,#9b87f3);border-radius:4px 4px 0 0;color:#fff}" +
+    ".film.on4 .row{box-shadow:0 0 0 2px #fbbf6a}" +
+    ".film.on4 .row.ipc{box-shadow:0 0 0 2px #86efac}" +
+    ".film.on5 .btns .sw{box-shadow:0 0 0 2px #fff}" +
+    ".film.at5 .restart{opacity:1;transform:translate(-50%,0)}" +
+    ".film.at6 .restart{opacity:0}" +
+    ".film.at6 .row em.val{color:#86efac}" +
+    ".film.on1 .drawer,.film.on2 .win,.film.on3 .rows,.film.on3 .tabtrack,.film.on3 .tabtrack .op,.film.on5 .restart{transition-delay:.75s}" +
+    ".row .vs,.film.at6 .row .vm{display:none}" +
+    ".film.at6 .row .vs{display:inline}" +
+    ".film .dot{opacity:1}" +
+    ".film.on6 .dot{opacity:0}" +
+    ".computer.on1 .dot{left:98%;top:48%}.phone.on1 .dot{left:96%;top:48%}" +
+    ".computer.on2 .dot{left:68.5%;top:88%}.phone.on2 .dot{left:88%;top:4%}" +
+    ".computer.on3 .dot{left:16%;top:84%}.phone.on3 .dot{left:82%;top:9.5%}" +
+    ".computer.on4 .dot{left:86%;top:22%}.phone.on4 .dot{left:86%;top:20%}" +
+    ".computer.on5 .dot{left:56%;top:48%}.phone.on5 .dot{left:52%;top:38%}" +
+    ".steps{margin:0 0 10px;padding-left:22px}" +
+    ".steps li{margin:0 0 6px;padding:2px 4px 2px 2px;border-radius:6px;cursor:pointer;color:var(--lumiverse-text-muted,rgba(235,235,245,.7));transition:background-color .3s ease,color .3s ease}" +
+    ".steps li.now{color:var(--lumiverse-text,#ebebf5);background:var(--lumiverse-primary-010,rgba(147,112,219,.12))}" +
+    ".ctl{display:flex;justify-content:center;gap:6px;margin:0 0 10px}" +
+    ".row2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}" +
+    "a{color:var(--lumiverse-primary,#9b87f3);text-underline-offset:3px;padding:8px 2px}" +
+    "button{appearance:none;min-height:36px;padding:8px 18px;border-radius:var(--lumiverse-radius,8px);cursor:pointer;" +
+    "border:1px solid var(--lumiverse-border,rgba(255,255,255,.16));background:var(--lumiverse-fill-subtle,rgba(255,255,255,.06));" +
+    "color:var(--lumiverse-text,#ebebf5);font:500 14px var(--lumiverse-font-family,system-ui);" +
+    "box-shadow:inset 0 -2px 0 color-mix(in srgb,currentColor 30%,transparent)}" +
+    "button.main{font-weight:600;border-color:var(--lumiverse-primary-050,rgba(147,112,219,.5));background:var(--lumiverse-primary-020,rgba(147,112,219,.2))}" +
+    "button:disabled{opacity:.45;cursor:default}" +
+    "button:focus-visible,a:focus-visible,li:focus-visible{outline:2px solid var(--lumiverse-primary,#9b87f3);outline-offset:2px}" +
+    "[hidden]{display:none!important}" +
+    "@media (pointer:coarse){button{min-height:40px}.seg button{min-height:36px}}" +
+    ":host([data-still]) .film *{transition:none!important;animation:none!important}";
+  function stagingNotice(o: {
+    name: string;
+    ctx: any;
+    // The server's branch, as the backend reads it: main, staging or null.
+    ask: () => Promise<string | null>;
+    // Whether the account's read marks have come in yet.
+    ready: () => boolean;
+    seen: () => boolean;
+    markSeen: () => void;
+    // Reduce motion, from the panel or the device.
+    still: () => boolean;
+    link: string;
+  }): () => void {
+    let done = false;
+    let tries = 0;
+    let wait: any = null;
+    let watch: any = null;
+    let tick: any = null;
+    let close: (() => void) | null = null;
+    // Desktop runs a server built into the app, which updates from its tray
+    // menu and has no branch to switch.
+    const desktop = async (): Promise<boolean> => {
+      try {
+        const ac = typeof AbortController === "function" ? new AbortController() : null;
+        const t = setTimeout(() => ac && ac.abort(), 3000);
+        const r = await fetch("/api/v1/system/info", ac ? { signal: ac.signal } : {});
+        clearTimeout(t);
+        if (!r.ok) return false;
+        const info: any = await r.json();
+        return !!info && !!info.backend && info.backend.distribution === "bundled";
+      } catch (_) {
+        return false;
+      }
+    };
+    // Once the window it joined or opened is gone, it counts as read.
+    const readOnClose = (box: Element) => {
+      watch = setInterval(() => {
+        if (box.isConnected) return;
+        clearInterval(watch);
+        if (!done) o.markSeen();
+      }, 500);
+    };
+    const show = () => {
+      const there = document.querySelector("[data-lv-staging-guide]") as HTMLElement | null;
+      const others = there && there.shadowRoot ? (there.shadowRoot.querySelector(".others") as HTMLElement | null) : null;
+      if (there && others) {
+        const names = Array.from(others.querySelectorAll("b")).map((b) => b.textContent);
+        if (there.getAttribute("data-lv-staging-guide") !== o.name && names.indexOf(o.name) < 0) {
+          const b = document.createElement("b");
+          b.textContent = o.name;
+          others.appendChild(b);
+          others.hidden = false;
+        }
+        readOnClose(there);
+        return;
+      }
+      if (!o.ctx || !o.ctx.ui || typeof o.ctx.ui.showModal !== "function") return;
+      const modal = o.ctx.ui.showModal({ title: o.name + " · Built for staging", width: 600, maxHeight: 860 });
+      const root = modal.root as HTMLElement;
+      root.setAttribute("data-lv-staging-guide", o.name);
+      const pane = root.attachShadow({ mode: "open" });
+      pane.innerHTML =
+        "<style>" + STAGING_CSS + "</style>" +
+        '<p class="others" aria-live="polite" hidden>Also built for staging: </p>' +
+        '<p class="warn" role="alert"></p>' +
+        "<p>You can keep using it on main. To switch, the server owner does this:</p>" +
+        '<div class="seg" role="group" aria-label="Steps for"><button type="button" data-dev="phone">On a phone</button><button type="button" data-dev="computer">On a computer</button></div>' +
+        '<div class="film" aria-hidden="true"><div class="chat"><i></i><i></i><i></i><i></i></div><div class="edge"></div>' +
+        '<div class="drawer"><div class="rail"><b></b><b></b><b></b><span class="gear"></span></div><div class="dlines"><i></i><i></i><i></i></div></div>' +
+        '<div class="win"><div class="side"><div class="tabtrack"><span>Account</span><span>Display</span><span>Chat</span><span>Extensions</span><span>Voice</span><span>Advanced</span><span>Data</span><span>Diagnostics</span><span class="op">Operator</span></div></div>' +
+        '<div class="pane"><div class="rows"><div class="row"><span>Branch</span><em class="val"><span class="vm">main</span><span class="vs">staging</span></em></div><div class="row ipc"><span>Runner IPC</span><em>Connected</em></div>' +
+        '<div class="sct">Server Controls</div><div class="btns"><span>Check for Updates</span><span class="sw">Switch to staging</span><span>Restart Server</span></div></div></div></div>' +
+        '<div class="restart">The server restarts...</div><div class="dot"></div></div>' +
+        '<div class="ctl"><button type="button" data-go="back">Back</button><button type="button" data-go="play">Play</button><button type="button" data-go="next">Next</button></div>' +
+        '<ol class="steps"></ol>' +
+        '<p class="muted">Only the server owner can switch. If someone else runs your Lumiverse, send them these steps. This window shows once.</p>' +
+        '<div class="row2"><a target="_blank" rel="noopener noreferrer">Why staging?</a><button type="button" class="main" data-go="ok">Got it</button></div>';
+      if (o.still()) root.setAttribute("data-still", "");
+      (pane.querySelector(".warn") as HTMLElement).textContent =
+        o.name + " is built and tested on Lumiverse's staging version. This server runs main, so some parts may not work and some settings may be missing.";
+      (pane.querySelector("a") as HTMLAnchorElement).href = o.link;
+      const film = pane.querySelector(".film") as HTMLElement;
+      const list = pane.querySelector(".steps") as HTMLElement;
+      const dot = pane.querySelector(".dot") as HTMLElement;
+      const back = pane.querySelector('[data-go="back"]') as HTMLButtonElement;
+      const next = pane.querySelector('[data-go="next"]') as HTMLButtonElement;
+      const play = pane.querySelector('[data-go="play"]') as HTMLButtonElement;
+      let dev = "computer";
+      try {
+        if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) dev = "phone";
+      } catch (_) {}
+      let step = 0;
+      let playing = false;
+      const draw = () => {
+        const steps = STAGING_STEPS[dev];
+        film.className = "film " + dev;
+        for (let i = 1; i <= step; i++) film.classList.add("at" + i);
+        if (step) film.classList.add("on" + step);
+        dot.classList.remove("tap");
+        if (step && step < 6 && !o.still()) {
+          // The tap ring once the pointer has arrived.
+          setTimeout(() => {
+            if (!done && film.classList.contains("on" + step)) dot.classList.add("tap");
+          }, 650);
+        }
+        list.innerHTML = steps.map((s, i) => '<li tabindex="0" data-i="' + (i + 1) + '"' + (i + 1 === step ? ' class="now" aria-current="step"' : "") + ">" + s + "</li>").join("");
+        back.disabled = step <= 1;
+        next.disabled = step >= steps.length;
+        play.textContent = playing ? "Pause" : step >= steps.length ? "Play again" : "Play";
+        pane.querySelectorAll("[data-dev]").forEach((b) => b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.dev === dev)));
+      };
+      const stopPlay = () => {
+        playing = false;
+        clearTimeout(tick);
+      };
+      const go = (to: number) => {
+        step = Math.max(1, Math.min(STAGING_STEPS[dev].length, to));
+        draw();
+      };
+      const run = () => {
+        clearTimeout(tick);
+        if (!playing || done) return;
+        if (step >= STAGING_STEPS[dev].length) {
+          playing = false;
+          draw();
+          return;
+        }
+        go(step + 1);
+        tick = setTimeout(run, STAGING_STEP_MS);
+      };
+      const start = () => {
+        playing = true;
+        if (step >= STAGING_STEPS[dev].length) step = 0;
+        run();
+      };
+      back.addEventListener("click", () => {
+        stopPlay();
+        go(step - 1);
+      });
+      next.addEventListener("click", () => {
+        stopPlay();
+        go(step + 1);
+      });
+      play.addEventListener("click", () => {
+        if (playing) {
+          stopPlay();
+          draw();
+        } else start();
+      });
+      const pick = (e: Event) => {
+        const li = (e.target as HTMLElement).closest("li[data-i]") as HTMLElement | null;
+        if (!li) return;
+        if (e instanceof KeyboardEvent && e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        stopPlay();
+        go(Number(li.dataset.i));
+      };
+      list.addEventListener("click", pick);
+      list.addEventListener("keydown", pick);
+      pane.querySelectorAll("[data-dev]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const want = (b as HTMLElement).dataset.dev as string;
+          if (want === dev) return;
+          stopPlay();
+          dev = want;
+          step = 1;
+          draw();
+        }),
+      );
+      (pane.querySelector('[data-go="ok"]') as HTMLButtonElement).addEventListener("click", () => {
+        try {
+          modal.dismiss();
+        } catch (_) {}
+      });
+      // It plays on its own once, from an empty screen, so the first step is
+      // seen happening. With Reduce motion on, it waits on step 1 for Next.
+      if (o.still()) {
+        step = 1;
+        draw();
+      } else {
+        step = 0;
+        playing = true;
+        draw();
+        tick = setTimeout(run, 400);
+      }
+      try {
+        modal.onDismiss(() => {
+          stopPlay();
+          if (!done) o.markSeen();
+        });
+      } catch (_) {}
+      close = () => {
+        stopPlay();
+        try {
+          modal.dismiss();
+        } catch (_) {}
+      };
+    };
+    const check = async () => {
+      if (done) return;
+      if (!o.ready()) {
+        // The read marks are not in yet. Asked again a little later, for a
+        // minute at most.
+        if (++tries < 30) wait = setTimeout(check, 2000);
+        return;
+      }
+      if (o.seen()) return;
+      let branch: string | null = null;
+      try {
+        branch = await o.ask();
+      } catch (_) {
+        branch = null;
+      }
+      if (done || branch !== "main" || o.seen()) return;
+      if ((window as any).__LUMIVERSE_ANDROID_LOCAL__ === true) return;
+      if (await desktop()) return;
+      if (done) return;
+      show();
+    };
+    wait = setTimeout(check, 1500);
+    return () => {
+      done = true;
+      clearTimeout(wait);
+      clearInterval(watch);
+      clearTimeout(tick);
+      if (close) close();
+    };
+  }
+
   function saveStateToAccount() {
     if (!stateLoaded) return sentUp("state", "", null);
     try {
@@ -11058,7 +11427,7 @@ export function setup(ctx: Ctx, opts?: any) {
           } else sendUp = true;
           // Each mark from the account when it has one. One it lacks is taken
           // from this browser and sent up.
-          for (const [field, key] of [["builtInSeen", BUILT_IN_SEEN_KEY], ["movedSeen", MOVED_SEEN_KEY]] as const) {
+          for (const [field, key] of [["builtInSeen", BUILT_IN_SEEN_KEY], ["movedSeen", MOVED_SEEN_KEY], ["stagingSeen", STAGING_SEEN_KEY]] as const) {
             const there = typeof st[field] === "string" ? st[field] : "";
             if (there) writeKey(key, there);
             else if (readKey(key)) sendUp = true;
@@ -21800,6 +22169,46 @@ export function setup(ctx: Ctx, opts?: any) {
   askForPermissions();
   askForBackendVersion();
   watchTheme();
+  disposers.push(
+    stagingNotice({
+      name: "Auto Retry",
+      ctx,
+      ask: () =>
+        new Promise((done) => {
+          const id = "lvb" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          let off: any = null;
+          const t = setTimeout(() => {
+            try {
+              if (off) off();
+            } catch (_) {}
+            done(null);
+          }, 10000);
+          try {
+            off = (ctx as any).onBackendMessage((msg: any) => {
+              if (!(msg && msg.type === "lumiverse_branch" && msg.requestId === id)) return;
+              clearTimeout(t);
+              try {
+                off();
+              } catch (_) {}
+              done(typeof msg.branch === "string" ? msg.branch : null);
+            });
+            (ctx as any).sendToBackend({ type: "lumiverse_branch", requestId: id });
+          } catch (_) {
+            clearTimeout(t);
+            done(null);
+          }
+        }),
+      ready: () => stateLoaded,
+      seen: () => readKey(STAGING_SEEN_KEY) === "1",
+      markSeen: () => {
+        if (readKey(STAGING_SEEN_KEY) === "1") return;
+        writeKey(STAGING_SEEN_KEY, "1");
+        saveStateToAccount();
+      },
+      still: () => noMotion(),
+      link: "https://github.com/starlitcode/Lumiverse-Auto-Retry/blob/stable/README.md#install",
+    }),
+  );
   log("setup", "ready v" + VERSION);
 
   return () => {
