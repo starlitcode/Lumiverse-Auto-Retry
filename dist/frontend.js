@@ -11349,17 +11349,19 @@ export function setup(ctx, opts) {
         ".btns .sw{background:var(--lumiverse-primary-020,rgba(147,112,219,.25));border:1px solid var(--lumiverse-primary-050,rgba(147,112,219,.5))}" +
         ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);padding:4px 10px;border-radius:999px;background:#2a2340;white-space:nowrap;opacity:0}" +
         ".dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 3px rgba(0,0,0,.35);left:70%;top:70%;opacity:0;pointer-events:none;z-index:2}" +
-        ".computer .dot{width:0;height:0;margin:0;border-radius:0;background:none;box-shadow:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}" +
+        // The arrow's tip is its top corner, so it is turned around that point
+        // and placed with it on the target.
+        ".computer .dot{width:0;height:0;margin:0 0 0 -7px;border-radius:0;background:none;box-shadow:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform-origin:50% 0;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}" +
         ".dot.tap::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid rgba(255,255,255,.85);animation:lvsg-tap .6s ease-out both}" +
-        ".computer .dot.tap::after{left:0;top:0}" +
+        ".computer .dot.tap::after{left:0;top:0;margin:-13px 0 0 -13px}" +
         "@keyframes lvsg-tap{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}" +
         // Where things are at each step. What a tap does comes once the pointer
         // has reached it.
         ".film.at1 .drawer{transform:none}" +
         ".film.at2 .win{opacity:1;transform:none}" +
         ".film.at3 .rows{opacity:1;transform:none}" +
-        ".film.computer.at3 .tabtrack{transform:translateY(calc(-100% + 100cqh))}" +
-        ".film.phone.at3 .tabtrack{transform:translateX(calc(-100% + 100cqw))}" +
+        ".film.computer.at3 .tabtrack{transform:translateY(min(0px,calc(-100% + 100cqh)))}" +
+        ".film.phone.at3 .tabtrack{transform:translateX(min(0px,calc(-100% + 100cqw)))}" +
         ".film.computer.at3 .tabtrack .op{background:var(--lumiverse-primary-020,rgba(147,112,219,.3));color:#fff}" +
         ".film.phone.at3 .tabtrack .op{box-shadow:inset 0 -2px 0 var(--lumiverse-primary,#9b87f3);border-radius:4px 4px 0 0;color:#fff}" +
         ".film.on4 .row{box-shadow:0 0 0 2px #fbbf6a}" +
@@ -11368,16 +11370,13 @@ export function setup(ctx, opts) {
         ".film.at5 .restart{opacity:1;transform:translate(-50%,0)}" +
         ".film.at6 .restart{opacity:0}" +
         ".film.at6 .row em.val{color:#86efac}" +
-        ".film.on1 .drawer,.film.on2 .win,.film.on3 .rows,.film.on3 .tabtrack,.film.on3 .tabtrack .op,.film.on5 .restart{transition-delay:.75s}" +
+        // On step 3 the tabs scroll first, then Operator is tapped.
+        ".film.on1 .drawer,.film.on2 .win,.film.on5 .restart{transition-delay:.75s}" +
+        ".film.on3 .rows,.film.on3 .tabtrack .op{transition-delay:1.35s}" +
         ".row .vs,.film.at6 .row .vm{display:none}" +
         ".film.at6 .row .vs{display:inline}" +
         ".film .dot{opacity:1}" +
         ".film.on6 .dot{opacity:0}" +
-        ".computer.on1 .dot{left:98%;top:48%}.phone.on1 .dot{left:96%;top:48%}" +
-        ".computer.on2 .dot{left:68.5%;top:88%}.phone.on2 .dot{left:88%;top:4%}" +
-        ".computer.on3 .dot{left:16%;top:84%}.phone.on3 .dot{left:82%;top:9.5%}" +
-        ".computer.on4 .dot{left:86%;top:22%}.phone.on4 .dot{left:86%;top:20%}" +
-        ".computer.on5 .dot{left:56%;top:48%}.phone.on5 .dot{left:52%;top:38%}" +
         ".steps{margin:0 0 10px;padding-left:22px}" +
         ".steps li{margin:0 0 6px;padding:2px 4px 2px 2px;border-radius:6px;cursor:pointer;color:var(--lumiverse-text-muted,rgba(235,235,245,.7));transition:background-color .3s ease,color .3s ease}" +
         ".steps li.now{color:var(--lumiverse-text,#ebebf5);background:var(--lumiverse-primary-010,rgba(147,112,219,.12))}" +
@@ -11445,7 +11444,9 @@ export function setup(ctx, opts) {
             if (!o.ctx || !o.ctx.ui || typeof o.ctx.ui.showModal !== "function")
                 return;
             const modal = o.ctx.ui.showModal({ title: o.name + " · Built for staging", width: 600, maxHeight: 860 });
-            const root = modal.root;
+            const root = modal && modal.root;
+            if (!root || typeof root.attachShadow !== "function")
+                return;
             root.setAttribute("data-lv-staging-guide", o.name);
             const pane = root.attachShadow({ mode: "open" });
             pane.innerHTML =
@@ -11456,7 +11457,7 @@ export function setup(ctx, opts) {
                     '<div class="seg" role="group" aria-label="Steps for"><button type="button" data-dev="phone">On a phone</button><button type="button" data-dev="computer">On a computer</button></div>' +
                     '<div class="film" aria-hidden="true"><div class="chat"><i></i><i></i><i></i><i></i></div><div class="edge"></div>' +
                     '<div class="drawer"><div class="rail"><b></b><b></b><b></b><span class="gear"></span></div><div class="dlines"><i></i><i></i><i></i></div></div>' +
-                    '<div class="win"><div class="side"><div class="tabtrack"><span>Account</span><span>Display</span><span>Chat</span><span>Extensions</span><span>Voice</span><span>Advanced</span><span>Data</span><span>Diagnostics</span><span class="op">Operator</span></div></div>' +
+                    '<div class="win"><div class="side"><div class="tabtrack"><span>Account</span><span>Display</span><span>Chat</span><span>Extensions</span><span>Guided Gen</span><span>Quick Replies</span><span>Web Search</span><span>Embeddings</span><span>Memory Cortex</span><span>Notifications</span><span>Voice</span><span>MCP Servers</span><span>Advanced</span><span>Data</span><span>Diagnostics</span><span class="op">Operator</span></div></div>' +
                     '<div class="pane"><div class="rows"><div class="row"><span>Branch</span><em class="val"><span class="vm">main</span><span class="vs">staging</span></em></div><div class="row ipc"><span>Runner IPC</span><em>Connected</em></div>' +
                     '<div class="sct">Server Controls</div><div class="btns"><span>Check for Updates</span><span class="sw">Switch to staging</span><span>Restart Server</span></div></div></div></div>' +
                     '<div class="restart">The server restarts...</div><div class="dot"></div></div>' +
@@ -11483,6 +11484,20 @@ export function setup(ctx, opts) {
             catch (_) { }
             let step = 0;
             let playing = false;
+            // What the pointer goes to on each step.
+            const AIM = { 1: ".edge", 2: ".gear", 3: ".op", 4: ".row", 5: ".sw" };
+            const aim = () => {
+                const t = film.querySelector(AIM[step] || "");
+                if (!t)
+                    return;
+                const fr = film.getBoundingClientRect();
+                const r = t.getBoundingClientRect();
+                // Measured on the screen, which Lumiverse's UI Scale zooms, and
+                // written in the film's own pixels.
+                const z = fr.width / (film.offsetWidth || fr.width) || 1;
+                dot.style.left = (r.left + r.width / 2 - fr.left) / z + "px";
+                dot.style.top = (r.top + r.height / 2 - fr.top) / z + "px";
+            };
             const draw = () => {
                 const steps = STAGING_STEPS[dev];
                 film.className = "film " + dev;
@@ -11491,14 +11506,29 @@ export function setup(ctx, opts) {
                 if (step)
                     film.classList.add("on" + step);
                 dot.classList.remove("tap");
-                if (step && step < 6 && !o.still()) {
-                    // The tap ring once the pointer has arrived.
+                if (step && step < 6) {
+                    // Aimed once what it goes to has stopped moving: on step 3, once the
+                    // tabs have scrolled. Then the tap ring, once it has arrived.
+                    const at = step;
+                    const late = at === 3 && !o.still() ? 550 : 0;
                     setTimeout(() => {
-                        if (!done && film.classList.contains("on" + step))
-                            dot.classList.add("tap");
-                    }, 650);
+                        if (!done && film.classList.contains("on" + at))
+                            aim();
+                    }, late);
+                    if (!o.still())
+                        setTimeout(() => {
+                            if (!done && film.classList.contains("on" + at))
+                                dot.classList.add("tap");
+                        }, late + 650);
                 }
+                // The list is drawn again, so a step that had the keyboard keeps it.
+                const had = pane.activeElement && pane.activeElement.dataset ? pane.activeElement.dataset.i : undefined;
                 list.innerHTML = steps.map((s, i) => '<li tabindex="0" data-i="' + (i + 1) + '"' + (i + 1 === step ? ' class="now" aria-current="step"' : "") + ">" + s + "</li>").join("");
+                if (had) {
+                    const back = list.querySelector('li[data-i="' + had + '"]');
+                    if (back)
+                        back.focus({ preventScroll: true });
+                }
                 back.disabled = step <= 1;
                 next.disabled = step >= steps.length;
                 play.textContent = playing ? "Pause" : step >= steps.length ? "Play again" : "Play";
@@ -11585,16 +11615,28 @@ export function setup(ctx, opts) {
                 draw();
                 tick = setTimeout(run, 400);
             }
+            // Turned or resized, the pointer is aimed again.
+            const again = () => {
+                if (step)
+                    aim();
+            };
+            window.addEventListener("resize", again);
+            const closed = () => {
+                stopPlay();
+                window.removeEventListener("resize", again);
+            };
             try {
                 modal.onDismiss(() => {
-                    stopPlay();
+                    closed();
                     if (!done)
                         o.markSeen();
                 });
             }
             catch (_) { }
+            // Gone from the page by any way, it counts as read too.
+            readOnClose(root);
             close = () => {
-                stopPlay();
+                closed();
                 try {
                     modal.dismiss();
                 }
@@ -11628,7 +11670,10 @@ export function setup(ctx, opts) {
                 return;
             if (done)
                 return;
-            show();
+            try {
+                show();
+            }
+            catch (_) { }
         };
         wait = setTimeout(check, 1500);
         return () => {
