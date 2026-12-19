@@ -516,9 +516,10 @@ are the defaults. An effect the owner asks for overrides them.
 - A press on a touch screen does not rely on `:active` alone. On a phone,
   Chrome can draw `:active` late for a short tap, or not at all, often
   just after an update or an idle spell. A touch marks the button or tab
-  with a `-down` attribute of the extension's own after 50 ms, or as the
-  tap ends, keeps it for at least 90 ms and two frames, and drops it on
-  pointercancel, so a touch that scrolls never presses. The press rules
+  with a `-down` attribute of the extension's own as the finger lands, so a
+  light, quick tap is seen pressed. It keeps the mark for at least 90 ms and
+  two frames, and drops it on pointercancel, so a touch that turns into a
+  scroll lets the key straight back up. The press rules
   read the mark as well as `:active`. A mouse press is left to `:active`.
   While marked, the key is moved by the code one frame at a time, with a
   `--…-press` value from 0 to 1, as `stepFold` moves a part: down, held,

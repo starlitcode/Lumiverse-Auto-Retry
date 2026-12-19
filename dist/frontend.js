@@ -9370,10 +9370,12 @@ export function setup(ctx, opts) {
     // finger lands, such as just after an update or a long idle, can take it
     // off again before a frame is drawn. So a touch marks the tab or button
     // with data-ar-down, and the press rules read it as well as :active. The
-    // mark waits PRESS_WAIT_MS, so a touch that turns into a scroll
-    // (pointercancel) never presses the key. A tap that ends sooner is marked
-    // once its click has gone out: a change to the button between the finger
-    // lifting and the click makes Chrome send the click to the page instead.
+    // mark goes on as the finger lands, so a light, quick tap is seen
+    // pressed, and a touch that turns into a scroll (pointercancel) lets
+    // the key come straight back up. A key that cannot be found as the finger
+    // lands is marked once its click has gone out: a change to the button
+    // between the finger lifting and the click makes Chrome send the click
+    // to the page instead.
     //
     // While marked, the key is moved one frame at a time, as stepFold moves a
     // part: down over KEY_PRESS_MS, held for PRESS_HOLD_MS and two frames, and
@@ -9543,10 +9545,10 @@ export function setup(ctx, opts) {
                 return;
             const p = { el: key, id: e.pointerId, shown: false, wait: 0, let: false, frame: 0, at: 0, phase: 0, spent: 0, frames: 0, from: 0, now: 0, x: e.clientX, y: e.clientY, label: key.textContent || "" };
             press = p;
-            p.wait = later(() => {
-                if (press === p)
-                    show(p);
-            }, PRESS_WAIT_MS);
+            // Down as soon as the finger lands, so a light, quick tap is seen
+            // pressed. A touch that turns into a scroll is let go by
+            // pointercancel and comes back up at once.
+            show(p);
         };
         const onPressUp = (e) => {
             const p = press;
