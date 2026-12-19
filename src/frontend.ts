@@ -9147,7 +9147,7 @@ export function setup(ctx: Ctx, opts?: any) {
   const PRESS_WAIT_MS = 50;
   const PRESS_HOLD_MS = 90;
   {
-    type Press = { el: HTMLElement; id: number; shown: boolean; wait: any; let: boolean; frame: number; at: number; phase: number; spent: number; frames: number; from: number; now: number };
+    type Press = { el: HTMLElement; id: number; shown: boolean; wait: any; let: boolean; frame: number; at: number; phase: number; spent: number; frames: number; from: number; now: number; x: number; y: number; label: string };
     let press: Press | null = null;
     let lifted: Press | null = null;
     const waits = new Set<any>();
@@ -9170,11 +9170,36 @@ export function setup(ctx: Ctx, opts?: any) {
       p.el.removeAttribute("data-ar-down");
       p.el.style.removeProperty("--ar-press");
     };
+    // The panel can be drawn again while a finger is down, such as just
+    // after an update, when the settings, the chat and the permissions come
+    // in one after another. The key pressed is then a new one, in the same
+    // place with the same words, and the press goes on there. One that
+    // moves on its own, such as a tab that springs up as it opens, is left
+    // to that.
+    const refind = (p: Press): boolean => {
+      if (p.el.isConnected) return true;
+      try {
+        const at: any = document.elementFromPoint(p.x, p.y);
+        const k = at && typeof at.closest === "function" ? (at.closest("[data-ar-btn], [data-ar-tab]") as HTMLElement | null) : null;
+        if (!k || (k as HTMLButtonElement).disabled || (k.textContent || "") !== p.label) return false;
+        const mark = k.closest("[data-spindle-extension-root],[data-spindle-ext]");
+        if (mark && (mark.getAttribute("data-spindle-extension-root") || mark.getAttribute("data-spindle-ext") || "") !== "auto_retry") return false;
+        if (typeof k.getAnimations === "function" && k.getAnimations().length) return false;
+        p.el = k;
+        if (p.shown) {
+          k.setAttribute("data-ar-down", "");
+          put(p, p.now);
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
     // Phase 0 goes down, 1 holds, 2 comes back up from where it was.
     const step = (p: Press, t: number) => {
       try {
         if (!moving.has(p)) return;
-        if (!p.el.isConnected || noMotion()) return stop(p);
+        if (noMotion() || !refind(p)) return stop(p);
         const dt = p.at ? Math.min(FOLD_FRAME_MS, Math.max(0, t - p.at)) : 0;
         p.at = t;
         p.frames++;
@@ -9202,7 +9227,7 @@ export function setup(ctx: Ctx, opts?: any) {
       }
     };
     const show = (p: Press) => {
-      if (p.shown) return;
+      if (p.shown || !refind(p)) return;
       p.shown = true;
       // A second tap on a key still coming up takes it over.
       for (const q of moving)
@@ -9257,7 +9282,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // and this extension"s pop-ups hold keys too.
       const mark = key.closest("[data-spindle-extension-root],[data-spindle-ext]");
       if (mark && (mark.getAttribute("data-spindle-extension-root") || mark.getAttribute("data-spindle-ext") || "") !== "auto_retry") return;
-      const p: Press = { el: key, id: e.pointerId, shown: false, wait: 0, let: false, frame: 0, at: 0, phase: 0, spent: 0, frames: 0, from: 0, now: 0 };
+      const p: Press = { el: key, id: e.pointerId, shown: false, wait: 0, let: false, frame: 0, at: 0, phase: 0, spent: 0, frames: 0, from: 0, now: 0, x: e.clientX, y: e.clientY, label: key.textContent || "" };
       press = p;
       p.wait = later(() => {
         if (press === p) show(p);

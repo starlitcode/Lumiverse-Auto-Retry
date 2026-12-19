@@ -501,8 +501,10 @@ are the defaults. An effect the owner asks for overrides them.
   to draw a frame than the whole press lasts, and a transition on the clock
   is over before it is seen. `KEY_PRESS_MS`, `KEY_SPRING_MS` and their curves
   hold the numbers.
+  A key drawn again while pressed, as the panel is just after an update,
+  hands the press to the new key at the same spot with the same words.
   The check "a press is drawn on a busy page" guards this, with slow
-  frames as well.
+  frames and a key drawn again as well.
 
 ## Notifications
 
