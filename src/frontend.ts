@@ -11100,7 +11100,9 @@ export function setup(ctx: Ctx, opts?: any) {
     // Operator near the end of them. Everything in it is a box, moved by the
     // step the screen is on: on1 to on6 says the step, and at1 to at6 every
     // step reached.
-    ".film{position:relative;margin:0 auto 10px;border-radius:12px;overflow:hidden;background:#0d0f1c;border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));user-select:none;font-size:clamp(7px,1.5vw,11px)}" +
+    // It is drawn dark with light words in light and dark themes alike, as
+    // a picture of the screen, so its words never take the theme's dark text.
+    ".film{position:relative;margin:0 auto 10px;border-radius:12px;overflow:hidden;background:#0d0f1c;color:#e4e4ef;border:1px solid var(--lumiverse-border,rgba(255,255,255,.12));user-select:none;font-size:clamp(7px,1.5vw,11px)}" +
     ".film.computer{width:100%;aspect-ratio:16/10}" +
     ".film.phone{width:min(200px,62%);aspect-ratio:9/16;font-size:8.5px}" +
     ".film.snap *{transition:none!important}" +
