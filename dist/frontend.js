@@ -267,6 +267,28 @@ const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
 const VERSION = "5.41.0";
+// Lumiverse marks each extension's part of the page with the install's id,
+// a code, in data-spindle-extension-root or data-spindle-ext, and with the
+// extension's name in data-spindle-ext-id. A part is this extension's own
+// when its name is ours, or, where Lumiverse writes no name, when its code
+// is the one on this extension's own panel.
+function isOwnPart(mark) {
+    const named = mark.getAttribute("data-spindle-ext-id");
+    if (named)
+        return named === "auto_retry";
+    const code = (m) => (m ? m.getAttribute("data-spindle-extension-root") || m.getAttribute("data-spindle-ext") || "" : "");
+    const here = code(mark);
+    if (here === "auto_retry")
+        return true;
+    try {
+        const home = document.querySelector("[data-ar-panel]");
+        const homeMark = home ? home.closest("[data-spindle-extension-root],[data-spindle-ext]") : null;
+        return !!here && code(homeMark) === here;
+    }
+    catch (_) {
+        return false;
+    }
+}
 // Whether two saved settings hold the same values, whatever order their keys
 // were written in. A key left undefined counts as not there, the way it is
 // when saved. Used to tell an update or a put-back that would change nothing.
@@ -9401,7 +9423,7 @@ export function setup(ctx, opts) {
                 if (!k || k.disabled || (k.textContent || "") !== p.label)
                     return false;
                 const mark = k.closest("[data-spindle-extension-root],[data-spindle-ext]");
-                if (mark && (mark.getAttribute("data-spindle-extension-root") || mark.getAttribute("data-spindle-ext") || "") !== "auto_retry")
+                if (mark && !isOwnPart(mark))
                     return false;
                 if (typeof k.getAnimations === "function" && k.getAnimations().length)
                     return false;
@@ -9517,7 +9539,7 @@ export function setup(ctx, opts) {
             // Lumiverse draws is marked with its own id and not the extension"s,
             // and this extension"s pop-ups hold keys too.
             const mark = key.closest("[data-spindle-extension-root],[data-spindle-ext]");
-            if (mark && (mark.getAttribute("data-spindle-extension-root") || mark.getAttribute("data-spindle-ext") || "") !== "auto_retry")
+            if (mark && !isOwnPart(mark))
                 return;
             const p = { el: key, id: e.pointerId, shown: false, wait: 0, let: false, frame: 0, at: 0, phase: 0, spent: 0, frames: 0, from: 0, now: 0, x: e.clientX, y: e.clientY, label: key.textContent || "" };
             press = p;
@@ -17312,7 +17334,8 @@ export function setup(ctx, opts) {
             // and still goes through, so their button works the first time.
             let theirs = false;
             try {
-                theirs = !!(t && t.closest && t.closest(OTHER_UI));
+                const mark = t && t.closest ? t.closest(OTHER_UI) : null;
+                theirs = !!mark && !isOwnPart(mark);
             }
             catch (_) { }
             if (!theirs)

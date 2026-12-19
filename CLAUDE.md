@@ -123,7 +123,10 @@ Two skills are available. Load them before starting work.
 - Nothing reads, writes or presses inside another extension's part of the
   page. Lumiverse marks every such part with `data-spindle-extension-root`,
   `data-spindle-ext` or `data-spindle-modal`, and `OTHER_UI` holds those
-  marks. Another extension can draw its own chat, with its own input box and
+  marks. Those marks hold a code for the install, not the extension's
+  name. The name is in `data-spindle-ext-id`, and `isOwnPart` reads it, so
+  the extension's own drawer, widget and pop-ups count as its own. The
+  test pages mark the drawer the same way, with a code and the name. Another extension can draw its own chat, with its own input box and
   its own Regenerate button.
   - A tap on another extension's part of the page goes through, even when
     it also closes something of ours, such as a description.

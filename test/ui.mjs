@@ -212,6 +212,9 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
           registerDrawerTab: (o) => {
             const root = document.createElement("div");
             root.id = "drawer-" + o.id;
+            // Marked as Lumiverse marks a drawer tab's root.
+            root.setAttribute("data-spindle-extension-root", "3f6c1d2e-8a47-4b19-9d0e-5c2b7a6e4f18");
+            root.setAttribute("data-spindle-ext-id", "auto_retry");
             document.body.appendChild(root);
             const t = {
               opts: o,
@@ -243,7 +246,10 @@ async function inPanel(browser, { css = "", viewport, touch = false, scale = 0, 
 // extension's root. Runs in the page.
 function lumiverseModal(o) {
   const root = document.createElement("div");
-  root.setAttribute("data-spindle-extension-root", "auto_retry");
+  // Marked as Lumiverse marks it: the install's id, a code, and the
+  // extension's name in data-spindle-ext-id.
+  root.setAttribute("data-spindle-extension-root", "3f6c1d2e-8a47-4b19-9d0e-5c2b7a6e4f18");
+  root.setAttribute("data-spindle-ext-id", "auto_retry");
   root.setAttribute("data-spindle-modal", "m1");
   const backdrop = document.createElement("div");
   Object.assign(backdrop.style, {
