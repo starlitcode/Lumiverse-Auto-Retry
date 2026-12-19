@@ -11094,7 +11094,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // The arrow's tip is its top corner, so it is turned around that point
     // and placed with it on the target.
     ".computer .dot{width:0;height:0;margin:0 0 0 -7px;border-radius:0;background:none;box-shadow:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform-origin:50% 0;transform:rotate(-30deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}" +
-    ".dot.tap::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid rgba(255,255,255,.85);animation:lvsg-tap .6s ease-out both}" +
+    ".dot.tap::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(255,255,255,.85);animation:lvsg-tap .6s ease-out both}" +
     ".computer .dot.tap::after{left:0;top:0;margin:-13px 0 0 -13px}" +
     // Near the right edge the arrow leans the other way, so its body stays
     // on the screen.
@@ -11116,8 +11116,8 @@ export function setup(ctx: Ctx, opts?: any) {
     ".film.at6 .restart{opacity:0}" +
     ".film.at6 .row em.val{color:#86efac}" +
     // On step 3 the tabs scroll first, then Operator is tapped.
-    ".film.on1 .drawer,.film.on2 .win,.film.on5 .restart{transition-delay:.75s}" +
-    ".film.on3 .rows,.film.on3 .tabtrack .op{transition-delay:1.35s}" +
+    ".film.on1 .drawer,.film.on2 .win,.film.on5 .restart{transition-delay:.95s}" +
+    ".film.on3 .rows,.film.on3 .tabtrack .op{transition-delay:1.55s}" +
     ".row .vs,.film.at6 .row .vm{display:none}" +
     ".film.at6 .row .vs{display:inline}" +
     ".film .dot{opacity:1}" +
@@ -11267,7 +11267,7 @@ export function setup(ctx: Ctx, opts?: any) {
           if (!o.still())
             setTimeout(() => {
               if (!done && film.classList.contains("on" + at)) dot.classList.add("tap");
-            }, late + 650);
+            }, late + 750);
         }
         // The list is drawn again, so a step that had the keyboard keeps it.
         const had = pane.activeElement && (pane.activeElement as HTMLElement).dataset ? (pane.activeElement as HTMLElement).dataset.i : undefined;
