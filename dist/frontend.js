@@ -9607,6 +9607,9 @@ export function setup(ctx, opts) {
         // still scroll, so nothing in sight moves when it goes.
         const tall = moves.find((m) => m[0] === "height");
         let scroller = null;
+        // An opening held to the room in sight, with the height it is going to
+        // and where its box was scrolled to.
+        let capped = null;
         if (tall && !whole) {
             try {
                 const seen = seenRoom(node);
@@ -9630,8 +9633,10 @@ export function setup(ctx, opts) {
                     const edge = seen.room + SEEN_SPARE;
                     const travel = Math.abs(tall[2] - tall[1]);
                     if (edge < travel / 2) {
-                        if (tall[2] > tall[1])
+                        if (tall[2] > tall[1]) {
+                            capped = { full: tall[2], at: seen.box.scrollTop };
                             tall[2] = Math.max(tall[1], edge);
+                        }
                         else
                             tall[1] -= Math.max(0, Math.min(tall[1] - Math.max(tall[2], edge), seen.below));
                     }
@@ -9650,6 +9655,18 @@ export function setup(ctx, opts) {
             const e = curveAt(curve, k);
             if (drive && Math.abs(scroller.scrollTop - drive.last) > 2)
                 drive = null;
+            // The box scrolled while this opens, such as a phone's browser moving
+            // the rows to hold one in place. The room counted at the start is wrong
+            // then, and the rest of the height would arrive in sight in one step at
+            // the end. It goes on to its whole height from where it is instead.
+            if (capped && tall && e < 1 && Math.abs(scroller.scrollTop - capped.at) > 1) {
+                const now = tall[1] + (tall[2] - tall[1]) * e;
+                tall[1] = (now - capped.full * e) / (1 - e);
+                tall[2] = capped.full;
+                if (mine)
+                    mine.to = capped.full;
+                capped = null;
+            }
             for (const [name, a, b] of moves)
                 node.style[name] = a + (b - a) * e + "px";
             if (drive) {
@@ -12488,7 +12505,11 @@ export function setup(ctx, opts) {
                 const softBlur = "blur(var(--lcs-glass-soft-blur,6px)) var(--lcs-liquid-filter, )";
                 const bigShadow = "var(--lumiverse-shadow-xl,0 20px 60px rgba(0,0,0,.5))";
                 const glass = 'html[data-glass] [data-ar-glass="1"]{box-shadow:' + bigShadow + "!important}" +
-                    "html[data-glass] [data-ar-shade]{backdrop-filter:" + softBlur + ";-webkit-backdrop-filter:" + softBlur + "}" +
+                    // The shade holds its pop-up, so its blur is on a layer of its own
+                    // under the pop-up, and grows from nothing as the shade comes in.
+                    'html[data-glass] [data-ar-shade]::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;' +
+                    "backdrop-filter:" + softBlur + ";-webkit-backdrop-filter:" + softBlur + ";animation:lvRetryBlurIn 200ms ease-out backwards}" +
+                    "html[data-glass] [data-ar-shade][data-ar-leaving]::before{animation:lvRetryBlurOut 160ms ease-in both}" +
                     "html[data-liquid-glass] [data-ar-glass]{background-color:var(--lcs-liquid-tint,transparent)!important;" +
                     "background-image:none!important;" +
                     "backdrop-filter:" + liquidBlur + "!important;-webkit-backdrop-filter:" + liquidBlur + "!important;" +
@@ -13368,11 +13389,20 @@ export function setup(ctx, opts) {
                     // moves it with a transform, is not held back by it. Reduce motion
                     // turns all of it off through the rules on [data-ar-ui].
                     "[data-ar-card]{animation:lvRetryCardIn 220ms cubic-bezier(.2,.8,.28,1) backwards}" +
-                    "[data-ar-shade]{animation:lvRetryFadeIn 200ms ease-out backwards}" +
+                    // The shade fades its color, not its opacity, and the pop-up in it
+                    // fades on its own. While a box's opacity moves, Chrome draws it as a
+                    // layer of its own, and a blur in it, such as the pop-up's with Liquid
+                    // glass or the shade's under Glass effects, sees only that layer and
+                    // comes on all at once at the end.
+                    "[data-ar-shade]{animation:lvRetryDimIn 200ms ease-out backwards}" +
                     "[data-ar-leaving]{pointer-events:none;animation:lvRetryFadeOut 160ms ease-in both!important}" +
-                    "[data-ar-card][data-ar-leaving]{animation:lvRetryCardOut 160ms ease-in both!important}" +
+                    "[data-ar-card][data-ar-leaving],[data-ar-shade][data-ar-leaving] [data-ar-card]{animation:lvRetryCardOut 160ms ease-in both!important}" +
+                    "[data-ar-shade][data-ar-leaving]{animation:lvRetryDimOut 160ms ease-in both!important}" +
+                    "@keyframes lvRetryDimIn{from{background-color:transparent}}" +
+                    "@keyframes lvRetryDimOut{to{background-color:transparent}}" +
+                    "@keyframes lvRetryBlurIn{from{backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}}" +
+                    "@keyframes lvRetryBlurOut{to{backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}}" +
                     "@keyframes lvRetryCardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}" +
-                    "@keyframes lvRetryFadeIn{from{opacity:0}to{opacity:1}}" +
                     "@keyframes lvRetryFadeOut{from{opacity:1}to{opacity:0}}" +
                     "@keyframes lvRetryCardOut{from{opacity:1}to{opacity:0;transform:translateY(6px)}}" +
                     // The tick boxes, drawn here rather than left to the browser. A browser

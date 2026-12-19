@@ -8490,7 +8490,7 @@ console.log("\npop-ups come up and go down");
       const still = how !== "off";
       const say = label + (still ? ", reduce motion from the " + how : "") + ": ";
       if (!still) {
-        check(say + "the dim fades in and the box fades and slides in", !!out && out.names.join() === "lvRetryCardIn,lvRetryFadeIn", out);
+        check(say + "the dim fades in and the box fades and slides in", !!out && out.names.join() === "lvRetryCardIn,lvRetryDimIn", out);
         check(say + "nothing grows", !!out && !out.grows, out);
         check(say + "closed, it fades out before it goes", !!out && out.justAfter && out.justAfter.there && out.justAfter.leaving === "1", out);
       } else {
@@ -21071,7 +21071,8 @@ console.log("\nwith glass effects on, pop-ups follow how Lumiverse draws its own
           return {
             x: b.left + 4, y: b.top + 4,
             title: { x: t.left, y: t.top, w: Math.min(t.width, 200), h: t.height },
-            blur: getComputedStyle(shade).backdropFilter || getComputedStyle(shade).webkitBackdropFilter || "",
+            // The blur is on a layer of its own under the pop-up.
+            blur: getComputedStyle(shade, "::before").backdropFilter || getComputedStyle(shade, "::before").webkitBackdropFilter || "",
           };
         });
         const resetColor = reset ? await pixel(page, reset.x, reset.y) : null;

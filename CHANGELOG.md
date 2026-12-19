@@ -19,10 +19,12 @@ _2026-12-18_
 
 ### Fixed
 
+- **A part could jump as it opened near the bottom of the settings.** A part that opens with an arrow or a tick box could jump in one step at the end if the settings scrolled while it opened. It now keeps moving smoothly to its whole height. Auto Foley and Auto Refine have the same fix.
 - **Fixed again: a tapped tab or button sometimes did not go down.** 5.39.0 said this was fixed, but it missed one case. Just after an update or a long idle, a phone can take longer to draw each of its first frames than the whole press lasts, so the key was drawn up again before it was seen going down. The key now moves one drawn frame at a time: it goes down, holds and springs back over several frames, however slowly they come.
 
 ### Changed
 
+- **The dim behind a pop-up comes in like Auto Refine's.** Its color fades in, and with Glass effects on, the blur of the page behind it grows at the same pace, in place of the whole dim fading as one layer. With Liquid glass on, the pop-up's own blur is drawn from the start, not only once the fade ends. Auto Foley's big editor does the same.
 - **The line about this chat fades to its new words.** The line at the top of the settings changes with a short fade when you switch the chat off or on.
 
 ---
