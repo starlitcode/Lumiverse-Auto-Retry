@@ -110,12 +110,13 @@ if [ -z "${TZ:-}" ]; then
   note "Time zone: shells will use America/New_York. Set TZ=America/New_York in the environment's variables to cover every process."
 fi
 
-# Lumiverse's own source, for checking how the host really behaves and for
+# Lumiverse's own source, from its staging branch, which the extension is
+# built for. It is for checking how the host really behaves and for
 # scripts/engine-themes.ts. Shallow, outside the repo, and skipped with a warning when
 # GitHub cannot be reached.
 lumi="${LUMIVERSE_SRC:-${HOME:-/root}/lumiverse-src}"
 if [ ! -d "$lumi/.git" ]; then
-  if git clone -q --depth 1 https://github.com/prolix-oc/Lumiverse "$lumi" 2>/dev/null; then
+  if git clone -q --depth 1 --branch staging https://github.com/prolix-oc/Lumiverse "$lumi" 2>/dev/null; then
     note "Lumiverse source: cloned to $lumi"
   else
     warn "could not clone the Lumiverse source to $lumi; checks against the host's code will need it cloned by hand"

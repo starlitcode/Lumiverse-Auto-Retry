@@ -40,6 +40,8 @@ Also:
 
 ## Install
 
+Auto Retry needs the `staging` version of Lumiverse. Lumiverse comes in two versions: `staging` gets fixes and new features first, and `main` gets them later. I build and test Auto Retry on `staging`. You can still use it on `main`, at your own risk: expect some parts not to work and some settings to be missing. I cannot help with a problem that comes from something `main` does not have yet.
+
 1. In Lumiverse, open **Extensions**.
 2. Install from this address:
 

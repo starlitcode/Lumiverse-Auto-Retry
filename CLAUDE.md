@@ -48,6 +48,12 @@ Two skills are available. Load them before starting work.
 
 ## Build and checks
 
+- The extension is built and tested against Lumiverse's `staging` version,
+  which gets fixes and features before `main`. `setup.sh` clones `staging` to
+  `~/lumiverse-src`, and a check against the host reads that branch. The
+  README's Install section and the first answer in `docs/questions.md` say
+  that `staging` is needed and that a problem from something `main` lacks
+  is not supported.
 - `src/` is the source. `dist/` is committed, readable, and is what Lumiverse
   loads. `bun run build` makes `dist` from `src`, and both go in the same commit.
   Never edit `dist` by hand.
