@@ -11423,7 +11423,7 @@ export function setup(ctx, opts) {
         ".phone .gear{margin:0 0 0 auto;width:auto;height:52%}" +
         ".dlines{flex:1;display:flex;flex-direction:column;gap:6%;padding:10% 8%}" +
         ".dlines i{display:block;height:6%;border-radius:3px;background:var(--d-fill)}" +
-        ".win{position:absolute;display:flex;background:var(--d-win);border:1px solid var(--d-line);border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(6px)}" +
+        ".win{position:absolute;display:flex;background:linear-gradient(var(--d-win),var(--d-win)),var(--d-bg);border:1px solid var(--d-line);border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(6px)}" +
         ".computer .win{left:8%;right:8%;top:8%;bottom:8%}" +
         ".phone .win{left:4%;right:4%;top:5%;bottom:5%;flex-direction:column}" +
         ".side{position:relative;flex:none;width:26%;overflow:hidden;container-type:size;background:var(--lumiverse-primary-010,rgba(147,112,219,.07));border-right:1px solid var(--d-line)}" +
@@ -11440,7 +11440,7 @@ export function setup(ctx, opts) {
         ".btns{display:flex;flex-wrap:wrap;gap:4px}" +
         ".btns span{padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--d-ink) 10%,transparent);white-space:nowrap}" +
         ".btns .sw{background:var(--lumiverse-primary-020,rgba(147,112,219,.25));border:1px solid var(--lumiverse-primary-050,rgba(147,112,219,.5))}" +
-        ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--d-win);border:1px solid var(--d-line);white-space:nowrap;opacity:0}" +
+        ".restart{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:linear-gradient(var(--d-win),var(--d-win)),var(--d-bg);border:1px solid var(--d-line);white-space:nowrap;opacity:0}" +
         // Small line icons on what each step ends on: the restart, and the
         // branch once it says staging.
         ".restart svg,.row .vs svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}" +
