@@ -936,7 +936,7 @@ const SCHEMA = [
                 run: "noteRetry",
                 label: "Retry with a note in the Extras menu",
                 type: "bool",
-                hint: "Off by default. Adds Retry with a note, and Open the panel while it is in the drawer, to the Extras menu. Hidden while the floating button is on.",
+                hint: "Off by default. Adds Retry with a note, the switch for this chat, and Open the panel while it is in the drawer, to the Extras menu. Hidden while the floating button is on.",
             },
             {
                 key: "liveLog",
@@ -5754,6 +5754,12 @@ const NOTE_RETRY_LABEL = "Retry with a note";
 // others in the same menu, Auto Refine's among them. Auto Retry settings is
 // the one that carries Auto Retry's own mark.
 // Retry with a note: a turning arrow round two lines of writing.
+// The switch for the chat on screen: a square speech bubble with the power
+// sign in it, so it is not taken for Auto Refine's or Auto Foley's switch in
+// the same menu. A line goes through it while the chat is switched off.
+const CHAT_SWITCH_BODY = '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4Z"/><path d="M9.6 8.6a3.4 3.4 0 1 0 4.8 0"/><path d="M12 7v3.6"/>';
+const CHAT_ON_ICON = iconSvg(CHAT_SWITCH_BODY);
+const CHAT_OFF_ICON = iconSvg(CHAT_SWITCH_BODY + '<path d="M4 4l16 16"/>');
 const NOTE_RETRY_ICON = iconSvg('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/><path d="M9 10.5h6"/><path d="M9 14h4"/>');
 // The on/off entry: the usual power sign, with a line through it while off.
 const POWER_BODY = '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>';
@@ -6453,6 +6459,8 @@ export function setup(ctx, opts) {
     function syncToggleAction() {
         if (tornDown)
             return;
+        // Called on every change to the chat or to its switch, as is this.
+        syncChatEntries();
         try {
             const canReg = !!(ctx && ctx.ui && typeof ctx.ui.registerInputBarAction === "function");
             const on = cfg.enabled !== false;
@@ -6692,6 +6700,30 @@ export function setup(ctx, opts) {
             return;
         const action = ctx.ui.registerInputBarAction(spec);
         barEntries[key] = { action: action, off: action.onClick(onClick) };
+    }
+    // The switch for the chat on screen, on the same terms as Retry with a
+    // note. Two entries, one for each way, so the words always say what a
+    // press does: Lumiverse cannot change an entry's words once it is up.
+    function syncChatEntries() {
+        try {
+            const canReg = !!(ctx && ctx.ui && typeof ctx.ui.registerInputBarAction === "function");
+            const want = canReg && !!cfg.showExtrasActions && !floatCarriesEntries() && cfg.enabled !== false && lastChatId != null && !outsideAnyChat();
+            const offHere = chatIsOff(lastChatId);
+            syncBarEntry("chatOff", want && !offHere, { id: "auto-retry-chat-off", label: "Turn Auto Retry off in this chat", iconSvg: CHAT_ON_ICON }, () => switchHere(true));
+            syncBarEntry("chatOn", want && offHere, { id: "auto-retry-chat-on", label: "Turn Auto Retry on in this chat", iconSvg: CHAT_OFF_ICON }, () => switchHere(false));
+        }
+        catch (_) { }
+    }
+    // From a menu, where nothing on screen shows the change once the menu
+    // closes, so it is said in a notification, with a warning when this
+    // browser cannot remember it.
+    function switchHere(off) {
+        if (lastChatId == null)
+            return;
+        const temporary = isCardless(lastChatId);
+        const remembered = setChatOff(lastChatId, off);
+        showToast((off ? "Auto Retry is off in this chat. Every other chat still gets retries." : "Auto Retry is on again in this chat.") +
+            (!remembered && !temporary ? " This browser will not remember it after a reload." : ""), { force: true, kind: !remembered && !temporary ? "warning" : undefined });
     }
     function dropBarEntries() {
         for (const key of Object.keys(barEntries))
@@ -8948,20 +8980,18 @@ export function setup(ctx, opts) {
                     // A retry of the newest reply with a note you type. It opens a box
                     // first, so nothing is retried by choosing it.
                     { key: "note", label: NOTE_RETRY_LABEL },
+                    // The switch for the chat on screen, as in the settings. Only while
+                    // Auto Retry is on and a chat is open: otherwise there is nothing
+                    // for it to switch.
+                    ...(cfg.enabled !== false && lastChatId != null && !outsideAnyChat()
+                        ? [
+                            { key: "line0", label: "", type: "divider" },
+                            { key: "chat", label: chatIsOff(lastChatId) ? "Turn on in this chat" : "Turn off in this chat" },
+                        ]
+                        : []),
                     { key: "line", label: "", type: "divider" },
                     // Last, under everything else, because it is the only entry here
                     // that closes this menu for good.
-                    //
-                    // Switching Auto Retry off in one chat is not here. It lives in the
-                    // settings panel, under Basics, on the "This chat" row. This menu
-                    // opens from a button that sits over the chat, so it is worth keeping
-                    // to the things that are about the button and the ways into the
-                    // extension; a per-chat switch among them reads as clutter every time
-                    // you open it for something else.
-                    //
-                    // It could not sit here reliably in any case: the entry needs a chat
-                    // id, which arrives on a generation event, so on a fresh page load it
-                    // would be missing until the first reply.
                     { key: "hide", label: "Hide this button" },
                 ],
             });
@@ -8986,6 +9016,10 @@ export function setup(ctx, opts) {
         }
         else if (selectedKey === "note") {
             openNoteRetry();
+        }
+        else if (selectedKey === "chat") {
+            if (lastChatId != null)
+                switchHere(!chatIsOff(lastChatId));
         }
         else if (selectedKey === "hide") {
             cfg.showFloatingToggle = false;
@@ -14987,6 +15021,7 @@ export function setup(ctx, opts) {
         if (switched) {
             paintFloat();
             syncMasterNote();
+            syncToggleAction();
         }
         // Ours if a click is still waiting for its start, and also if one went out
         // recently enough that this is almost certainly it. The wait is given up on
@@ -15828,9 +15863,12 @@ export function setup(ctx, opts) {
         // still gets its state and its retry above, and leaves what the panel says
         // about "this chat" alone rather than claiming the sentinel is a chat.
         if (chatId !== NO_CHAT) {
+            const switched = String(chatId) !== String(lastChatId);
             lastChatId = chatId;
             ensureChatName(chatId);
             startChatUrlWatch();
+            if (switched)
+                syncToggleAction();
         }
         // Text that turned up without a single token behind it is a setup that
         // does not stream. Lumiverse sends the words only to the tab showing the

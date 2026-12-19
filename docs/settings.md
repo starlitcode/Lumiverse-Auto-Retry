@@ -103,7 +103,7 @@ A small button over the chat. One tap switches Auto Retry on or off.
 - A tap makes the button dip a little, so you can see the tap worked.
 - If your device is set to reduce motion, no ring is drawn. Holding still opens the menu.
 
-Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel is in the sidebar), and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
+Its menu has, in order: **Auto Retry settings**, **Open the Auto Retry panel** (only when the panel is in the sidebar), **Retry with a note**, **Turn off in this chat** (or **Turn on in this chat** in a chat you switched off, shown while a chat is open), and **Hide this button**. Lumiverse draws the menu, so it uses your theme.
 
 Auto Refine's floating button works the same way.
 
@@ -142,12 +142,13 @@ The box has the same two choices. A choice changed in the box is saved straight 
 
 ### Retry with a note in the Extras menu
 
-Off by default. On, it adds two entries to the chat input's Extras menu:
+Off by default. On, it adds these entries to the chat input's Extras menu:
 
 - **Retry with a note**, which opens the box for your note. Its mark is a turning arrow round two lines of writing, so it is not mistaken for Auto Refine's entries. See [Retrying with a note by hand](detection.md#retrying-with-a-note-by-hand).
+- **Turn Auto Retry off in this chat**, while a chat is open. Its mark is a square speech bubble with the power sign in it. In a chat you switched off it says **Turn Auto Retry on in this chat**, with a line through the mark. See [Turning it off in one chat](#turning-it-off-in-one-chat).
 - **Open the Auto Retry panel**, while the panel is set to go in the sidebar.
 
-Both are hidden while the floating button is on, because its menu holds them. With this switch off, Auto Retry adds nothing to the Extras menu, unless the [settings button in the chat's row of controls](#settings-button-in-the-chats-row-of-controls) is off.
+All of them are hidden while the floating button is on, because its menu holds them. With this switch off, Auto Retry adds nothing to the Extras menu, unless the [settings button in the chat's row of controls](#settings-button-in-the-chats-row-of-controls) is off.
 
 ## Reduce motion
 
@@ -169,9 +170,11 @@ Use this for a scene where the model is meant to refuse, or a chat you are using
 2. Under **Basics**, find the **This chat** row.
 3. Press **Turn off here**.
 
-Auto Retry does nothing in that chat. Every other chat still gets retries. The button changes to **Turn on here**. This is the only place the switch is.
+Auto Retry does nothing in that chat. Every other chat still gets retries. The button changes to **Turn on here**.
 
 While at least one chat is switched off, a line under the button counts them, with **Turn them all back on**. It opens and closes smoothly.
+
+The same switch is in the floating button's menu, and in the Extras menu while [Retry with a note in the Extras menu](#retry-with-a-note-in-the-extras-menu) is on. A notification says what changed.
 
 Everything that shows whether Auto Retry is running follows the chat you are in: this button, the line under the on-screen panel's tabs, the floating button, and the Extras entry. None of them says "on" in a chat you switched off.
 
