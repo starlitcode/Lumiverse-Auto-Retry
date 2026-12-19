@@ -9502,6 +9502,66 @@ console.log("\npicking a preset loads it, so a save cannot land on the wrong one
   if (!errors.length) check("no console errors", true);
 }
 
+console.log("\nthe notice for a Lumiverse on main");
+{
+  // On a server running main, the server owner is told once how to switch
+  // to staging, in a window shared with other extensions. Staging says
+  // nothing. Got it saves the mark to the account with the other notices read.
+  const errors = [];
+  const run = async (branch, viewport, touch) => {
+    const c = await browser.newContext(viewport ? { viewport, hasTouch: touch, isMobile: touch } : {});
+    const page = await c.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("**/*", (r) => r.fulfill({ contentType: "text/html", body: '<!doctype html><meta charset=utf-8><div id=modal></div>' }));
+    await page.goto("http://lumiverse.test/");
+    await page.addScriptTag({ content: SOURCE, type: "module" });
+    await page.waitForFunction(() => !!window.__setup);
+    const out = await page.evaluate(async (branch) => {
+      const listeners = [];
+      const sent = [];
+      const say = (m) => setTimeout(() => listeners.forEach((f) => f(m)), 20);
+      window.__setup({
+        events: { on: () => () => {} },
+        sendToBackend: (m) => {
+          sent.push(m);
+          if (m && m.type === "load_state") say({ type: "loaded_state", requestId: m.requestId, state: {} });
+          if (m && m.type === "lumiverse_branch") say({ type: "lumiverse_branch", requestId: m.requestId, branch });
+        },
+        onBackendMessage: (cb) => { listeners.push(cb); return () => {}; },
+        ui: {
+          showModal: (spec) => {
+            const root = document.createElement("div");
+            document.body.appendChild(root);
+            const fns = [];
+            return { root, onDismiss: (f) => fns.push(f), dismiss: () => { root.remove(); fns.forEach((f) => f()); }, spec };
+          },
+          registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }),
+        },
+      }, { toast: false });
+      await new Promise((r) => setTimeout(r, 2600));
+      const box = document.querySelector("[data-lv-staging-guide]");
+      const sr = box && box.shadowRoot;
+      const got = sr ? { owner: box.getAttribute("data-lv-staging-guide"), steps: sr.querySelectorAll(".steps li").length, dev: (sr.querySelector('[data-dev][aria-pressed="true"]') || {}).textContent || "" } : null;
+      if (sr) sr.querySelector('[data-go="ok"]').click();
+      await new Promise((r) => setTimeout(r, 300));
+      const save = sent.filter((m) => m.type === "save_state").pop();
+      return { got, saved: !!(save && save.state && save.state.stagingSeen === "1"), mark: localStorage.getItem("lv-auto-retry:staging-seen:v1") };
+    }, branch);
+    await c.close();
+    return out;
+  };
+  const phone = await run("main", { width: 390, height: 844 }, true);
+  check("on main, the window opens, named for Auto Retry", !!phone.got && phone.got.owner === "Auto Retry" && phone.got.steps === 6, phone);
+  check("on a phone, it shows the phone steps", !!phone.got && phone.got.dev === "On a phone", phone);
+  check("Got it saves the mark to the account with the other notices read", phone.saved && phone.mark === "1", phone);
+  const laptop = await run("main", { width: 1280, height: 860 }, false);
+  check("on a computer, it shows the computer steps", !!laptop.got && laptop.got.dev === "On a computer", laptop);
+  const staging = await run("staging");
+  check("on staging, no window opens", staging.got === null, staging);
+  for (const e of errors) check("no console errors", false, e);
+  if (!errors.length) check("no console errors", true);
+}
+
 console.log("\nnote presets from the account and the reset");
 {
   const errors = [];

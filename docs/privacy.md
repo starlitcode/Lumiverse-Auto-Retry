@@ -42,6 +42,7 @@ Behind those permissions it uses these Lumiverse features and nothing else:
 - saving its own settings
 - adding the retry note to a prompt
 - showing one of Lumiverse's own notifications, to your account only
+- asking which branch your Lumiverse runs, main or staging, and whether it is Lumiverse Desktop, for the notice shown on main
 
 With **Several tries at once** on, it also uses these:
 

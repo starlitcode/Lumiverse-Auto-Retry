@@ -85,6 +85,26 @@ async function readAccountJson(file: string, userId?: string): Promise<any> {
   }
 }
 
+// The server's branch, for the notice shown on a Lumiverse that runs main.
+// Only main and staging are passed on. A lookup that fails or stalls passes
+// nothing, and then no notice is shown.
+async function lumiverseBranch(): Promise<string | null> {
+  let timer: any = null;
+  try {
+    const got = await Promise.race([
+      spindle.version.getBranch(),
+      new Promise((done) => {
+        timer = (globalThis as any).setTimeout(() => done(null), 3000);
+      }),
+    ]);
+    return got === 'main' || got === 'staging' ? got : null;
+  } catch (_) {
+    return null;
+  } finally {
+    (globalThis as any).clearTimeout(timer);
+  }
+}
+
 // Reads this user's copy, and on the first read after upgrading copies the old
 // shared-store copy up rather than presenting the user with empty settings.
 async function readUserJson(file: string, userId?: string): Promise<any> {
@@ -1643,6 +1663,12 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
           replyTo(userId, { type: 'account_save_failed', what: 'state', saveId: payload.saveId, why: failWhy(e) });
         }
       });
+      return;
+    }
+
+    // The server's branch, for the notice shown on a Lumiverse on main.
+    if (payload.type === 'lumiverse_branch') {
+      replyTo(userId, { type: 'lumiverse_branch', requestId: payload.requestId, branch: await lumiverseBranch() });
       return;
     }
 
