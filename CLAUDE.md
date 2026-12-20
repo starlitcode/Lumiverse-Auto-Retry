@@ -501,6 +501,11 @@ are the defaults. An effect the owner asks for overrides them.
   space opens and closes over several frames, so the rows under it move with
   it, and it fades and slides 4 pixels. Nothing pops in or out between two
   frames.
+- A line that says how a press went, such as "Nothing changed.", goes at
+  the next press in its area once that press is over, after its click. A
+  press that says the same words again leaves the line where it is, and new
+  words take its place without the rows under it jumping. Taken away as the
+  finger landed, the line closed and opened again at every tap.
 - Reduce motion, from the panel or the device, turns all of it off. A part
   that would change size keeps its size, since a size change with no movement
   is a jump.

@@ -849,6 +849,48 @@ console.log("\nthe full-size editor keeps what was typed unless Cancel is presse
   });
 }
 
+console.log("\na line under a button stays put when a tap says it again");
+{
+  // Save with nothing changed says the settings are already saved. A second
+  // and third tap say the same words. The line stays shown the whole time.
+  // Taken away as the finger landed, it faded out and in again at every tap.
+  await inPanel(browser, { viewport: { width: 390, height: 844 }, touch: true }, async (page) => {
+    await page.waitForTimeout(400);
+    const at = await page.evaluate(() => {
+      const b = Array.from(document.querySelectorAll("#modal button")).find((x) => x.textContent.trim() === "Save");
+      b.scrollIntoView({ block: "center" });
+      const r = b.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    });
+    await page.waitForTimeout(300);
+    const cdp = await page.context().newCDPSession(page);
+    const tap = async () => {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      await page.waitForTimeout(60);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await tap();
+    await page.waitForTimeout(700);
+    await page.evaluate(() => {
+      window.__seen = [];
+      const step = () => {
+        const n = document.querySelector("[data-ar-save-status]");
+        const cs = n ? getComputedStyle(n) : null;
+        window.__seen.push({ op: cs ? Number(cs.opacity) : 0, vis: cs ? cs.visibility : "", words: n ? n.textContent : "" });
+        window.__probe = requestAnimationFrame(step);
+      };
+      window.__probe = requestAnimationFrame(step);
+    });
+    for (let k = 0; k < 2; k++) {
+      await tap();
+      await page.waitForTimeout(700);
+    }
+    const seen = await page.evaluate(() => { cancelAnimationFrame(window.__probe); return window.__seen; });
+    const dim = seen.filter((f) => f.vis !== "visible" || f.op < 0.9).length;
+    check("two more taps on Save keep its line shown", seen.length > 20 && dim === 0 && /already saved/.test(seen[seen.length - 1].words), dim + " of " + seen.length + " frames not shown");
+  });
+}
+
 console.log("\na press is drawn on a busy page");
 {
   for (const gap of [60, 120, 200]) {
