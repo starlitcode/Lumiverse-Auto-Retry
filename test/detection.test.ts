@@ -645,6 +645,10 @@ describe("refusal detection ignores the model's thinking", () => {
         const text = "Wren set the lantern down.\n<ledger>Mood: tired</ledger>\n<gate-log>Turn 4</gate-log>";
         expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");
       });
+      test("a tracker followed by blocks with a colon in their names leaves the story", () => {
+        const text = "Wren set the lantern down.\n<ledger>Mood: tired</ledger>\n<gate:room>Cellar</gate:room>\n<gate:hour>Late</gate:hour>";
+        expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");
+      });
     });
 
     // A square-bracket opener counts only at the start. In the middle of a

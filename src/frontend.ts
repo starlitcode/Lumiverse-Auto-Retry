@@ -4264,12 +4264,12 @@ function thinkBlockShapes(alt: string): Array<{ needs: string; pattern: string; 
 // one. Example tags are already hidden when this runs, so a pair quoted inside
 // the block is not its end.
 // Whether text holds any words once comments, blocks in a thinking tag name or
-// with a hyphen in their tag name, and every tag are taken out. A tracker in
+// with a hyphen or a colon in their tag name, and every tag are taken out. A tracker in
 // one of the reader's extra tag names after the story is not the reply.
 function wordsIn(t: string, alt: string): boolean {
   let rest = String(t).replace(/<!--[\s\S]*?-->/g, " ");
   rest = rest.replace(new RegExp("<(" + alt + ")(?:\\s[^<>]*)?>[\\s\\S]*?<\\/\\1\\s*>", "gi"), " ");
-  rest = rest.replace(/<([a-zA-Z][\w]*-[\w-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1\s*>/g, " ");
+  rest = rest.replace(/<([a-zA-Z][\w]*[-:][\w:-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1\s*>/g, " ");
   return /[\p{L}\p{N}]/u.test(rest.replace(/<\/?[a-zA-Z][^<>]*>/g, " "));
 }
 

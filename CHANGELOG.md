@@ -14,6 +14,7 @@ _2026-12-19_
 
 ### Fixed
 
+- **A tracker written as blocks with a colon in their names could hide the story.** After a tracker in one of your **Extra thinking tag names**, blocks such as `<ledger:room>` counted as words, so the story in front could be read as a plan and taken out. Blocks whose tag name has a colon now count as a tracker, as blocks with a hyphen do. Auto Refine and Auto Foley have the same fix. Reported by a Discord user.
 - **A message under a button closed and opened again at every tap.** A second tap on a button that says the same thing, such as **Save** with nothing changed, made its message fade out and back in. The message now stays where it is, and new words take its place without the rows jumping. Auto Refine and Auto Foley have the same fix.
 - **A long notification was cut off.** Lumiverse shows at most 500 characters of a notification, so a longer warning lost its end, such as what Lumiverse said went wrong. A longer one now ends at a whole sentence and says that the Log has the whole message, and the Log has all of it. Each notification also stays up long enough to read it, up to 30 seconds. Auto Refine and Auto Foley have the same fix.
 
