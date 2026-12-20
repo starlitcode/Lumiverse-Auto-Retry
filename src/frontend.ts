@@ -11728,9 +11728,38 @@ export function setup(ctx: Ctx, opts?: any) {
       }
       if (held && Date.now() - (line._saidAt || 0) < SAID_HOLD_MS) continue;
       const area = line._saidArea || line.parentElement;
-      if (area && area.contains(t)) sayLine(line, "");
+      if (!area || !area.contains(t)) continue;
+      // A press takes the line away once it is over, after its click. A press
+      // that says the same words again, such as a second tap on a button that
+      // answers the same way, leaves the line where it is. Taken away as the
+      // finger landed, the line closed and opened again at every tap, and the
+      // rows under it went up and down with it.
+      if (e.type === "pointerdown") {
+        const said = line._saidAt;
+        afterPress(() => {
+          if (line._saidAt === said && saidLines.has(line)) sayLine(line, "");
+        });
+      } else sayLine(line, "");
     }
   };
+  // Runs fn once the press under way is over: after the click it makes, or
+  // when it ends with none, as a touch that turns into a scroll does.
+  function afterPress(fn: () => void) {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      for (const [type, f] of ends) document.removeEventListener(type, f as any, true);
+      clearTimeout(timer);
+      fn();
+    };
+    // After the click's own handlers, which run in the same turn.
+    const later = () => setTimeout(go, 0);
+    const ends: Array<[string, () => void]> = [["click", later], ["pointercancel", go]];
+    for (const [type, f] of ends) document.addEventListener(type, f as any, true);
+    // A press that ends with no click, such as one let go off the button.
+    const timer = setTimeout(go, 800);
+  }
   const SAID_EVENTS = ["pointerdown", "keydown", "input", "change"];
   if (typeof document !== "undefined")
     for (const type of SAID_EVENTS) document.addEventListener(type, staleLines, true);
