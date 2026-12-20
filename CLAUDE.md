@@ -230,6 +230,10 @@ Two skills are available. Load them before starting work.
   thinking in front of the reply only when words follow it (`wordsIn`).
   Comments, tags, blocks with a hyphen or a colon and blocks in these names are not
   words. Auto Refine uses the same rule.
+  A closer in one of these names with no opener and no words after it, at
+  the end of the reply, is a tracker whose opener the model left out: only
+  the closer goes, and the story stays. A thinking closer with words after
+  it still ends the thinking.
 - A block a closed tag wraps is left out of the cut-off counts, such as
   quote marks and asterisks, whether its tag is HTML or one somebody
   invented (`withoutClosedContainers`).
@@ -585,6 +589,12 @@ Replies to the owner are plain, and never contradict themselves.
   owner asked for. Reword a message instead only if the owner agrees.
 - After a change, say exactly what is different now, not what it used to be
   meant to do.
+- Never state something unchecked as fact. Before saying how another
+  product works, such as a provider's website, Fish Audio or Lumiverse,
+  check its code or docs. If it cannot be checked, say so plainly. This
+  matters most in a reply the owner will send to a user: the owner sends it
+  under their own name, so an unchecked claim becomes misinformation from
+  them.
 
 ## Rules from the owner
 
