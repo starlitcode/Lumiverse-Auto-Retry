@@ -19,6 +19,7 @@ _2026-12-19_
 
 ### Changed
 
+- **The light edge along the bottom of a button stays while it is pressed.** It went off and on in one frame at each press, which read as a flicker on a phone. A pressed button still goes down and springs back. This holds for every button, and for the buttons in the notice for a Lumiverse on main. Auto Refine and Auto Foley have the same change.
 - **A nudge is shorter.** The built-in note set **A nudge** no longer says "Nothing about the scene has changed." That line argued with the model and asked it for nothing. If you took **A nudge**, you are told that it has changed.
 
 ---

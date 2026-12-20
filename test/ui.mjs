@@ -1235,7 +1235,7 @@ console.log("\nno pressed button is cut off");
 console.log("\nbuttons and the open tab are raised like keys");
 {
   // A button has a raised edge along its bottom, read from what is drawn. Held
-  // down, it goes down 2 pixels and the edge goes. Let go, it comes back. The
+  // down, it goes down 2 pixels with its edge as it is. Let go, it comes back. The
   // press is let go off the button, so it changes nothing. The open tab in the
   // Log has its own raised edge and the other tabs have none. With Reduce motion
   // on, from the panel or the device, a held button stays where it is. Read on
@@ -1294,7 +1294,7 @@ console.log("\nbuttons and the open tab are raised like keys");
           const moved = Math.round((held.y - box.y) * 10) / 10;
           if (how === "off") {
             check(where + ": held, the button goes down 2 pixels", moved === 2, "moved " + moved);
-            check(where + ": held, the edge is gone", (await drawnEdge(page, btn)).bottom === 0);
+            check(where + ": held, the edge stays as it is", (await drawnEdge(page, btn)).bottom >= 2);
           } else {
             check(where + ": held, the button stays where it is", moved === 0, "moved " + moved);
           }
