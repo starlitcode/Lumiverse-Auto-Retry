@@ -228,7 +228,7 @@ Two skills are available. Load them before starting work.
 - A block in one of the reader's **Extra thinking tag names** can be a
   tracker a preset writes at the end of the reply. A block counts as
   thinking in front of the reply only when words follow it (`wordsIn`).
-  Comments, tags, blocks with a hyphen and blocks in these names are not
+  Comments, tags, blocks with a hyphen or a colon and blocks in these names are not
   words. Auto Refine uses the same rule.
 - A block a closed tag wraps is left out of the cut-off counts, such as
   quote marks and asterisks, whether its tag is HTML or one somebody
