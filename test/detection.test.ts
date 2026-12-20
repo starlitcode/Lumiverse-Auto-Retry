@@ -645,6 +645,13 @@ describe("refusal detection ignores the model's thinking", () => {
         const text = "Wren set the lantern down.\n<ledger>Mood: tired</ledger>\n<gate-log>Turn 4</gate-log>";
         expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");
       });
+      test("a tracker whose opener was left out, closed at the end, leaves the story", () => {
+        const text = "Wren set the lantern down.\n<gate:room>Cellar</gate:room>\n</ledger>";
+        expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");
+      });
+      test("a thinking closer with nothing after it still means the reply was all thinking", () => {
+        expect(stripThinking("Wren set the lantern down.\n</think>", extra).trim()).toBe("");
+      });
       test("a tracker followed by blocks with a colon in their names leaves the story", () => {
         const text = "Wren set the lantern down.\n<ledger>Mood: tired</ledger>\n<gate:room>Cellar</gate:room>\n<gate:hour>Late</gate:hour>";
         expect(stripThinking(text, extra)).toContain("Wren set the lantern down.");

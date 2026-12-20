@@ -4297,12 +4297,21 @@ function stripThinking(text, cfg) {
     //
     // Only when no opener stands in front of the closer, so an ordinary block
     // with both ends is left to the pairs below.
+    //
+    // A closer in one of the reader's extra names with no words after it is the
+    // end of a tracker whose opener the model left out, at the end of the reply.
+    // It ends no working, so only the closer goes and the story stays.
     {
-        const close = new RegExp("<\\/(?:" + alt + ")\\s*>|\\[\\/(?:" + alt + ")\\s*\\]", "i").exec(t);
+        const close = new RegExp("<\\/(" + alt + ")\\s*>|\\[\\/(" + alt + ")\\s*\\]", "i").exec(t);
         if (close) {
             const open = new RegExp("<(?:" + alt + ")(?:\\s[^>]*)?>|\\[(?:" + alt + ")(?:\\s[^\\]]*)?\\]|<\\|(?:" + alt + ")\\|?>", "i");
-            if (!open.test(t.slice(0, close.index)))
-                t = " " + t.slice(close.index + close[0].length);
+            const name = String(close[1] || close[2] || "").toLowerCase();
+            const after = close.index + close[0].length;
+            const tracker = thinkTagList(cfg && cfg.refusalThinkTags).indexOf(name) >= 0 && !wordsIn(t.slice(after), alt);
+            if (tracker)
+                t = t.slice(0, close.index) + " " + t.slice(after);
+            else if (!open.test(t.slice(0, close.index)))
+                t = " " + t.slice(after);
         }
     }
     // What is left of the channel format once the thinking channels are gone: the
