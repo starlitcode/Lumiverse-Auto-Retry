@@ -514,7 +514,9 @@ are the defaults. An effect the owner asks for overrides them.
   extensions. A button has a 2 pixel edge along its bottom in its own text
   color at 30%. The open tab has a 1 pixel accent edge and a 3 pixel bottom
   edge in the accent's text color. Pressed, either goes down 2 pixels over
-  60 ms. Let go, it comes back over 180 ms with a small spring. The press
+  60 ms, with its edge as it is: an edge that changed with the press went
+  off and on in one frame on a phone, which read as a flicker. Let go, it
+  comes back over 180 ms with a small spring. The press
   rules sit inside `@media (prefers-reduced-motion: no-preference)` and
   behind the Reduce motion attribute, so either setting keeps the edge and
   stops the movement. A menu entry, which is a row of a list, stays flat.

@@ -11495,12 +11495,12 @@ export function setup(ctx, opts) {
         "[hidden]{display:none!important}" +
         "@media (pointer:coarse){button{min-height:40px}.seg button{min-height:36px}}" +
         ":host([data-still]) .film *{transition:none!important;animation:none!important}" +
-        // A button goes down 2 pixels when pressed, its bottom edge goes with it,
-        // and it springs back, like the panel's keys. A touch marks it with data-down, since a phone can draw
-        // :active late or not at all. Reduce motion keeps the edge and stops
-        // the movement.
-        "@media (prefers-reduced-motion:no-preference){:host(:not([data-still])) button{transition:transform 180ms cubic-bezier(.3,1.5,.5,1),box-shadow 180ms cubic-bezier(.3,1.5,.5,1)}" +
-        ":host(:not([data-still])) button:not(:disabled):is(:active,[data-down]){transform:translateY(2px);box-shadow:inset 0 0 0 color-mix(in srgb,currentColor 30%,transparent);transition:transform 60ms cubic-bezier(0,0,.58,1),box-shadow 60ms cubic-bezier(0,0,.58,1)}}";
+        // A button goes down 2 pixels when pressed, with its bottom edge as it
+        // is, and springs back, like the panel's keys. A touch marks it with
+        // data-down, since a phone can draw :active late or not at all. Reduce
+        // motion stops the movement.
+        "@media (prefers-reduced-motion:no-preference){:host(:not([data-still])) button{transition:transform 180ms cubic-bezier(.3,1.5,.5,1)}" +
+        ":host(:not([data-still])) button:not(:disabled):is(:active,[data-down]){transform:translateY(2px);transition:transform 60ms cubic-bezier(0,0,.58,1)}}";
     function stagingNotice(o) {
         let done = false;
         let tries = 0;
@@ -14102,9 +14102,9 @@ export function setup(ctx, opts) {
                     "{box-shadow:" + FOCUS_RING + "," + KEY_EDGE + "}" +
                     // The look of every button made by btn(), in one place: its size,
                     // shape, font and motion. Every button is raised like a key, and the
-                    // open tab too. Held, a button or a tab goes down by the edge's height
-                    // and the edge goes, quickly. Reduce motion, from the panel or the
-                    // device, leaves the edge and takes the movement away. The colors are
+                    // open tab too. Held, a button or a tab goes down by the edge's height,
+                    // with its edge as it is. Reduce motion, from the panel or the
+                    // device, takes the movement away. The colors are
                     // set on each button, where the contrast repairs can reach them.
                     // Only the hover color and the key motion move. Nothing here animates
                     // filter, which would put each button on its own compositing layer.
@@ -14125,18 +14125,12 @@ export function setup(ctx, opts) {
                     "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled)," +
                     "html:not([data-ar-still]) [data-ar-tab]:active{transform:translateY(2px);" +
                     "transition-duration:" + KEY_PRESS_MS + "ms;transition-timing-function:cubic-bezier(" + KEY_PRESS_CURVE.join(",") + ")}" +
-                    "html:not([data-ar-still]) [data-ar-btn]:active:not(:disabled){box-shadow:" + KEY_PRESSED + "}" +
-                    "html:not([data-ar-still]) [data-ar-btn]:not([data-ar-quiet]):focus-visible:active:not(:disabled)" +
-                    "{box-shadow:" + FOCUS_RING + "," + KEY_PRESSED + "}" +
                     // A touch: the panel's code moves --ar-press each frame, so nothing
                     // here runs on the clock. After the rules above, so these win while a
                     // finger is down.
                     "html:not([data-ar-still]) [data-ar-btn][data-ar-down]:not(:disabled)," +
                     "html:not([data-ar-still]) [data-ar-tab][data-ar-down]{transform:translateY(calc(var(--ar-press,1)*2px));" +
-                    "transition-property:background-color}" +
-                    "html:not([data-ar-still]) [data-ar-btn][data-ar-down]:not(:disabled){box-shadow:" + KEY_AT + "}" +
-                    "html:not([data-ar-still]) [data-ar-btn]:not([data-ar-quiet]):focus-visible[data-ar-down]:not(:disabled)" +
-                    "{box-shadow:" + FOCUS_RING + "," + KEY_AT + "}}" +
+                    "transition-property:background-color}}" +
                     // The "?" beside each setting. Its size is here rather than inline on
                     // the button because an inline style cannot be answered by a media
                     // query, and this needs one: 18px is comfortable under a mouse and
@@ -21489,9 +21483,10 @@ export function setup(ctx, opts) {
     // [data-ar-btn] rule in the panel's stylesheet, so they are the place to
     // change it. A raised edge along the bottom of a button, like a key, in the
     // button's own text color at a tint. It is lighter on a dark theme, darker on a light
-    // one, and follows a filled button's label color. Pressed, it goes.
+    // one, and follows a filled button's label color. Pressed, the button goes
+    // down with its edge as it is. An edge that changed with the press went off
+    // and on in one frame on a phone, which read as a flicker.
     const KEY_EDGE = "inset 0 -2px 0 color-mix(in srgb,currentColor 30%,transparent)";
-    const KEY_PRESSED = "inset 0 0 0 color-mix(in srgb,currentColor 30%,transparent)";
     // Let go, a button comes back up with a small spring at the end. Pressed, it
     // goes down quickly with none. A touch moves the key from the panel's code,
     // one frame at a time, with the same times and curves as numbers (see
@@ -21502,8 +21497,7 @@ export function setup(ctx, opts) {
     const KEY_SPRING_MS = 180;
     const KEY_SPRING_CURVE = [0.3, 1.5, 0.5, 1];
     const KEY_SPRING = KEY_SPRING_MS + "ms cubic-bezier(" + KEY_SPRING_CURVE.join(",") + ")";
-    const KEY_UP = "box-shadow " + KEY_SPRING + ",transform " + KEY_SPRING;
-    const KEY_AT = "inset 0 calc((var(--ar-press,1) - 1)*2px) 0 color-mix(in srgb,currentColor 30%,transparent)";
+    const KEY_UP = "transform " + KEY_SPRING;
     // The open tab: a thin edge in the accent, and a thicker one along the
     // bottom in the accent's text color.
     const TAB_KEY = "inset 0 0 0 1px var(--lumiverse-primary-050,rgba(147,112,219,.5))," +
