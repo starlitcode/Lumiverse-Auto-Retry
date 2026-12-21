@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.5
+
+_2026-12-21_
+
+### Fixed
+
+- **Thinking from some connections was not found.** Only the Prefix and Suffix of the first 10 connections that have one were read. With a reply from any other connection, its thinking was not taken out before the reply was checked. Every connection is now read.
+
+---
+
 ## 5.41.4
 
 _2026-12-21_

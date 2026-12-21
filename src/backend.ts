@@ -36,7 +36,7 @@ declare const spindle: any;
 // with while this side comes back on the new build. A debug report naming only
 // the panel's version would be speaking for a file it cannot see, so the panel
 // asks for this one and prints both.
-const VERSION = '5.41.4';
+const VERSION = '5.41.5';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, kept in account storage next to the settings so they
@@ -358,7 +358,6 @@ function marksFrom(list: any): Array<{ open: string; close: string }> {
     if (open.trim().length < 3 || close.trim().length < 3 || open.length > 80 || close.length > 80) continue;
     if (out.some((p) => p.open === open && p.close === close)) continue;
     out.push({ open: open, close: close });
-    if (out.length >= 10) break;
   }
   return out;
 }
