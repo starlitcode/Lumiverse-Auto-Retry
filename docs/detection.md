@@ -726,7 +726,7 @@ What this means:
 - If the model thinks and then writes nothing, the blank-reply check retries it.
 - A thinking block that was opened and never closed means the reply was cut off while thinking. That counts as cut off, not as a refusal.
 
-If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal settings**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. A closing tag, such as `</story_state>`, counts as the same name, so a list pasted with each tag opened and closed works as it is. Up to 20 names are kept. It works in the three tag-name formats. Switching **Ignore the thinking / reasoning** off turns all of this off, and the thinking is then checked for a refusal too. Leave it on unless you have a reason.
+If your model uses a tag the list misses, add its name under **Extra thinking tag names** in **Refusal settings**, one per line or several with commas. A name starts with a letter, and holds letters, digits, `_`, `-` or `:`, up to 40 characters. Brackets or pipes typed around it are taken off. A closing tag, such as `</story_state>`, counts as the same name, so a list pasted with each tag opened and closed works as it is. Every name is kept, however many there are. It works in the three tag-name formats. Switching **Ignore the thinking / reasoning** off turns all of this off, and the thinking is then checked for a refusal too. Leave it on unless you have a reason.
 
 ## Changing what counts
 
