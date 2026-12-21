@@ -265,6 +265,11 @@ shown in Lumiverse.
   phrase and a list of literal clichés stay as written.
 - No clichés, no metaphors, no grand phrasing.
 - Never the word "ship", in any form.
+- Units are whole words in labels, hints, messages, the Log and Debug
+  info: milliseconds, seconds, minutes, pixels, decibels. A label puts the
+  unit in brackets, such as "Volume (decibels)". The percent sign stays,
+  as in "(%)". A counter that ticks while something waits may use the short
+  form, as "Retrying in 1m 30s" and "Writing, 4 s" do.
 - No contractions in docs, the changelog, the README or text shown in the panel.
   The one exception is `docs/safety.md` in Auto Retry, which uses them.
 - Comments describe the code as it is and why. They are not change notes.
