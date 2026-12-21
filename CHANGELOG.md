@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.4
+
+_2026-12-21_
+
+### Fixed
+
+- **A wait of one second was written "1 seconds".** It now says "1 second".
+
+---
+
 ## 5.41.3
 
 _2026-12-21_
