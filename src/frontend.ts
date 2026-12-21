@@ -272,7 +272,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.41.4";
+const VERSION = "5.41.5";
 
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
