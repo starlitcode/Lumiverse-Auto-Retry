@@ -3264,7 +3264,7 @@ console.log("\nthe drawer panel on phone and desktop");
       const hostR = host.getBoundingClientRect();
       const res = {
         text: (status.querySelector("[data-ar-status-words]").textContent || "").trim(),
-        // The countdown is inside what is drawn, not past the ellipsis.
+        // The countdown is inside the box, not past its edge.
         countdownSeen: (() => {
           const span = status.querySelector("[data-ar-status-words]");
           const t = span.firstChild;
@@ -8851,7 +8851,7 @@ console.log("\nphone panel");
         // Nothing may hang off the side of the screen, and the panel has to fit.
         onScreen: pr.left >= -1 && pr.right <= innerWidth + 1 && pr.bottom <= innerHeight + 1,
         panelW: Math.round(pr.width),
-        // How much of the line is readable rather than cut off by the ellipsis.
+        // How much of the line is readable rather than cut off.
         shownRatio: words.clientWidth / Math.max(1, words.scrollWidth),
         // The dot must not be squeezed away by the text beside it.
         dotW: Math.round(status.querySelector("span").getBoundingClientRect().width),
@@ -8873,7 +8873,8 @@ console.log("\nphone panel");
     check(name + ": the header's buttons stay inside it", out.headFits, out);
     check(name + ": the dot keeps its size", out.dotW >= 6, out);
     check(name + ": no console errors", errors.length === 0, errors);
-    if (w < 400) check(name + ": most of the line is readable", out.shownRatio > 0.75, out);
+    // Words that do not fit wrap to another line, so all of the line shows.
+    check(name + ": none of the line is cut off", out.shownRatio > 0.99, out);
   }
 }
 
