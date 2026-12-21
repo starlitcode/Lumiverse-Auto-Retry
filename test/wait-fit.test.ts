@@ -174,3 +174,10 @@ describe("the connection a reply is written by", () => {
     expect(h.fits().pop().msg.fit).toBe(null);
   });
 });
+
+describe("a wait in words", () => {
+  test("one second is said in the singular", () => {
+    expect(minutesText(1)).toBe("1 second");
+    expect(minutesText(90)).toBe("90 seconds");
+  });
+});

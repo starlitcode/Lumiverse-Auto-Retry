@@ -266,7 +266,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.41.3";
+const VERSION = "5.41.4";
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
 // extension's name in data-spindle-ext-id. A part is this extension's own
@@ -602,7 +602,7 @@ function isLocalUrl(u) {
 // A wait in words, such as "10 minutes" or "90 seconds".
 function minutesText(secs) {
     if (secs < 120)
-        return secs + " seconds";
+        return secs + (secs === 1 ? " second" : " seconds");
     const m = Math.round(secs / 60);
     return m + " minutes";
 }
