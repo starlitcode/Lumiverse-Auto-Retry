@@ -272,7 +272,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.41.2";
+const VERSION = "5.41.3";
 
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
@@ -4118,7 +4118,8 @@ const REASONING_TOKEN = /reason|think|thought|analysis|commentary|\bcot\b/i;
 // The names typed under Extra thinking tag names: one a line, or several on
 // a line with commas between. A name starts with a letter and holds letters,
 // digits, _, - or :, at most 40 characters. Brackets and pipes typed around
-// a name are taken off, and so is a space inside one. At most 20 are kept, and a built-in name is not
+// a name are taken off, and so is a space inside one. Every name is kept, so a
+// tracker at the end of a long list still counts. A built-in name is not
 // repeated. The same in Auto Retry, Auto Refine and Auto Foley.
 function thinkTagList(raw: any): string[] {
   const out: string[] = [];
@@ -4127,7 +4128,6 @@ function thinkTagList(raw: any): string[] {
     if (!/^[a-z][a-z0-9_:-]{0,39}$/.test(name)) continue;
     if (THINK_TAGS.indexOf(name) >= 0 || out.indexOf(name) >= 0) continue;
     out.push(name);
-    if (out.length >= 20) break;
   }
   return out;
 }

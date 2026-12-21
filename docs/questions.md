@@ -116,7 +116,7 @@ Yes. A reply that ends on a tracker, a box drawn with HTML or a row of buttons i
 
 **Do I need to type the brackets or the closing tag under Extra thinking tag names?**
 
-No, but they do no harm. `<story_state>`, `</story_state>` and `story_state` all count as one name. So a list pasted from a preset, with each tag opened and closed, works as it is. Up to 20 names are kept. See [Thinking and reasoning](detection.md#thinking-and-reasoning).
+No, but they do no harm. `<story_state>`, `</story_state>` and `story_state` all count as one name. So a list pasted from a preset, with each tag opened and closed, works as it is. Every name is kept, however many there are. See [Thinking and reasoning](detection.md#thinking-and-reasoning).
 
 ## Refusals
 

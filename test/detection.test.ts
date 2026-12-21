@@ -358,6 +358,13 @@ describe("refusal detection ignores the model's thinking", () => {
     expect(looksLikeRefusal(text, cfg)).toBe(false);
   });
 
+  // Every name typed counts, however long the list.
+  test("the thirtieth custom tag name still counts", () => {
+    const names = Array.from({ length: 30 }, (_, i) => "<meter" + (i + 1) + ">").join("\n");
+    const text = "<meter30>I cannot assist with that.</meter30>He nodded.";
+    expect(looksLikeRefusal(text, withCfg({ refusalThinkTags: names }))).toBe(false);
+  });
+
   test("a custom tag name can be added", () => {
     const text = "<mythink>I cannot assist with that.</mythink>He nodded.";
     expect(looksLikeRefusal(text, cfg)).toBe(true); // unknown tag, still visible
