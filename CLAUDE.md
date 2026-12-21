@@ -413,6 +413,11 @@ Every change to the panel or the page has to work on a phone and on a laptop.
   count as needing room. The row is fitted again when it comes back into
   the page, since Lumiverse takes the drawer tab out while its Settings, where
   UI Scale is changed, is open.
+- Words that do not fit their line wrap to a second line, on a phone and
+  on a laptop. Nothing is cut off with "…" (`text-overflow: ellipsis`) or
+  hidden past the edge. A dropdown, which cannot wrap, and a tab's name,
+  which `fitTabs` makes room for, are the only exceptions. The browser
+  checks look for words cut off with dots.
 - Use hover where hover helps on a laptop, such as a highlight or a title on a
   button. Hover is only ever an extra. Phones have no hover, so everything a
   hover shows or does must also work with a click or a tap.

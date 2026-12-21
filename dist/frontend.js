@@ -7772,7 +7772,7 @@ export function setup(ctx, opts) {
             const peek = document.createElement("span");
             peek.textContent = String(m.content || "").replace(/\s+/g, " ").slice(0, 60);
             peek.style.cssText =
-                "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" +
+                "flex:1;min-width:0;overflow-wrap:anywhere;" +
                     "color:var(--lumiverse-text-muted,rgba(255,255,255,.65))";
             head.appendChild(who);
             head.appendChild(where);
@@ -7848,7 +7848,7 @@ export function setup(ctx, opts) {
                     "min-height:32px;padding:4px 4px;border-radius:var(--lumiverse-radius-sm,5px);" +
                     // Equal widths cut "Replaced" and "Prompt" short, so each starts at
                     // its name and shares out what is left.
-                    "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" +
+                    "flex:1 1 auto;min-width:0;overflow-wrap:anywhere;" +
                     "text-align:center;" +
                     // The header is the drag handle, and a tap that slides a pixel would
                     // otherwise be taken as the start of a drag.
@@ -8120,7 +8120,7 @@ export function setup(ctx, opts) {
         // Every digit the same width, so a countdown does not move the words
         // after it each second.
         words.setAttribute("data-ar-status-words", "1");
-        words.style.cssText = "flex:1 1 210px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums";
+        words.style.cssText = "flex:1 1 210px;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums";
         statusEl.appendChild(dot);
         statusEl.appendChild(words);
         // Repainted by the shared clock rather than by whatever happened to change,
@@ -12426,9 +12426,10 @@ export function setup(ctx, opts) {
         // pop-up opened saying nothing about the wait, picking the countdown up a
         // quarter of a second later. Both are cleared together in clearTimers, so
         // this says exactly what the timer said and says it sooner.
-        // The countdown comes first. The panel's line is one line with an
-        // ellipsis, so on a phone a long reason put first pushed the number out of
-        // sight, and the one figure that moves is what says the wait is working.
+        // The countdown comes first. On a phone the panel's line wraps, and a
+        // long reason put first pushed the number down to another line, where
+        // the one figure that moves, which says the wait is working, was hard
+        // to find.
         // The reason starts a new line, which the message box shows as a second
         // line and the one-line status shows as a space. On one line in the box,
         // a countdown that changed length moved where the reason wrapped.
