@@ -489,6 +489,16 @@ describe("refusal detection ignores the model's thinking", () => {
       }
     });
 
+    test("the Prefix and Suffix of the fourteenth connection are used too", () => {
+      const { setBoundThinkPairs } = __testing as any;
+      setBoundThinkPairs(Array.from({ length: 14 }, (_, k) => ({ open: "<<plan" + k + ">>", close: "<</plan" + k + ">>" })));
+      try {
+        expect(stripThinking("<<plan13>>\n" + thought + "\n<</plan13>>\n\n" + answer, {}).trim()).toBe(answer);
+      } finally {
+        setBoundThinkPairs([]);
+      }
+    });
+
     // A quote of the format inside that thinking ends nothing. The closer that
     // ends the thinking is the one with no opener of its own.
     test("a quoted pair inside it does not end it early", () => {

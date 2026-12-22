@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.6
+
+_2026-12-22_
+
+### Fixed
+
+- **Fixed again: thinking from some connections was not found.** 5.41.5 said the Prefix and Suffix of every connection is read. The server sent all of them, but the panel still used only the first 10. It now uses every one.
+
+---
+
 ## 5.41.5
 
 _2026-12-21_
