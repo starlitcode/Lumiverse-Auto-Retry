@@ -8183,7 +8183,7 @@ export function setup(ctx, opts) {
         // Drag by the header. Pointer events cover mouse and touch; the header
         // captures the pointer so a fast drag outside it still tracks, and the panel
         // is kept inside the viewport.
-        let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        let dragging = false, scale = 1, sx = 0, sy = 0, ox = 0, oy = 0;
         const onDown = (e) => {
             // A press on one of the header's own buttons belongs to that button.
             // Without this the drag captures the pointer and the control never gets it.
@@ -8194,14 +8194,17 @@ export function setup(ctx, opts) {
             catch (_) { }
             dragging = true;
             const r = el.getBoundingClientRect();
-            el.style.left = r.left + "px";
-            el.style.top = r.top + "px";
+            // The pointer and the panel's place are read in screen pixels, and
+            // written in CSS pixels, which differ by Lumiverse's UI Scale.
+            scale = zoomOf(el, r);
+            ox = r.left / scale;
+            oy = r.top / scale;
+            el.style.left = ox + "px";
+            el.style.top = oy + "px";
             el.style.right = "auto";
             el.style.bottom = "auto";
             sx = e.clientX;
             sy = e.clientY;
-            ox = r.left;
-            oy = r.top;
             mx = 0;
             my = 0;
             try {
@@ -8224,11 +8227,9 @@ export function setup(ctx, opts) {
             if (!dragging)
                 return;
             const w = el.offsetWidth || 0, h = el.offsetHeight || 0;
-            const vw = (typeof window !== "undefined" && window.innerWidth) || 360;
-            const vh = (typeof window !== "undefined" && window.innerHeight) || 640;
             // Clamped as an offset, so the panel cannot be dragged off the screen.
-            mx = Math.max(-ox, Math.min(e.clientX - sx, vw - w - ox));
-            my = Math.max(-oy, Math.min(e.clientY - sy, vh - h - oy));
+            mx = Math.max(-ox, Math.min((e.clientX - sx) / scale, vpW() / scale - w - ox));
+            my = Math.max(-oy, Math.min((e.clientY - sy) / scale, vpH() / scale - h - oy));
             // One paint per frame at most, however fast the pointer events arrive.
             if (!frame)
                 frame = requestAnimationFrame(paintDrag);
@@ -8271,8 +8272,9 @@ export function setup(ctx, opts) {
         const rzDown = (e) => {
             rz = true;
             const r = el.getBoundingClientRect();
-            el.style.left = r.left + "px";
-            el.style.top = r.top + "px";
+            scale = zoomOf(el, r);
+            el.style.left = r.left / scale + "px";
+            el.style.top = r.top / scale + "px";
             el.style.right = "auto";
             el.style.bottom = "auto";
             rsx = e.clientX;
@@ -8288,9 +8290,9 @@ export function setup(ctx, opts) {
         const rzMove = (e) => {
             if (!rz)
                 return;
-            let nw = rw + (e.clientX - rsx), nh = rh + (e.clientY - rsy);
-            nw = Math.max(200, Math.min(nw, window.innerWidth - 16));
-            nh = Math.max(120, Math.min(nh, window.innerHeight - 16));
+            let nw = rw + (e.clientX - rsx) / scale, nh = rh + (e.clientY - rsy) / scale;
+            nw = Math.max(200, Math.min(nw, vpW() / scale - 16));
+            nh = Math.max(120, Math.min(nh, vpH() / scale - 16));
             // Resizing has to change layout, so a transform cannot help here the way
             // it does for dragging. Batching to one change per frame still keeps it
             // from thrashing when pointer events arrive faster than the screen redraws.
@@ -8330,12 +8332,13 @@ export function setup(ctx, opts) {
         // mostly off the edge with its header out of reach, and the header is the
         // only way to drag it back.
         if (layout.panel) {
-            const w = Math.max(200, Math.min(layout.panel.w, vpW() - 16));
-            const h = Math.max(120, Math.min(layout.panel.h, vpH() - 16));
+            const vw = vpW() / uiScale(), vh = vpH() / uiScale();
+            const w = Math.max(200, Math.min(layout.panel.w, vw - 16));
+            const h = Math.max(120, Math.min(layout.panel.h, vh - 16));
             el.style.width = w + "px";
             el.style.height = h + "px";
-            el.style.left = Math.round(Math.max(8, Math.min(layout.panel.x, vpW() - w - 8))) + "px";
-            el.style.top = Math.round(Math.max(8, Math.min(layout.panel.y, vpH() - h - 8))) + "px";
+            el.style.left = Math.round(Math.max(8, Math.min(layout.panel.x, vw - w - 8))) + "px";
+            el.style.top = Math.round(Math.max(8, Math.min(layout.panel.y, vh - h - 8))) + "px";
             el.style.right = "auto";
             el.style.bottom = "auto";
         }
@@ -8355,11 +8358,12 @@ export function setup(ctx, opts) {
             const r = el.getBoundingClientRect();
             if (!r.width || !r.height)
                 return;
+            const z = zoomOf(el, r);
             layout.panel = {
-                x: Math.round(r.left),
-                y: Math.round(r.top),
-                w: Math.round(r.width),
-                h: Math.round(r.height),
+                x: Math.round(r.left / z),
+                y: Math.round(r.top / z),
+                w: Math.round(r.width / z),
+                h: Math.round(r.height / z),
             };
             saveLayout();
         }
@@ -8648,6 +8652,14 @@ export function setup(ctx, opts) {
     };
     const vpW = () => (typeof window !== "undefined" && window.innerWidth) || 360;
     const vpH = () => (typeof window !== "undefined" && window.innerHeight) || 640;
+    // The screen's size in CSS pixels is vpW and vpH divided by this. A
+    // floating button and the live log are placed in CSS pixels.
+    // Lumiverse's UI Scale zooms the page's body, and it gives the scale in a
+    // variable of its own.
+    const uiScale = () => {
+        const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--lumiverse-ui-scale"));
+        return z > 0 ? z : 1;
+    };
     // Put a fixed element at a viewport position and make sure it got there.
     // Where it is told to go is not always where it lands: Lumiverse's UI Scale is
     // applied as a zoom, and anything parented to the page is zoomed with it, so
@@ -8798,14 +8810,14 @@ export function setup(ctx, opts) {
             at = layout.float;
         // Bottom right, clear of the input bar, matching where other extensions put
         // theirs. The host remembers wherever the user drags it after that.
-        const home = { x: Math.max(16, vpW() - 72), y: Math.max(16, vpH() - 160) };
+        const home = { x: Math.max(16, vpW() / uiScale() - 72), y: Math.max(16, vpH() / uiScale() - 160) };
         // Whatever is asked for, the whole button has to land on screen: a position
         // carried over from a smaller button, or from a larger window, can sit past
         // the edge otherwise.
         const start = at
             ? {
-                x: Math.max(8, Math.min(at.x, vpW() - d - 8)),
-                y: Math.max(8, Math.min(at.y, vpH() - d - 8)),
+                x: Math.max(8, Math.min(at.x, vpW() / uiScale() - d - 8)),
+                y: Math.max(8, Math.min(at.y, vpH() / uiScale() - d - 8)),
             }
             : home;
         // Remembered as asked for, before the host has a say. Snapping moves the
@@ -9182,7 +9194,8 @@ export function setup(ctx, opts) {
             // size is floatWidgetSize, which is what this extension asked for.
             if (!r.width && !r.height && !r.left && !r.top)
                 return null;
-            return { x: Math.round(r.left), y: Math.round(r.top) };
+            // Read in screen pixels, and kept in the CSS pixels it is placed in.
+            return { x: Math.round(r.left / uiScale()), y: Math.round(r.top / uiScale()) };
         }
         catch (_) {
             return null;

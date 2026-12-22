@@ -478,6 +478,12 @@ Every change to the panel or the page has to work on a phone and on a laptop.
   style is in CSS pixels. Convert before writing one back, as `cssHeight`
   does, or a row opens to the wrong height and jumps at the end. Browser
   checks for size and motion run at zoom 1, 1.25 and 0.85.
+- The scale itself is in `--lumiverse-ui-scale` on `<html>`, and `uiScale`
+  reads it. The zoom is on the body, so the zoom of `<html>` always reads
+  as 1. A floating widget is placed and sized in CSS pixels: the screen is
+  `window.innerWidth` divided by `uiScale()`, and a place read off the
+  screen is divided by it before it is kept. Lumiverse draws a widget at
+  least 12 pixels from every edge.
 - A box fitted to a measured height leaves one pixel spare. Heights are read
   as rounded whole numbers, and with UI Scale on the real height can have a
   fraction in it. A box fitted exactly can then overflow by less than a pixel

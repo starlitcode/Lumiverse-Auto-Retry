@@ -7735,6 +7735,75 @@ console.log("\nlive countdown");
   check("no console errors", errors.length === 0, errors);
 }
 
+// Lumiverse's UI Scale zooms the page's body, and gives the scale in a
+// variable. A place read off the screen and written back without it moved the
+// floating button at every load, and the live log did not follow the finger.
+console.log("\nlayout under UI Scale");
+for (const zoom of [0.85, 1.25]) {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await stage(page, "<div id=modal></div>");
+  await page.addStyleTag({ content: THEME + ":root{--lumiverse-ui-scale:" + zoom + " !important}body{zoom:" + zoom + "}" });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async (zoom) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const spots = [];
+    let wrap = null;
+    const host = {
+      events: { on: () => () => {} },
+      ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+            registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }),
+            createFloatWidget: (o) => {
+              wrap = document.createElement("div");
+              spots.push(o.initialPosition);
+              wrap.style.cssText = "position:fixed;left:" + o.initialPosition.x + "px;top:" + o.initialPosition.y + "px;width:44px;height:44px";
+              document.body.appendChild(wrap);
+              return { root: wrap, destroy: () => wrap.remove(), setPosition: () => {} };
+            } },
+    };
+    // Close to the far corner, in the CSS pixels a widget is placed in.
+    const spot = { x: Math.round(1000 / zoom) - 60, y: Math.round(800 / zoom) - 70 };
+    localStorage.setItem("lv-auto-retry:layout:v1", JSON.stringify({ float: spot }));
+    const cfg = { liveLog: true, toast: false, showFloatingToggle: true, floatingToggleSize: 44 };
+    let teardown = window.__setup(host, cfg);
+    wrap.querySelector("button").dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    await wait(500);
+    teardown();
+    teardown = window.__setup(host, cfg);
+    const panel = document.getElementById("__lvRetryLog");
+    await Promise.all(panel.getAnimations().map((a) => a.finished.catch(() => {})));
+    const box = () => { const r = panel.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+    const go = async (el, id, from, by) => {
+      const send = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: id }));
+      send("pointerdown", from.x, from.y);
+      await wait(40);
+      send("pointermove", from.x + by.x, from.y + by.y);
+      await wait(40);
+      send("pointerup", from.x + by.x, from.y + by.y);
+      await wait(40);
+    };
+    const a = box();
+    await go(panel.firstElementChild, 1, { x: a.x + 40, y: a.y + 8 }, { x: -200, y: -150 });
+    const b = box();
+    await go(panel.lastElementChild, 2, { x: b.x + b.w, y: b.y + b.h }, { x: 60, y: 40 });
+    const c = box();
+    teardown();
+    teardown = window.__setup(host, cfg);
+    const again = document.getElementById("__lvRetryLog");
+    await Promise.all(again.getAnimations().map((x) => x.finished.catch(() => {})));
+    const r = again.getBoundingClientRect();
+    teardown();
+    localStorage.removeItem("lv-auto-retry:layout:v1");
+    return { spot, spots, moved: { x: b.x - a.x, y: b.y - a.y }, grew: { w: c.w - b.w, h: c.h - b.h, x: c.x - b.x }, back: { x: r.left - c.x, y: r.top - c.y, w: r.width - c.w } };
+  }, zoom);
+  await page.close();
+  const near = (a, b) => Math.abs(a - b) <= 2;
+  check("scale " + zoom + ": the floating button comes back where it was left", out.spots.every((p) => near(p.x, out.spot.x) && near(p.y, out.spot.y)), JSON.stringify(out));
+  check("scale " + zoom + ": the live log follows the finger", near(out.moved.x, -200) && near(out.moved.y, -150), JSON.stringify(out.moved));
+  check("scale " + zoom + ": and its corner follows it too", near(out.grew.w, 60) && near(out.grew.h, 40) && near(out.grew.x, 0), JSON.stringify(out.grew));
+  check("scale " + zoom + ": and it comes back the same", near(out.back.x, 0) && near(out.back.y, 0) && near(out.back.w, 0), JSON.stringify(out.back));
+}
+
 // ---- the panel is where you left it ----
 // Updating the extension reloads it, and coming back in the default corner at
 // the default size every time undoes whatever the reader set up. Dragging it
