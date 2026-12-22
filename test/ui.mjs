@@ -9774,6 +9774,10 @@ console.log("\nnote presets from the account and the reset");
   );
   check("the account's list replaces this browser's", late.local.join() === "chat-quiet", late);
   check("and this browser's is never sent up over it", late.saves.length === 0, late);
+  // However many there are, the first one switched off stays off.
+  const many = await two({}, { chatsOff: Array.from({ length: 650 }, (_, i) => "chat-" + i), builtInSeen: "", movedSeen: "" }, 50);
+  check("every chat switched off is kept, however many there are",
+    many.local.length === 650 && many.local[0] === "chat-0", { kept: many.local.length, first: many.local[0] });
 
   // One browser, two accounts. This browser holds the first account's
   // settings, presets and chats switched off, marked as that account's. The

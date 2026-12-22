@@ -10941,12 +10941,11 @@ export function setup(ctx: Ctx, opts?: any) {
   // in this browser and on the account (see loadStateFromAccount), so every
   // browser of the same account has the same chats switched off.
   const CHATS_OFF_KEY = "lv-auto-retry:chats-off:v1";
-  const CHATS_OFF_CAP = 200;
   let chatsOff: string[] = [];
   try {
     if (typeof localStorage !== "undefined") {
       const raw = JSON.parse(localStorage.getItem(CHATS_OFF_KEY) || "[]");
-      if (Array.isArray(raw)) chatsOff = raw.map(String).slice(-CHATS_OFF_CAP);
+      if (Array.isArray(raw)) chatsOff = raw.map(String);
     }
   } catch (_) { /* no storage: nothing is off, which is the harmless way round */ }
 
@@ -11001,9 +11000,6 @@ export function setup(ctx: Ctx, opts?: any) {
     const at = chatsOff.indexOf(id);
     if (off && at < 0) chatsOff.push(id);
     else if (!off && at >= 0) chatsOff.splice(at, 1);
-    // Oldest first, so a long history of one-off exclusions cannot grow without
-    // bound in somebody's browser.
-    if (chatsOff.length > CHATS_OFF_CAP) chatsOff = chatsOff.slice(-CHATS_OFF_CAP);
     // Whether it will still be known after a reload. The switch itself works
     // either way, because the list is held in memory. It is remembered on the
     // account once the account has answered, and in this browser when site
@@ -11591,7 +11587,7 @@ export function setup(ctx: Ctx, opts?: any) {
             // A temporary chat switched off in this browser stays off while it
             // is open. It was never written down, so the account cannot know it.
             const open = chatsOff.filter((c) => cardless.has(c));
-            const fromAccount = st.chatsOff.map(String).slice(-CHATS_OFF_CAP);
+            const fromAccount = st.chatsOff.map(String);
             chatsOff = fromAccount.concat(open.filter((c) => fromAccount.indexOf(c) < 0));
             writeKey(CHATS_OFF_KEY, JSON.stringify(fromAccount));
             if (chatSwitchPaint) {
