@@ -266,7 +266,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.41.5";
+const VERSION = "5.41.6";
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
 // extension's name in data-spindle-ext-id. A part is this extension's own
@@ -4013,7 +4013,7 @@ const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function setBoundThinkPairs(list) {
     const out = [];
     if (Array.isArray(list))
-        for (const p of list.slice(0, 10)) {
+        for (const p of list) {
             const open = String((p && p.open) || "");
             const close = String((p && p.close) || "");
             if (open.trim().length < 3 || close.trim().length < 3)
