@@ -8,6 +8,17 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.7
+
+_2026-12-22_
+
+### Fixed
+
+- **The floating button moved each time Lumiverse loaded.** This happened with Lumiverse's **UI Scale** at anything but 100%, after you had dragged the button. It now comes back where you left it. If yours is in the wrong place, drag it once more.
+- **The live log did not follow your finger.** With **UI Scale** at anything but 100%, the floating log jumped as you started to drag it, and its corner did not keep up while you resized it. Both now follow your finger or mouse, and the log comes back at the same place and size.
+
+---
+
 ## 5.41.6
 
 _2026-12-22_
@@ -16,8 +27,6 @@ _2026-12-22_
 
 - **Fixed again: thinking from some connections was not found.** 5.41.5 said the Prefix and Suffix of every connection is read. The server sent all of them, but the panel still used only the first 10. It now uses every one.
 - **Chats switched off could come back on.** With more than 200 switched off, the oldest was forgotten. Every one is now remembered.
-- **The floating button moved each time Lumiverse loaded.** This happened with Lumiverse's **UI Scale** at anything but 100%, after you had dragged the button. It now comes back where you left it. If yours is in the wrong place, drag it once more.
-- **The live log did not follow your finger.** With **UI Scale** at anything but 100%, the floating log jumped as you started to drag it, and its corner did not keep up while you resized it. Both now follow your finger or mouse, and the log comes back at the same place and size.
 
 ---
 
