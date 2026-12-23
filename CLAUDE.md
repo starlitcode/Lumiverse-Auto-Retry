@@ -146,6 +146,16 @@ Two skills are available. Load them before starting work.
   that matches its name, as Lumiverse saves its own exports.
   `ctx.files.download` is not used: Lumiverse's Android app saves those files
   as their id with `.bin`.
+- An update never breaks something that worked in the last one. Before a
+  change to shared code is committed:
+  - Work out who relies on the old behavior, and which switches lead to it.
+    Test it with each of those switches on and off, not only as set by
+    default.
+  - Run the same inputs through the last announced build and the new one.
+    Anything that worked in the old one still works in the new one.
+  - A problem a user reported gets a test made from its shape, with made-up
+    words. That test is never taken out or loosened to let a later change
+    through.
 - A new check has to be seen failing: break the rule it guards in `dist`, watch
   that check fail, then put `dist` back.
 - A part that opens or closes with its height is moved by `stepFold`, one
@@ -281,9 +291,15 @@ shown in Lumiverse.
 - A hint under a field is one line, two at most. Detail goes in `docs/`.
 - Text that only explains a part is help, and **Show help** hides it. It
   goes through `helpNote` in Auto Refine, `sectionDesc` or a field's hint in
-  Auto Retry, and `hint` in Auto Foley. A warning, a status line or an empty
-  list is not help: it uses `note` in Auto Refine or `plainNote` in Auto
-  Foley, which always show.
+  Auto Retry, and `hint` in Auto Foley. A status line or an empty list is
+  not help: it uses `note` in Auto Refine or `plainNote` in Auto Foley,
+  which always show.
+- A warning or an error is always in a colored box with a "!" in front:
+  orange for something to know, red for something that did not work. It is
+  never plain gray words. This covers the line that answers a press, such as
+  a name left empty. Use `data-ar-warned` for a warning on the
+  panel, and `sayWrong` for the answer to a press. Good news and a count stay
+  plain. The check "problems are said in a colored box" guards this.
 - Write plainly and literally, for readers with a learning disability,
   dyslexia or autism: short sentences, one idea each, steps and bullets over long
   paragraphs. No figurative words such as "quietly", "hammers" or "breathes".
