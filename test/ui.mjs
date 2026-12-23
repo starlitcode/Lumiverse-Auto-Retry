@@ -728,6 +728,55 @@ console.log("\nThe Questions link beside the search box");
   }
 }
 
+// A problem is said in a colored box with a mark, never in plain gray words.
+// Good news stays a plain line.
+console.log("\nproblems are said in a colored box");
+{
+  const readBox = (n) => {
+        const cs = getComputedStyle(n), b = getComputedStyle(n, "::before");
+        const probe = document.createElement("i");
+        probe.style.color = "var(--lumiverse-danger,#ef4444)";
+        n.parentElement.appendChild(probe);
+        const danger = getComputedStyle(probe).color;
+        probe.remove();
+        return { text: n.textContent.trim(), edge: cs.borderTopWidth === "1px" && cs.borderTopColor === danger, filled: !/, 0\)$|transparent/.test(cs.backgroundColor), mark: b.content === '"!"' && b.color === danger, wide: n.scrollWidth > n.clientWidth + 1 };
+      };
+  const growth = async ([sel, press]) => {
+        const find = new Function("return (" + sel + ")");
+        const n = find();
+        const out = [];
+        new Function(press)();
+        const t0 = performance.now();
+        while (performance.now() - t0 < 600) {
+          await new Promise((r) => requestAnimationFrame(r));
+          const m = find();
+          out.push(m && m.isConnected && !m.hidden ? m.getBoundingClientRect().height : 0);
+        }
+        return { steps: new Set(out.map((h) => Math.round(h))).size, end: out[out.length - 1] };
+      };
+  for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+    await inPanel(browser, { viewport, touch }, async (page) => {
+      await page.evaluate(async () => {
+        for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+        await new Promise((r) => setTimeout(r, 600));
+        document.querySelector("#modal [data-ar-debug]").scrollIntoView({ block: "center" });
+        // The line that answers a press sits in the same box as the report.
+        window.__line = () => [...document.querySelector("#modal [data-ar-debug]").parentElement.children].find((n) => /^(Nothing to copy|Built\.)/.test(n.textContent) && n.style.display !== "none");
+      });
+      const press = (name) => `[...document.querySelector("#modal [data-ar-debug]").parentElement.querySelectorAll("button")].find((b) => b.textContent.trim() === "${name}").click()`;
+      const opened = await page.evaluate(growth, ["window.__line()", press("Copy")]);
+      const said = await (await page.evaluateHandle(() => window.__line())).evaluate(readBox);
+      check(label + ": a press that did not work is said in the red box, with its mark", /^Nothing to copy yet/.test(said.text) && said.edge && said.filled && said.mark && !said.wide, JSON.stringify(said));
+      check(label + ": the box opens over several frames", opened.steps >= 6 && opened.end > 30, JSON.stringify(opened));
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/retry-wrong-" + label + ".png" });
+      const swapped = await page.evaluate(growth, ["window.__line()", press("Build preview")]);
+      const good = await (await page.evaluateHandle(() => window.__line())).evaluate(readBox);
+      check(label + ": good news after it is a plain line again", /^Built\./.test(good.text) && !good.edge && !good.filled && !good.mark, JSON.stringify(good));
+      check(label + ": and the box closes to it over several frames", swapped.steps >= 4 && swapped.end < opened.end, JSON.stringify([opened, swapped]));
+    });
+  }
+}
+
 // Debug info is laid out as in Auto Refine and Auto Foley: the tick boxes,
 // then Build preview, Expand and Copy in one row, then the box. Expand opens
 // a long report at full size.

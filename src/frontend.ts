@@ -272,7 +272,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.41.7";
+const VERSION = "5.41.8";
 
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
@@ -7341,10 +7341,8 @@ export function setup(ctx: Ctx, opts?: any) {
       " left, or until a reply comes back fine.";
     if (cfg.pauseWhenFailing && Date.now() < pausedUntil) {
       const note = document.createElement("div");
-      note.style.cssText =
-        "margin:6px 0 0;padding:4px 6px;border-radius:var(--lumiverse-radius-sm,5px);" +
-        "border-left:3px solid var(--lumiverse-warning,#f59e0b);" +
-        "background:var(--lumiverse-warning-015,rgba(245,158,11,.15))";
+      note.style.cssText = "margin:6px 0 0";
+      note.setAttribute("data-ar-warned", "1");
       note.textContent = pausedWords();
       body.appendChild(note);
       paused = note;
@@ -11703,8 +11701,11 @@ export function setup(ctx: Ctx, opts?: any) {
   // draws itself, such as the one that floats above Save. Auto Refine and Auto
   // Foley do the same.
   const saidLines = new Set<any>();
-  function sayLine(line: any, text: string, brief = false, area?: any) {
+  function sayLine(line: any, text: string, brief = false, area?: any, wrong = false) {
     if (!line) return;
+    // The line's own height before it changes into the red box or out of it.
+    const was = text && line.isConnected && line.style.display !== "none" && line._arWant !== false && !line._saidPaint ? cssHeight(line) : 0;
+    if (text) dressWrong(line, wrong);
     if (line._saidTimer) clearTimeout(line._saidTimer);
     line._saidTimer = 0;
     line._saidAt = Date.now();
@@ -11722,6 +11723,40 @@ export function setup(ctx: Ctx, opts?: any) {
       // comes from a press.
       line._arSeen = true;
       showNote(line, !!text, text);
+      if (was) growFrom(line, was);
+    }
+  }
+  // Moves a line from the height it had to the one its new words need, so
+  // the rows under it do not jump.
+  function growFrom(line: any, was: number) {
+    if (noMotion()) return;
+    const to = cssHeight(line);
+    if (Math.abs(to - was) <= 1) return;
+    const cs = getComputedStyle(line);
+    const edges =
+      cs.boxSizing === "border-box"
+        ? 0
+        : [cs.paddingTop, cs.paddingBottom, cs.borderTopWidth, cs.borderBottomWidth].reduce((n, v) => n + (parseFloat(v) || 0), 0);
+    holdOwnStyle(line);
+    line.style.overflow = "hidden";
+    stepFold(line, [["height", Math.max(0, was - edges), Math.max(0, to - edges)]], [0.35, 1, 0, 0, 0], 220, [0, 0, 0.58, 1], () => clearFold(line), true);
+  }
+  // A line that says a press did not work. It stays until the next press in
+  // its area, in the red box.
+  function sayWrong(line: any, text: string, area?: any) {
+    sayLine(line, text, false, area, true);
+  }
+  // Puts the red box on a line, with its words at the full text color, and
+  // takes it off again.
+  function dressWrong(line: any, wrong: boolean) {
+    if (wrong === line.hasAttribute("data-ar-wrong")) return;
+    if (wrong) {
+      line._arInk = line.style.color;
+      line.style.color = "var(--lumiverse-text,#eee)";
+      line.setAttribute("data-ar-wrong", "1");
+    } else {
+      line.style.color = line._arInk || "";
+      line.removeAttribute("data-ar-wrong");
     }
   }
   // A line made for sayLine starts hidden.
@@ -13618,6 +13653,21 @@ export function setup(ctx: Ctx, opts?: any) {
         "[data-ar-num]::-webkit-outer-spin-button,[data-ar-num]::-webkit-inner-spin-button" +
         "{-webkit-appearance:none;appearance:none;margin:0}" +
         "[data-ar-num]{-moz-appearance:textfield;appearance:textfield}" +
+        // A line that says something went wrong, and a warning: a box in the
+        // theme's danger or warning color with a mark before the words. The
+        // mark is placed rather than laid out beside them, since showNote
+        // shows a line as a plain block.
+        "[data-ar-wrong],[data-ar-warned]{position:relative;box-sizing:border-box;padding:8px 10px 8px 26px;" +
+        "border:1px solid var(--lumiverse-danger,#ef4444);border-radius:var(--lumiverse-radius-sm,5px);" +
+        "background:color-mix(in srgb,var(--lumiverse-danger,#ef4444) 12%,transparent);overflow-wrap:anywhere}" +
+        "[data-ar-warned]{border-color:var(--lumiverse-warning,#f59e0b);" +
+        "background:color-mix(in srgb,var(--lumiverse-warning,#f59e0b) 12%,transparent)}" +
+        "[data-ar-wrong]::before,[data-ar-warned]::before{content:\"!\";position:absolute;left:11px;top:8px;font-weight:700;color:var(--lumiverse-danger,#ef4444)}" +
+        "[data-ar-warned]::before{color:var(--lumiverse-warning,#f59e0b)}" +
+        // The line above Save floats over the cards, so its box stays solid.
+        "[data-ar-save-status][data-ar-wrong]{position:absolute;padding:8px 10px 8px 26px!important;text-align:left!important;border-color:var(--lumiverse-danger,#ef4444)!important;" +
+        "background-color:var(--lumiverse-bg,rgb(24,20,34))!important;" +
+        "background-image:linear-gradient(color-mix(in srgb,var(--lumiverse-danger,#ef4444) 12%,transparent),color-mix(in srgb,var(--lumiverse-danger,#ef4444) 12%,transparent))!important}" +
         // The mark on a button reached by keyboard. In the stylesheet rather
         // than set inline because only a stylesheet can ask :focus-visible.
         // The browser's own ring goes either way. Ours replaces it, and a
@@ -18183,6 +18233,7 @@ export function setup(ctx: Ctx, opts?: any) {
       // goes by itself, and any line goes at the next press or edit in the bar.
       const status = saidLineEl("font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
       const tell = (text: string, brief = false) => sayLine(status, text, brief, wrap);
+      const wrong = (text: string) => sayWrong(status, text, wrap);
 
       // Said once what is set stops matching the preset the picker still names.
       //
@@ -18362,7 +18413,7 @@ export function setup(ctx: Ctx, opts?: any) {
       const doLoad = (name: string, wasPick?: string): void => {
         const p = list().find((x) => x.name === name) || builtInNote(name);
         if (!p) {
-          tell("That preset is gone.");
+          wrong("That preset is gone.");
           syncPresetButtons();
           return;
         }
@@ -18392,7 +18443,7 @@ export function setup(ctx: Ctx, opts?: any) {
       loadBtn.addEventListener("click", () => {
         const name = select.value;
         if (!name) {
-          tell("Pick a preset to load.");
+          wrong("Pick a preset to load.");
           return;
         }
         doLoad(name);
@@ -18428,21 +18479,21 @@ export function setup(ctx: Ctx, opts?: any) {
       saveNew.addEventListener("click", () => {
         const name = nameInput.value.trim();
         if (!name) {
-          tell("Type a name first.");
+          wrong("Type a name first.");
           return;
         }
         if (isBuiltIn(name)) {
-          tell("That name belongs to a set that comes with the extension. Pick another.");
+          wrong("That name belongs to a set that comes with the extension. Pick another.");
           return;
         }
         if (list().some((x) => x.name === name)) {
-          tell("That name is taken. Use Update selected, or pick another.");
+          wrong("That name is taken. Use Update selected, or pick another.");
           return;
         }
         commit();
         presets[kind] = list().concat([{ name, values: snapshotKind(kind) }]);
         if (!persist()) {
-          tell("Could not save the preset on this browser.");
+          wrong("Could not save the preset on this browser.");
           return;
         }
         nameInput.value = "";
@@ -18455,37 +18506,37 @@ export function setup(ctx: Ctx, opts?: any) {
       rename.addEventListener("click", () => {
         const cur = select.value;
         if (!cur) {
-          tell("Pick a preset to rename.");
+          wrong("Pick a preset to rename.");
           return;
         }
         const newName = nameInput.value.trim();
         if (!newName) {
-          tell("Type the new name in the box, then Rename.");
+          wrong("Type the new name in the box, then Rename.");
           return;
         }
         if (newName === cur) {
-          tell("That is already its name. Type a different one.");
+          wrong("That is already its name. Type a different one.");
           return;
         }
         if (isBuiltIn(newName)) {
-          tell("That name belongs to a set that comes with the extension. Pick another.");
+          wrong("That name belongs to a set that comes with the extension. Pick another.");
           return;
         }
         if (list().some((x) => x.name === newName)) {
-          tell("That name is taken. Pick another.");
+          wrong("That name is taken. Pick another.");
           return;
         }
         const arr = list();
         const i = arr.findIndex((x) => x.name === cur);
         if (i < 0) {
-          tell("That preset is gone.");
+          wrong("That preset is gone.");
           return;
         }
         // Keep the saved values, change only the name.
         arr[i] = { name: newName, values: arr[i].values };
         presets[kind] = arr;
         if (!persist()) {
-          tell("Could not save on this browser.");
+          wrong("Could not save on this browser.");
           return;
         }
         nameInput.value = "";
@@ -18506,13 +18557,13 @@ export function setup(ctx: Ctx, opts?: any) {
       update.addEventListener("click", () => {
         const name = select.value;
         if (!name) {
-          tell("Pick a preset to update.");
+          wrong("Pick a preset to update.");
           return;
         }
         const arr = list();
         const i = arr.findIndex((x) => x.name === name);
         if (i < 0) {
-          tell("That preset is gone.");
+          wrong("That preset is gone.");
           return;
         }
         commit();
@@ -18523,7 +18574,7 @@ export function setup(ctx: Ctx, opts?: any) {
         arr[i] = { name, values: snapshotKind(kind) };
         presets[kind] = arr;
         if (!persist()) {
-          tell("Could not save on this browser.");
+          wrong("Could not save on this browser.");
           return;
         }
         undoTo = null;
@@ -18535,7 +18586,7 @@ export function setup(ctx: Ctx, opts?: any) {
       del.addEventListener("click", async () => {
         const name = select.value;
         if (!name) {
-          tell("Pick a preset to delete.");
+          wrong("Pick a preset to delete.");
           return;
         }
         const held = holdScroll(del);
@@ -18553,7 +18604,7 @@ export function setup(ctx: Ctx, opts?: any) {
             releaseScroll(held);
             presets[kind] = list().filter((x) => x.name !== name);
             if (!persist()) {
-              tell("Could not save on this browser.");
+              wrong("Could not save on this browser.");
               return;
             }
             if (readPick(kind) === name) writePick(kind, "");
@@ -18658,9 +18709,8 @@ export function setup(ctx: Ctx, opts?: any) {
       grab.addEventListener("click", () => {
         const text = lastRenderedReply();
         if (!text) {
-          sayLine(out, "Could not find a reply on screen to read. Open a chat with a reply in it and try again.", false, wrap);
-          out.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
-          ensureReadable(out, 2.6);
+          sayWrong(out, "Could not find a reply on screen to read. Open a chat with a reply in it and try again.", wrap);
+          ensureReadable(out, 4.5);
           return;
         }
         ta.value = text;
@@ -18681,9 +18731,8 @@ export function setup(ctx: Ctx, opts?: any) {
           active.blur();
         const text = String(ta.value || "");
         if (!text.trim()) {
-          sayLine(out, "Paste some reply text first.", false, wrap);
-          out.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
-          ensureReadable(out, 2.6);
+          sayWrong(out, "Paste some reply text first.", wrap);
+          ensureReadable(out, 4.5);
           return;
         }
         const v = refusalVerdict(text, cfg);
@@ -19299,12 +19348,12 @@ export function setup(ctx: Ctx, opts?: any) {
       const copyBtn = btn("Copy", true);
       copyBtn.addEventListener("click", async () => {
         if (!dArea.value.trim()) {
-          sayLine(dStatus, "Nothing to copy yet. Press Build preview first.", false, body);
+          sayWrong(dStatus, "Nothing to copy yet. Press Build preview first.", body);
           return;
         }
         const ok = await copyText(dArea.value);
         if (ok) sayLine(dStatus, "Copied. You can paste it into a bug report.", true, body);
-        else sayLine(dStatus, "Could not copy here. Select the text and copy it by hand.", false, body);
+        else sayWrong(dStatus, "Could not copy here. Select the text and copy it by hand.", body);
       });
 
       // Expand opens the report in the big editor, as the other long boxes
@@ -19401,12 +19450,13 @@ export function setup(ctx: Ctx, opts?: any) {
       const status = saidLineEl("font-size:12px;line-height:1.4;color:var(--lumiverse-text-muted,rgba(255,255,255,.65))");
       status.setAttribute("data-ar-transfer", "said");
       const tell = (text: string, brief = false) => sayLine(status, text, brief, body);
+      const wrong = (text: string) => sayWrong(status, text, body);
 
       const exportBtn = btn("Export to file", false);
       exportBtn.addEventListener("click", () => {
         const ids = chosen();
         if (!ids.length) {
-          tell("Tick at least one part under What goes in the file.");
+          wrong("Tick at least one part under What goes in the file.");
           return;
         }
         const stored = loadPresets();
@@ -19414,12 +19464,12 @@ export function setup(ctx: Ctx, opts?: any) {
         // Presets alone, with none saved, would write a file holding nothing.
         // Auto Refine refuses the same way.
         if (!anyPreset && ids.every((id) => id === "presets")) {
-          tell("Nothing you chose has anything saved in it yet.");
+          wrong("Nothing you chose has anything saved in it yet.");
           return;
         }
         const ok = downloadText("auto-retry-settings.json", buildExport(ids));
         if (!ok) {
-          tell("Could not save a file here.");
+          wrong("Could not save a file here.");
           return;
         }
         // A preset goes in as it was last saved. One the settings have moved
@@ -19458,7 +19508,7 @@ export function setup(ctx: Ctx, opts?: any) {
         if (!picked.length) return;
         const ids = taking();
         if (!ids.length) {
-          tell("Tick at least one part under What to take from a file.");
+          wrong("Tick at least one part under What to take from a file.");
           return;
         }
         // Named where there is more than one, because "that file" leaves you
@@ -19479,12 +19529,12 @@ export function setup(ctx: Ctx, opts?: any) {
           for (let i = 0; i < texts.length; i++) {
             const text = texts[i];
             if (text == null) {
-              tell("Could not read " + which(i) + ".");
+              wrong("Could not read " + which(i) + ".");
               return;
             }
             const applied = applyImport(text, ids);
             if (applied === null) {
-              tell(which(i) + " is not a valid Auto Retry export.");
+              wrong(which(i) + " is not a valid Auto Retry export.");
               return;
             }
             for (const one of applied) if (parts.indexOf(one) < 0) parts.push(one);
@@ -19496,7 +19546,7 @@ export function setup(ctx: Ctx, opts?: any) {
               } catch (_) {}
               const got = importPresets(data);
               if (got === null) {
-                tell("Could not save the imported presets on this browser.");
+                wrong("Could not save the imported presets on this browser.");
                 return;
               }
               presetCount.added += got.added;
@@ -19533,7 +19583,7 @@ export function setup(ctx: Ctx, opts?: any) {
             return;
           }
           if (!parts.length && !presetsChanged) {
-            tell("Nothing matched the ticked parts in " +
+            wrong("Nothing matched the ticked parts in " +
               (picked.length === 1 ? "that file." : "those " + ran + " files."));
             return;
           }
@@ -19570,7 +19620,7 @@ export function setup(ctx: Ctx, opts?: any) {
       const importBtn = btn("Import from files", false);
       importBtn.addEventListener("click", () => {
         if (!taking().length) {
-          tell("Tick at least one part under What to take from a file first.");
+          wrong("Tick at least one part under What to take from a file first.");
           return;
         }
         fileInput.click();
@@ -19818,7 +19868,7 @@ export function setup(ctx: Ctx, opts?: any) {
       if (!storedHere) {
         // Left on screen rather than cleared after a moment: this one is not a
         // confirmation somebody can miss without cost.
-        say("Could not save in this browser. Check that it is not blocking site data.");
+        sayWrong(status, "Could not save in this browser. Check that it is not blocking site data.", panel);
         log("problem", "settings could not be saved in this browser");
         return;
       }
@@ -19933,11 +19983,8 @@ export function setup(ctx: Ctx, opts?: any) {
       drawn = names;
       box.replaceChildren();
       box.style.cssText +=
-        ";box-sizing:border-box;margin:0 0 10px;padding:8px 10px;font-size:12px;line-height:1.45;" +
-        "border-radius:var(--lumiverse-radius-sm,5px);" +
-        "border-left:3px solid var(--lumiverse-primary,rgba(147,112,219,.9));" +
-        "background:var(--lumiverse-primary-020,rgba(147,112,219,.2));" +
-        "color:var(--lumiverse-text,#e9e4f0)";
+        ";margin:0 0 10px;font-size:12px;line-height:1.45;color:var(--lumiverse-text,#e9e4f0)";
+      box.setAttribute("data-ar-warned", "1");
       const head = document.createElement("div");
       head.style.cssText = "font-weight:600;margin-bottom:4px";
       head.textContent =
@@ -20761,28 +20808,26 @@ export function setup(ctx: Ctx, opts?: any) {
         test.addEventListener("click", () => {
           const sel = input.value.trim();
           if (!sel) {
-            res.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
-            sayLine(res, "type a selector first", false, row);
+            sayWrong(res, "type a selector first", row);
             return;
           }
           const state = selectorState(sel);
           if (state === "invalid selector") {
-            res.style.color = "var(--lumiverse-danger,#ef4444)";
-            sayLine(res, "that selector is not valid", false, row);
+            sayWrong(res, "that selector is not valid", row);
             return;
           }
           if (state === "match") {
-            res.style.color = "var(--lumiverse-success,#22c55e)";
             sayLine(res, "match found", false, row);
+            res.style.color = "var(--lumiverse-success,#22c55e)";
             return;
           }
-          res.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
           sayLine(
             res,
             state === "match, not clickable right now" ? "found, but not clickable right now" : "no match right now",
             false,
             row,
           );
+          res.style.color = "var(--lumiverse-text-muted,rgba(255,255,255,.65))";
         });
         const pick = btn("Pick it for me", false);
         pick.style.padding = "5px 12px";
@@ -21374,7 +21419,7 @@ export function setup(ctx: Ctx, opts?: any) {
     go.addEventListener("click", () => {
       const ids = chosen();
       if (!ids.length && !presetCb.checked) {
-        sayLine(status, "Tick at least one part to reset.", false, box);
+        sayWrong(status, "Tick at least one part to reset.", box);
         return;
       }
       confirmText.textContent = describe(ids, presetCb.checked);
@@ -21585,7 +21630,7 @@ export function setup(ctx: Ctx, opts?: any) {
         const v = coerce("pick", sel.value, (CONFIG as any)[key], f);
         if (saveOneSetting(key, v)) return;
         // Nothing else on screen says a choice was not kept.
-        sayLine(said, "This choice is used for now, but this browser could not save it. Check that it is not blocking site data.", false, box);
+        sayWrong(said, "This choice is used for now, but this browser could not save it. Check that it is not blocking site data.", box);
         log("problem", "a choice in the Retry with a note box could not be saved in this browser");
       });
       wrap.appendChild(name);
@@ -21597,7 +21642,7 @@ export function setup(ctx: Ctx, opts?: any) {
     // What stopped the retry, when something did. Said here, next to the
     // note, since the dialog stays open for another try. It goes at the next
     // press or edit in the dialog.
-    const said = saidLineEl("flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-warning,#f59e0b)");
+    const said = saidLineEl("flex:none;font-size:13px;line-height:1.5;color:var(--lumiverse-text,#eee)");
     said.setAttribute("role", "status");
     const row = document.createElement("div");
     row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;flex:none;flex-wrap:wrap";
@@ -21630,7 +21675,7 @@ export function setup(ctx: Ctx, opts?: any) {
         close();
         return;
       }
-      sayLine(said, why, false, box);
+      sayWrong(said, why, box);
     });
     // A press that started outside the box and ended outside it closes the
     // dialog. One that started inside, such as a drag to select text, does not.

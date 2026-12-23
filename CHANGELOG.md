@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.41.8
+
+_2026-12-23_
+
+### Fixed
+
+- **Warnings and errors were easy to miss.** Many of them were plain gray words, such as **Type a name first.** or a file that could not be read. Each one is now in a colored box with a **!** in front: orange for a warning, red for something that did not work. The note about a permission that is not granted was purple, and is now orange. Words that say all is well stay plain.
+
+---
+
 ## 5.41.7
 
 _2026-12-22_
