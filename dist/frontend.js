@@ -7631,7 +7631,11 @@ export function setup(ctx, opts) {
             // thing a reader cannot check from this panel, so a denial is stated
             // plainly and a grant is not blamed for something else.
             const interceptor = permIs("interceptor");
-            body.textContent =
+            const why = document.createElement("div");
+            if (interceptor === false || promptUnclaimed || promptNeverArrived)
+                why.setAttribute("data-ar-warned", "1");
+            body.appendChild(why);
+            why.textContent =
                 interceptor === false
                     ? "The interceptor permission is not granted, so no prompt can be read. It is privileged, so an admin has to approve it. Everything else in the extension works without it."
                     : promptUnclaimed
