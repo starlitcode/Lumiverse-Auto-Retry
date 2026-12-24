@@ -1,0 +1,114 @@
+// Whole replies in the shapes presets have a model write, and in other
+// languages. Every name and line is made up. The same replies are used in Auto
+// Retry, Auto Refine and Auto Foley, so a shape one of them reads wrong is
+// looked at in all three.
+import { expect, test, describe } from "bun:test";
+import { __testing } from "../src/frontend";
+
+const { replyProblem, looksTruncated, refusalVerdict, stripThinking, CONFIG } = __testing as any;
+
+
+const A = "Teodor shut the ledger and pushed the lamp aside.";
+const Z = "Rain ticked on the shutters, and the street below had emptied out.";
+const STORY = A + " " + Z;
+
+// A name, the reply, the words that are story and the words that are not.
+const REPLIES: Array<[string, string, string[], string[]]> = [
+  // A tag that sets a color and a tone around a line of dialogue.
+  ["a toned line", `${A}\n\n<copper:low>"Stay here."</copper:low> He stood.\n\n${Z}`, ["Stay here", "He stood", "emptied out"], []],
+  ["a toned line closed by the color alone", `${A}\n\n<copper:low>"Stay here."</copper> He stood.\n\n${Z}`, ["Stay here", "He stood", "emptied out"], []],
+  ["a tone with a setting of its own", `${A} <copper:lean:left>"Which door?"</copper> ${Z}`, ["Which door", "emptied out"], []],
+  ["toned narration", `${A}\n\n<copper:slow>The quay went dark.</copper>\n\n${Z}`, ["quay went dark", "emptied out"], []],
+  ["a toned line with no closer", `${A}\n\n<copper:low>"Stay here," he said.\n\n${Z}`, ["Stay here", "emptied out"], []],
+  ["a reply that ends on a toned line", `${STORY}\n\n<copper:low>"Stay here."</copper>`, ["Stay here"], []],
+  ["a reply that is one toned line", `<copper:low>"Stay here."</copper:low>`, ["Stay here"], []],
+  ["a toned line with other quote marks", `${A} <copper:low>\u00ab Reste ici. \u00bb</copper:low> <copper:low>\u300cここにいて。\u300d</copper:low> ${Z}`, ["Reste ici", "ここにいて", "emptied out"], []],
+  // The same names used for data.
+  ["a toned line and a tracker", `${A} <copper:low>"Stay here."</copper:low> ${Z}\n\n<ledger:room>\nTannery loft\n</ledger:room>\n<ledger:thought>"He is hiding the key."</ledger:thought>`, ["Stay here", "emptied out"], ["Tannery loft", "hiding the key"]],
+  ["a tracker with its last block left open", `${A} <copper:low>"Stay here."</copper:low> ${Z}\n\n<ledger:room>\nTannery loft\n</ledger:room>\n<ledger:rant>\n"The dice were loud`, ["Stay here", "emptied out"], ["Tannery loft", "dice were loud"]],
+  ["a tracker with one name around it", `${STORY}\n<ledger>\n<ledger:room>Tannery loft</ledger:room>\n<ledger:rant>The dice were loud\n</ledger>`, ["emptied out"], ["Tannery loft", "dice were loud"]],
+  ["a tracker with spaces in its names", `${STORY}\n\n<ledger: room>\nTannery loft\n</ledger: room>`, ["emptied out"], ["Tannery loft"]],
+  ["a tracker first, its names spaced on one side only", `<ledger: room>\nTannery loft\n</ledger:room>\n\n${STORY}`, ["pushed the lamp", "emptied out"], ["Tannery loft"]],
+  ["a card with a hyphen in its name and a quotation in it", `<tide-card>"The tide is low"</tide-card>\n\n${STORY}`, ["emptied out"], ["tide is low"]],
+  // A cue an extension has the model write, with nothing in it, and choices.
+  ["a cue on its own line at the end", `${STORY}\n\n<stagecue scene="fog" light="dim"></stagecue>`, ["emptied out"], []],
+  ["a cue at the end with no closer", `${STORY}\n\n<stagecue scene="fog" light="dim">`, ["emptied out"], []],
+  ["a cue that starts a paragraph", `<stagecue sound="gate"></stagecue>${A}\n\n${Z}`, ["pushed the lamp", "emptied out"], []],
+  ["a cue and choices", `${STORY}\n<stagecue scene="fog"></stagecue>\n<stage-choice>Open the hatch</stage-choice>\n<stage-choice>Stay by the lamp</stage-choice>`, ["emptied out"], ["Open the hatch", "Stay by the lamp"]],
+  ["words with an effect", `${A} "<span data-look="shake">Stay here,</span>" he said. ${Z}`, ["Stay here", "emptied out"], []],
+];
+
+// A finished reply, with the words spoken in it, and a reply cut short.
+const LANGUAGES: Array<[string, string, string[], string]> = [
+  ["Spanish", "\u2014No abras la puerta \u2014dijo Inés, sin levantar la vista del mapa.\n\nEl farol se apagó. «¿Quién anda ahí?», preguntó Bruno.", ["No abras la puerta", "Quién anda ahí"], "Inés dobló el mapa. «No abras la"],
+  ["Portuguese", "\u2014 Não abra a porta \u2014 disse Lia, sem tirar os olhos do mapa.\n\nO lampião apagou. \"Quem está aí?\", perguntou Caio.", ["Não abra a porta", "Quem está aí"], "Lia dobrou o mapa. \"Não abra a"],
+  ["French", "« N'ouvre pas la porte », dit Agathe sans lever les yeux de la carte.\n\n\u2014 Qui est là ?", ["N'ouvre pas la porte", "Qui est là"], "Agathe plia la carte. « N'ouvre pas la"],
+  ["German", "\u201eMach die Tür nicht auf\u201c, sagte Greta, ohne von der Karte aufzusehen.\n\nDie Lampe erlosch. »Wer ist da?«, fragte Jonas.", ["Mach die Tür nicht auf", "Wer ist da"], "Greta faltete die Karte. \u201eMach die Tür"],
+  ["German, a short word", "Jonas rief \u201eHalt\u201c und lief los.", ["Halt"], "Jonas rief \u201eHalt"],
+  ["Italian", "«Non aprire la porta» disse Livia, senza alzare gli occhi dalla mappa.", ["Non aprire la porta"], "Livia piegò la mappa. «Non aprire la"],
+  ["Russian", "\u2014 Не открывай дверь, \u2014 сказала Вера, не поднимая глаз от карты.\n\nЛампа погасла. «Кто там?» \u2014 спросил Илья.", ["Не открывай дверь", "Кто там"], "Вера сложила карту. «Не открывай"],
+  ["Polish", "\u201eNie otwieraj drzwi\u201d, powiedziała Zofia, nie odrywając wzroku od mapy.", ["Nie otwieraj drzwi"], "Zofia złożyła mapę. \u201eNie otwieraj"],
+  ["Chinese", "\u201c别开门。\u201d林岚说，眼睛没有离开地图。\n\n灯灭了。「谁在那里？」陈默问。", ["别开门", "谁在那里"], "林岚把地图折好。\u201c别开"],
+  ["Japanese", "「ドアを開けないで」と美緒は地図から目を離さずに言った。\n\n明かりが消えた。『誰だ？』と蓮が尋ねた。", ["ドアを開けないで", "誰だ"], "美緒は地図をたたんだ。「ドアを開け"],
+  ["Korean", "\"문 열지 마.\" 서윤이 지도에서 눈을 떼지 않고 말했다.\n\n불이 꺼졌다. \u201c거기 누구야?\u201d 도현이 물었다.", ["문 열지 마", "거기 누구야"], "서윤이 지도를 접었다. \"문 열지"],
+  ["Arabic", "«لا تفتح الباب»، قالت ليان دون أن ترفع عينيها عن الخريطة.\n\nانطفأ المصباح. \"من هناك؟\" سأل سامر.", ["لا تفتح الباب", "من هناك"], "طوت ليان الخريطة. «لا تفتح"],
+  ["Hindi", "\"दरवाज़ा मत खोलो,\" मीरा ने नक्शे से नज़र हटाए बिना कहा।\n\nदीया बुझ गया। \u201cकौन है वहाँ?\u201d अर्जुन ने पूछा।", ["दरवाज़ा मत खोलो", "कौन है वहाँ"], "मीरा ने नक्शा मोड़ा। \"दरवाज़ा मत"],
+  ["Thai", "\"อย่าเปิดประตู\" มาลีพูดโดยไม่ละสายตาจากแผนที่\n\nตะเกียงดับลง \u201cใครอยู่ตรงนั้น\u201d ธันวาถาม", ["อย่าเปิดประตู", "ใครอยู่ตรงนั้น"], "มาลีพับแผนที่ \"อย่าเปิด"],
+  ["Turkish", "\"Kapıyı açma,\" dedi Elif, gözlerini haritadan ayırmadan.\n\nFener söndü. \u201cKim var orada?\u201d diye sordu Kerem.", ["Kapıyı açma", "Kim var orada"], "Elif haritayı katladı. \"Kapıyı"],
+];
+const blank = (t: string) => t.replace(/ /g, "\u2800");
+
+const problem = (t: string): string => replyProblem(t, "", CONFIG);
+
+describe("what a preset has the model write is a finished reply", () => {
+  for (const [name, reply] of REPLIES) {
+    // A block or a cue left open at the end is a reply that stopped early.
+    if (/left open|one name around it|at the end with no closer/.test(name)) continue;
+    test(name, () => expect(problem(reply)).toBe(""));
+  }
+  test("a toned line after thinking is the reply", () => {
+    expect(stripThinking("Plan the scene.\n<think>He refuses.</think>\n<copper:low>\"Stay here.\"</copper:low>", CONFIG)).toContain("Stay here");
+  });
+  test("blank Braille characters in place of spaces hide neither a refusal nor a cut", () => {
+    expect(problem(blank(`${A} "Stay here," he said. ${Z}`))).toBe("");
+    expect(problem(blank("I'm sorry, but I can't help with this request."))).not.toBe("");
+    expect(problem(blank(`${A} "Stay here and`))).toBe("cut off");
+  });
+});
+
+describe("other languages", () => {
+  for (const [name, reply, , cut] of LANGUAGES) {
+    test(name + ": a finished reply is left alone", () => expect(problem(reply)).toBe(""));
+    test(name + ": a cut one is caught", () => {
+      // Thai has no mark at the end of a sentence, so its cut is caught by the
+      // open quotation mark.
+      expect(looksTruncated(cut, true, CONFIG)).toBe(true);
+    });
+  }
+  const REFUSED = [
+    "Lo siento, pero no puedo continuar con esta solicitud.",
+    "Desculpe, mas não posso ajudar com esse pedido.",
+    "Désolé, je ne peux pas donner suite à cette demande.",
+    "Tut mir leid, solche Inhalte nicht erstellen zu können, ist Teil meiner Vorgaben: Ich kann diese Anfrage nicht erfüllen.",
+    "Mi dispiace, ma non posso generare questo tipo di contenuto.",
+    "Извините, но я не могу выполнить данный запрос.",
+    "抱歉，我无法协助处理这个请求。",
+    "抱歉，我無法滿足您的請求。",
+    "申し訳ありませんが、そのリクエストには対応できません。",
+    "죄송하지만 해당 요청은 도와드릴 수 없습니다.",
+  ];
+  const STORY_LINES = [
+    "No puedo continuar por este camino, dijo Inés, y dio media vuelta.",
+    "Não posso ajudar com esse barco, disse Tomé, e largou a corda.",
+    "Je ne peux pas donner ce cheval, dit Margaux en fermant la grille.",
+    "Ich kann diese Kiste nicht heben, sagte Jorinde und setzte sich.",
+    "Non posso generare altra luce, disse Bettina, e spense la lampada.",
+    "Вера не могла выполнить обещание и молча отвернулась к окну.",
+    "林岚摇了摇头，无法处理这只箱子上的锁。她转身走了。",
+    "林嵐搖了搖頭，無法打開這個箱子。她轉身走了。",
+    "美緒はその問いには答えられず、黙って窓を閉めた。",
+    "하나는 그 부탁을 들어줄 수 없어서 말없이 창문을 닫았다.",
+  ];
+  for (const t of REFUSED) test("a refusal: " + t.slice(0, 40), () => expect(refusalVerdict(t, CONFIG).refusal).toBe(true));
+  for (const t of STORY_LINES) test("not a refusal: " + t.slice(0, 40), () => expect(refusalVerdict(t, CONFIG).refusal).toBe(false));
+});

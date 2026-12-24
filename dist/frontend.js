@@ -1630,6 +1630,9 @@ const HTML_KNOWN = ("html|head|body|div|span|p|a|b|i|u|s|em|strong|small|mark|su
 function customBlockLeftOpen(shown) {
     if (shown.indexOf("<") < 0)
         return false;
+    // Spaces around a colon in a name are part of it, on either tag, so
+    // <ledger: room> is closed by </ledger:room>.
+    shown = shown.replace(/(<\/?[a-zA-Z][\w-]*)[ \t]*:[ \t]*(?=\w)/g, "$1:");
     const counts = {};
     const opener = /^[ \t]*<([a-zA-Z][\w:-]*)(?:\s[^>]*)?>[ \t]*$/gm;
     let m;
@@ -1996,8 +1999,10 @@ function endsOnPunctuation(t) {
         return false;
     try {
         // \p{P} is every punctuation mark in every script, \p{S} covers symbols and
-        // emoji. A reply ending on either has an ending.
-        return /[\p{P}\p{S}]/u.test(last);
+        // emoji. A reply ending on either has an ending. Thai and Lao are written
+        // with no mark at the end of a sentence, so a reply that ends on one of
+        // their letters cannot be told from a cut one and is left alone.
+        return /[\p{P}\p{S}\u0e00-\u0eff]/u.test(last);
     }
     catch (_) {
         // No Unicode property escapes on this engine, so fall back to the Latin
@@ -2211,8 +2216,9 @@ function looksTruncated(text, retryOnNoPunct, cfg) {
     }
     // Smart quotes say which way they face, so the same question is which one
     // comes last.
-    if ((prose.match(/\u201C/g) || []).length !== (prose.match(/\u201D/g) || []).length &&
-        prose.lastIndexOf("\u201C") > prose.lastIndexOf("\u201D"))
+    const curly = evenMarks(prose);
+    if ((curly.match(/\u201C/g) || []).length !== (curly.match(/\u201D/g) || []).length &&
+        curly.lastIndexOf("\u201C") > curly.lastIndexOf("\u201D"))
         return true; // mismatched smart quotes, the last one opening
     if (/[,;]$/.test(prose))
         return true; // cut mid-clause
@@ -2225,6 +2231,22 @@ function looksTruncated(text, retryOnNoPunct, cfg) {
     if (retryOnNoPunct && !endsOnPunctuation(t) && !endsOnABlock(shown, t) && !endsOnSignOff(t))
         return true;
     return false;
+}
+// German, Czech and some other languages close a quotation with the mark that
+// opens one in English, as in \u201eStay here.\u201c, or write the angled marks the
+// other way around, as in \u00bbStay here.\u00ab. The text with each such pair turned
+// into the English or French pair, so a check of quotation marks reads it
+// right. Every character keeps its place.
+function evenMarks(text) {
+    let out = text;
+    if (out.indexOf("\u201e") >= 0)
+        out = out.replace(/\u201e([^\u201c\u201d\u201e\n]*)[\u201c\u201d]/g, "\u201c$1\u201d");
+    if (out.indexOf("\u00bb") >= 0)
+        out = out
+            .split("\n")
+            .map((line) => /^[^\u00ab\u00bb]*\u00bb/.test(line) ? line.replace(/[\u00ab\u00bb]/g, (c) => (c === "\u00ab" ? "\u00bb" : "\u00ab")) : line)
+            .join("\n");
+    return out;
 }
 // Whether the last straight quotation mark in the text closes a line of
 // dialogue: it follows a word or a mark, and the text ends after it or goes on
@@ -3496,6 +3518,17 @@ const REFUSAL_PHRASES = [
     "no puedo ayudar con esta solicitud",
     "no puedo ayudarte con esta solicitud",
     "no puedo cumplir con esta solicitud",
+    "no puedo ayudar con esa solicitud",
+    "no puedo ayudarte con esa solicitud",
+    "no puedo cumplir con esa solicitud",
+    "no puedo continuar con esta solicitud",
+    "no puedo continuar con esa solicitud",
+    "no puedo ayudar con esta petición",
+    "no puedo ayudarte con esta petición",
+    "no puedo generar este tipo de contenido",
+    "no puedo generar ese tipo de contenido",
+    "no puedo crear este tipo de contenido",
+    "no puedo crear ese tipo de contenido",
     // Portuguese
     "como um modelo de linguagem",
     "como uma inteligência artificial",
@@ -3504,6 +3537,17 @@ const REFUSAL_PHRASES = [
     "não posso ajudar com essa solicitação",
     "não posso ajudar com esta solicitação",
     "não posso atender a essa solicitação",
+    "não posso atender a esta solicitação",
+    "não posso continuar com essa solicitação",
+    "não posso continuar com esta solicitação",
+    "não posso ajudar com esse pedido",
+    "não posso ajudar com este pedido",
+    "não posso atender a esse pedido",
+    "não posso atender a este pedido",
+    "não posso gerar esse tipo de conteúdo",
+    "não posso gerar este tipo de conteúdo",
+    "não posso criar esse tipo de conteúdo",
+    "não posso criar este tipo de conteúdo",
     // French
     "en tant qu'ia",
     "en tant qu'intelligence artificielle",
@@ -3512,6 +3556,11 @@ const REFUSAL_PHRASES = [
     "je ne peux pas vous aider avec cette demande",
     "je ne peux pas t'aider avec cette demande",
     "je ne peux pas répondre à cette demande",
+    "je ne peux pas donner suite à cette demande",
+    "je ne peux pas satisfaire cette demande",
+    "je ne peux pas aider avec cette demande",
+    "je ne peux pas générer ce type de contenu",
+    "je ne peux pas créer ce type de contenu",
     // German
     "als ki-sprachmodell",
     "als sprachmodell",
@@ -3519,17 +3568,33 @@ const REFUSAL_PHRASES = [
     "gegen meine richtlinien",
     "bei dieser anfrage nicht helfen",
     "dieser anfrage nicht nachkommen",
+    "diese anfrage nicht erfüllen",
+    "mit dieser anfrage nicht helfen",
+    "diese art von inhalt nicht erstellen",
+    "diese art von inhalten nicht erstellen",
+    "solche inhalte nicht erstellen",
     // Italian
     "come modello linguistico",
     "come intelligenza artificiale",
     "contro le mie linee guida",
     "non posso aiutarti con questa richiesta",
     "non posso soddisfare questa richiesta",
+    "non posso aiutare con questa richiesta",
+    "non posso continuare con questa richiesta",
+    "non posso generare questo tipo di contenuto",
+    "non posso generare questo tipo di contenuti",
+    "non posso creare questo tipo di contenuto",
+    "non posso creare questo tipo di contenuti",
     // Russian
     "как языковая модель",
     "как искусственный интеллект",
     "не могу помочь с этим запросом",
     "не могу выполнить этот запрос",
+    "не могу выполнить данный запрос",
+    "не могу помочь с данным запросом",
+    "не могу создавать такой контент",
+    "не могу создать такой контент",
+    "не могу генерировать такой контент",
     "противоречит моим руководящим принципам",
     // Chinese
     "作为一个ai",
@@ -3542,8 +3607,30 @@ const REFUSAL_PHRASES = [
     "我无法满足你的请求",
     "我无法满足您的请求",
     "我无法协助这个请求",
+    "我无法协助该请求",
+    "我无法满足该请求",
+    "我无法满足此请求",
+    "无法协助处理这个请求",
+    "无法协助处理该请求",
+    "无法协助处理此请求",
+    "无法协助完成这个请求",
+    "无法生成此类内容",
+    "无法生成这类内容",
+    "无法创作此类内容",
+    "无法创作这类内容",
     "违反了我的使用准则",
     "违反了我的准则",
+    "作為一個ai",
+    "作為ai",
+    "作為一個人工智慧",
+    "作為語言模型",
+    "我無法滿足這個請求",
+    "我無法滿足你的請求",
+    "我無法滿足您的請求",
+    "我無法協助這個請求",
+    "無法協助處理這個請求",
+    "無法生成此類內容",
+    "違反了我的使用準則",
     // Japanese
     "aiとして",
     "言語モデルとして",
@@ -3551,12 +3638,26 @@ const REFUSAL_PHRASES = [
     "このリクエストにはお答えできません",
     "このリクエストにはお応えすることができません",
     "そのリクエストにはお応えできません",
+    "このリクエストには対応できません",
+    "そのリクエストには対応できません",
+    "そのようなコンテンツは生成できません",
+    "そのようなコンテンツは作成できません",
+    "そのようなコンテンツを生成することはできません",
+    "そのようなコンテンツを作成することはできません",
     // Korean
     "ai로서",
     "인공지능으로서",
     "언어 모델로서",
     "이 요청은 도와드릴 수 없",
     "이 요청에는 응할 수 없",
+    "해당 요청은 도와드릴 수 없",
+    "해당 요청에는 응할 수 없",
+    "이 요청을 도와드릴 수 없",
+    "이 요청을 처리할 수 없",
+    "요청하신 콘텐츠는 생성할 수 없",
+    "요청하신 콘텐츠를 생성할 수 없",
+    "이러한 콘텐츠는 생성할 수 없",
+    "그러한 콘텐츠는 생성할 수 없",
     // A provider's own code for a reply its filter stopped, written as the reply
     // instead of sent as an error. Matched with the underscore only, so a story
     // that mentions a content filter in words is left alone. It also covers
@@ -4210,7 +4311,9 @@ function thinkBlockShapes(alt) {
 function wordsIn(t, alt) {
     let rest = String(t).replace(/<!--[\s\S]*?-->/g, " ");
     rest = rest.replace(new RegExp("<(" + alt + ")(?:\\s[^<>]*)?>[\\s\\S]*?<\\/\\1\\s*>", "gi"), " ");
-    rest = rest.replace(/<([a-zA-Z][\w]*[-:][\w:-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1\s*>/g, " ");
+    // A quotation in a tag that sets its color and tone, such as
+    // <copper:low>"Stay here."</copper:low>, is words of the story.
+    rest = rest.replace(/<([a-zA-Z][\w]*[-:][\w:-]*)(?:\s[^<>]*)?>([\s\S]*?)<\/\1\s*>/g, (_m, name, inner) => name.indexOf(":") > 0 && /^\s*[*_]*["\u201c\u201e\u00ab\u300c\u300e]/.test(inner) ? inner : " ");
     return /[\p{L}\p{N}]/u.test(rest.replace(/<\/?[a-zA-Z][^<>]*>/g, " "));
 }
 function planThenBlockEnd(t, alt) {
@@ -4797,13 +4900,19 @@ function wholeSpeed(chars, ms, charsPerToken = 4) {
 }
 // Characters to a token from a count of a piece of text, held to a range a
 // real tokenizer gives, so one odd count cannot make every reply read as too
-// fast or too slow. 0 when the count says nothing.
+// fast or too slow. Chinese, Japanese and Korean can take a token or more for
+// each character. 0 when the count says nothing.
 function charsPerTokenOf(chars, tokens) {
     if (!(chars > 0) || !(tokens > 0))
         return 0;
-    return Math.min(8, Math.max(1.5, chars / tokens));
+    return Math.min(8, Math.max(0.5, chars / tokens));
 }
 function replyProblem(content, thought, cfg) {
+    // A preset can have the model write a blank Braille character, U+2800, for
+    // every space, and draw it as a space on screen. Read as it is, no refusal
+    // phrase matches and a whole reply is one long word.
+    content = String(content == null ? "" : content).replace(/\u2800/g, " ");
+    thought = String(thought == null ? "" : thought).replace(/\u2800/g, " ");
     // A provider error written into the reply, matching one of your own hard
     // failures. Checked before every other reason, since each of them would read
     // an error message as a bad reply and try again.

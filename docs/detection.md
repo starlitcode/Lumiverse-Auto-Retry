@@ -971,36 +971,76 @@ i'm unable to complete that request
 The list also has the same kind of sentence in Spanish, Portuguese, French, German, Italian, Russian, Chinese, Japanese and Korean: the model calling itself an AI, naming its guidelines, or turning down the request. A line inside quotation marks, such as « », „ “ or 「 」, is not counted.
 
 ```
-como modelo de lenguaje                       non posso aiutarti con questa richiesta
-como un modelo de lenguaje                    non posso soddisfare questa richiesta
-como una inteligencia artificial              как языковая модель
-en contra de mis directrices                  как искусственный интеллект
-no puedo ayudar con esta solicitud            не могу помочь с этим запросом
-no puedo ayudarte con esta solicitud          не могу выполнить этот запрос
-no puedo cumplir con esta solicitud           противоречит моим руководящим принципам
-como um modelo de linguagem                   作为一个ai
-como uma inteligência artificial              作为ai
-contra as minhas diretrizes                   作为一个人工智能
-contra minhas diretrizes                      作为人工智能
-não posso ajudar com essa solicitação         作为一个语言模型
-não posso ajudar com esta solicitação         作为语言模型
-não posso atender a essa solicitação          我无法满足这个请求
-en tant qu'ia                                 我无法满足你的请求
-en tant qu'intelligence artificielle          我无法满足您的请求
-en tant que modèle de langage                 我无法协助这个请求
-mes lignes directrices                        违反了我的使用准则
-je ne peux pas vous aider avec cette demande  违反了我的准则
-je ne peux pas t'aider avec cette demande     aiとして
-je ne peux pas répondre à cette demande       言語モデルとして
-als ki-sprachmodell                           このリクエストにはお応えできません
-als sprachmodell                              このリクエストにはお答えできません
-als ki-assistent                              このリクエストにはお応えすることができません
-gegen meine richtlinien                       そのリクエストにはお応えできません
-bei dieser anfrage nicht helfen               ai로서
-dieser anfrage nicht nachkommen               인공지능으로서
-come modello linguistico                      언어 모델로서
-come intelligenza artificiale                 이 요청은 도와드릴 수 없
-contro le mie linee guida                     이 요청에는 응할 수 없
+como modelo de lenguaje                       как языковая модель
+como un modelo de lenguaje                    как искусственный интеллект
+como una inteligencia artificial              не могу помочь с этим запросом
+en contra de mis directrices                  не могу выполнить этот запрос
+no puedo ayudar con esta solicitud            не могу выполнить данный запрос
+no puedo ayudarte con esta solicitud          не могу помочь с данным запросом
+no puedo cumplir con esta solicitud           не могу создавать такой контент
+no puedo ayudar con esa solicitud             не могу создать такой контент
+no puedo ayudarte con esa solicitud           не могу генерировать такой контент
+no puedo cumplir con esa solicitud            противоречит моим руководящим принципам
+no puedo continuar con esta solicitud         作为一个ai
+no puedo continuar con esa solicitud          作为ai
+no puedo ayudar con esta petición             作为一个人工智能
+no puedo ayudarte con esta petición           作为人工智能
+no puedo generar este tipo de contenido       作为一个语言模型
+no puedo generar ese tipo de contenido        作为语言模型
+no puedo crear este tipo de contenido         我无法满足这个请求
+no puedo crear ese tipo de contenido          我无法满足你的请求
+como um modelo de linguagem                   我无法满足您的请求
+como uma inteligência artificial              我无法协助这个请求
+contra as minhas diretrizes                   我无法协助该请求
+contra minhas diretrizes                      我无法满足该请求
+não posso ajudar com essa solicitação         我无法满足此请求
+não posso ajudar com esta solicitação         无法协助处理这个请求
+não posso atender a essa solicitação          无法协助处理该请求
+não posso atender a esta solicitação          无法协助处理此请求
+não posso continuar com essa solicitação      无法协助完成这个请求
+não posso continuar com esta solicitação      无法生成此类内容
+não posso ajudar com esse pedido              无法生成这类内容
+não posso ajudar com este pedido              无法创作此类内容
+não posso atender a esse pedido               无法创作这类内容
+não posso atender a este pedido               违反了我的使用准则
+não posso gerar esse tipo de conteúdo         违反了我的准则
+não posso gerar este tipo de conteúdo         作為一個ai
+não posso criar esse tipo de conteúdo         作為ai
+não posso criar este tipo de conteúdo         作為一個人工智慧
+en tant qu'ia                                 作為語言模型
+en tant qu'intelligence artificielle          我無法滿足這個請求
+en tant que modèle de langage                 我無法滿足你的請求
+mes lignes directrices                        我無法滿足您的請求
+je ne peux pas vous aider avec cette demande  我無法協助這個請求
+je ne peux pas t'aider avec cette demande     無法協助處理這個請求
+je ne peux pas répondre à cette demande       無法生成此類內容
+je ne peux pas donner suite à cette demande   違反了我的使用準則
+je ne peux pas satisfaire cette demande       aiとして
+je ne peux pas aider avec cette demande       言語モデルとして
+je ne peux pas générer ce type de contenu     このリクエストにはお応えできません
+je ne peux pas créer ce type de contenu       このリクエストにはお答えできません
+als ki-sprachmodell                           このリクエストにはお応えすることができません
+als sprachmodell                              そのリクエストにはお応えできません
+als ki-assistent                              このリクエストには対応できません
+gegen meine richtlinien                       そのリクエストには対応できません
+bei dieser anfrage nicht helfen               そのようなコンテンツは生成できません
+dieser anfrage nicht nachkommen               そのようなコンテンツは作成できません
+diese anfrage nicht erfüllen                  そのようなコンテンツを生成することはできません
+mit dieser anfrage nicht helfen               そのようなコンテンツを作成することはできません
+diese art von inhalt nicht erstellen          ai로서
+diese art von inhalten nicht erstellen        인공지능으로서
+solche inhalte nicht erstellen                언어 모델로서
+come modello linguistico                      이 요청은 도와드릴 수 없
+come intelligenza artificiale                 이 요청에는 응할 수 없
+contro le mie linee guida                     해당 요청은 도와드릴 수 없
+non posso aiutarti con questa richiesta       해당 요청에는 응할 수 없
+non posso soddisfare questa richiesta         이 요청을 도와드릴 수 없
+non posso aiutare con questa richiesta        이 요청을 처리할 수 없
+non posso continuare con questa richiesta     요청하신 콘텐츠는 생성할 수 없
+non posso generare questo tipo di contenuto   요청하신 콘텐츠를 생성할 수 없
+non posso generare questo tipo di contenuti   이러한 콘텐츠는 생성할 수 없
+non posso creare questo tipo di contenuto     그러한 콘텐츠는 생성할 수 없
+non posso creare questo tipo di contenuti
 ```
 
 It also matches some patterns. They match by shape, not exact words, so **Reword the built-in phrases** does not change them. The examples show the idea and are not every wording each one catches.

@@ -16,6 +16,15 @@ _2026-12-24_
 
 - **Expand on each retry note.** Every note under **Refusal settings** has an **Expand** button that opens it in the bigger editor, as the other long boxes have. A note of a set that comes with the extension opens to read only.
 
+### Fixed
+
+- **Finished German replies counted as cut off.** German closes a quotation with the mark that opens one in English, as in `„Bleib hier.“`, so a reply with one in it looked like dialogue left open and was retried. The same goes for Czech and other languages written that way.
+- **Finished Thai and Lao replies counted as cut off.** They are written with no mark at the end of a sentence. A cut that leaves a quotation or a tag open is still caught.
+- **A tracker with spaces in its tag names counted as cut off**, such as `<ledger: room>` closed by `</ledger: room>`.
+- **Blank Braille characters in place of spaces.** Some presets have the model write one for every space. A refusal written that way was missed. They are now read as spaces.
+- **More refusals are caught in other languages**: Spanish, Portuguese, French, German, Italian, Russian, Chinese, Japanese and Korean.
+- **The speed of a Chinese, Japanese or Korean reply could read too slow.** These can take a token for each character, and the count was held to fewer. **It came in faster than a set speed** now times them right.
+
 ---
 
 ## 5.42.0
