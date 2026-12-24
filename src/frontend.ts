@@ -5256,6 +5256,12 @@ function paintedBg(el: any): Rgba | null {
   return mixed;
 }
 
+// What each element paints, kept while one sweep runs. Every line asks for the
+// same parents, so read afresh each time they were most of the wait when the
+// settings open. A sweep writes text color and nothing else, so what is kept
+// cannot go stale while it runs.
+let bgSeen: Map<any, Rgba | null> | null = null;
+
 function backdropOf(el: any): Rgba {
   const layers: Rgba[] = [];
   let p: any = el;
@@ -5263,7 +5269,11 @@ function backdropOf(el: any): Rgba {
   while (p && hops < 24) {
     let c: Rgba | null = null;
     try {
-      c = paintedBg(p);
+      if (bgSeen && bgSeen.has(p)) c = bgSeen.get(p) || null;
+      else {
+        c = paintedBg(p);
+        if (bgSeen) bgSeen.set(p, c);
+      }
     } catch (_) {}
     if (c && c[3] > 0) {
       layers.push(c);
@@ -5519,8 +5529,10 @@ function sweepTree(root: any, min?: number) {
     const all: any[] = [root].concat(
       Array.prototype.slice.call(root.querySelectorAll("*")),
     );
+    bgSeen = new Map();
     for (const el of all) if (paintsText(el)) fixContrast(el, min);
   } catch (_) {}
+  bgSeen = null;
 }
 
 // Everything the color repairs have been run over, and at what floor. A repair

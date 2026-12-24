@@ -5207,6 +5207,11 @@ function paintedBg(el) {
     mixed[3] = base[3] >= 0.999 ? 1 : Math.min(1, base[3] + over[3] * (1 - base[3]));
     return mixed;
 }
+// What each element paints, kept while one sweep runs. Every line asks for the
+// same parents, so read afresh each time they were most of the wait when the
+// settings open. A sweep writes text color and nothing else, so what is kept
+// cannot go stale while it runs.
+let bgSeen = null;
 function backdropOf(el) {
     const layers = [];
     let p = el;
@@ -5214,7 +5219,13 @@ function backdropOf(el) {
     while (p && hops < 24) {
         let c = null;
         try {
-            c = paintedBg(p);
+            if (bgSeen && bgSeen.has(p))
+                c = bgSeen.get(p) || null;
+            else {
+                c = paintedBg(p);
+                if (bgSeen)
+                    bgSeen.set(p, c);
+            }
         }
         catch (_) { }
         if (c && c[3] > 0) {
@@ -5502,11 +5513,13 @@ function sweepTree(root, min) {
         if (!root || !root.querySelectorAll)
             return;
         const all = [root].concat(Array.prototype.slice.call(root.querySelectorAll("*")));
+        bgSeen = new Map();
         for (const el of all)
             if (paintsText(el))
                 fixContrast(el, min);
     }
     catch (_) { }
+    bgSeen = null;
 }
 let repairs = [];
 function keepReadable(el, kind, min) {
