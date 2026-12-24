@@ -214,6 +214,8 @@ Two skills are available. Load them before starting work.
   `test/no-caps.test.ts` fails on a list that stops at a fixed count. The panel and the
   server each clean a list, so a cap is taken out of both. A cap
   found anywhere else is reported to the owner, not left in place.
+  The one exception is the retry notes, which stop at 10 (`MAX_NOTES`). The
+  panel and the docs say so, and the owner is fine with it.
 - `test/host-calls.test.ts` needs a `try {` within 60 lines above every
   `spindle.x.y(` call. Keep comments above the `try`, not between it and the call.
 - Every built-in text sent to a model, prompts, notes and checks alike,
