@@ -577,9 +577,9 @@ are the defaults. An effect the owner asks for overrides them.
   edge is cut off while held. The check "no pressed button is cut off"
   guards this.
 - The mark on the open tab of the Log, its fill and edge, flows to the tab
-  picked (`flowMark`), as the owner asked: the near side goes first and the
-  far side follows, like water. It is one piece moved by the code, one frame
-  at a time. While it moves, no tab draws a mark of its own. A fill that
+  picked (`flowMark`), as the owner asked, the same in all three extensions:
+  the near side goes first and the far side follows, like water. It is one
+  piece moved by the code, one frame at a time. While it moves, no tab draws a mark of its own. A fill that
   fades while the edge moves at once shows two tabs half marked, which reads
   as a flicker. The check "the open tab's mark flows to the tab picked"
   guards this.

@@ -1048,7 +1048,11 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, t
         const [x, y, z] = [await px(a), await px(b), await px(c)];
         return [count(x, y), count(x, z)];
       }, [own, drawn, bare]);
-      return { there, back, turned, differ, seen };
+      const round = await page.evaluate(() => {
+        const r = document.querySelector('[data-ar-tab][aria-selected="true"]').getBoundingClientRect();
+        return 2 * (r.width + r.height);
+      });
+      return { there, back, turned, differ, seen, round };
     });
     const read = (marks) => {
       let step = 0;
@@ -1071,8 +1075,8 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, t
     }
     const t = read(out.turned);
     check(n + ": a second tap while it moves turns it round, with no jump", t.one && t.whole && (still || t.step < (out.there.to[0]) * 0.35), JSON.stringify(t));
-    // At a UI Scale other than 100%, one edge can land a pixel apart.
-    check(n + ": the moving mark looks the same as the tab's own", out.seen > 300 && out.differ < out.seen * 0.05, out.differ + " pixels differ, of " + out.seen + " in the mark");
+    // At a UI Scale other than 100%, an edge can land one pixel apart.
+    check(n + ": the moving mark looks the same as the tab's own", out.seen > 300 && out.differ <= (zoom === 1 ? out.seen * 0.02 : out.round), out.differ + " pixels differ, of " + out.seen + " in the mark");
     check(n + ": no console errors", errors.length === 0, errors);
   }
 }
