@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.43.0
+
+_2026-12-24_
+
+### Added
+
+- **Expand on each retry note.** Every note under **Refusal settings** has an **Expand** button that opens it in the bigger editor, as the other long boxes have. A note of a set that comes with the extension opens to read only.
+
+---
+
 ## 5.42.0
 
 _2026-12-24_

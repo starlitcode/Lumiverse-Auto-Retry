@@ -859,6 +859,96 @@ console.log("\nDebug info opens in the full-size editor");
   }
 }
 
+console.log("\neach retry note opens in the full-size editor");
+{
+  const notes = [{ text: "Stay with the ferry.", role: "system", fromTry: 2 }, { text: "The storm is still coming.", role: "user", fromTry: 12 }];
+  for (const [label, viewport, touch, zoom] of [
+    ["small phone", { width: 360, height: 740 }, true, 1],
+    ["phone", { width: 412, height: 860 }, true, 1],
+    ["phone, zoom 1.25", { width: 412, height: 860 }, true, 1.25],
+    ["phone, zoom 0.85", { width: 412, height: 860 }, true, 0.85],
+    ["laptop", { width: 1280, height: 860 }, false, 1],
+  ]) {
+    const { errors } = await inPanel(browser, { viewport, touch, css: "body{zoom:" + zoom + "}", settings: { refusalNote: true, refusalNotes: notes } }, async (page) => {
+      await page.evaluate(async () => {
+        for (const b of [...document.querySelectorAll("#modal [aria-expanded]")])
+          if (/Refusal settings/.test(b.textContent || "") && b.getAttribute("aria-expanded") === "false") b.click();
+        await new Promise((r) => setTimeout(r, 500));
+      });
+      const row = page.locator('#modal [data-ar-note-row="1"]');
+      await row.scrollIntoViewIfNeeded();
+      const fit = await page.evaluate(() => [...document.querySelectorAll("#modal [data-ar-note-row]")].map((r) => {
+        const box = r.getBoundingClientRect();
+        const ex = r.querySelector("[data-ar-note-expand]");
+        const parts = [...r.firstElementChild.children].flatMap((x) => (x.querySelector("button") && x.children.length > 1 ? [...x.children] : [x])).map((x) => x.getBoundingClientRect());
+        const b = ex ? ex.getBoundingClientRect() : null;
+        return {
+          has: !!ex,
+          tall: ex ? ex.offsetHeight : 0,
+          inside: parts.every((p) => p.left >= box.left - 1 && p.right <= box.right + 1),
+          clear: parts.every((p, i) => parts.every((q, j) => i === j || p.right <= q.left + 0.5 || q.right <= p.left + 0.5 || p.bottom <= q.top + 0.5 || q.bottom <= p.top + 0.5)),
+          // Beside the button that removes the note, at the end of the row.
+          paired: !!b && (() => {
+            const d = r.querySelector("[data-ar-note-drop]").getBoundingClientRect();
+            return Math.abs(d.top + d.height / 2 - b.top - b.height / 2) < 2 && d.left > b.right && Math.abs(d.right - box.right) < 2;
+          })(),
+        };
+      }));
+      check(label + ": every note has Expand", fit.length === 2 && fit.every((f) => f.has), fit);
+      check(label + ": Expand and the button that removes the note stay side by side at the right", fit.every((f) => f.paired), fit);
+      check(label + ": nothing in a note's row overlaps or runs off the side", fit.every((f) => f.inside && f.clear), fit);
+      if (touch) check(label + ": Expand is tall enough for a finger", fit.every((f) => f.tall >= 32), fit);
+      const edit = async (text, how) => {
+        const ex = page.locator('#modal [data-ar-note-expand="1"]');
+        await (touch ? ex.tap() : ex.click());
+        await page.waitForTimeout(350);
+        const big = page.locator("[data-ar-shade] textarea");
+        const was = { value: await big.inputValue(), name: await big.getAttribute("aria-label"), focus: await page.evaluate(() => document.activeElement && document.activeElement.tagName) };
+        await big.fill(text);
+        await page.locator('[data-ar-shade] button:has-text("' + how + '")').click();
+        await page.waitForTimeout(500);
+        return { was, now: await page.evaluate(() => [...document.querySelectorAll("#modal [data-ar-note-row] textarea")].map((t) => t.value)) };
+      };
+      const one = await edit("The storm is close.\nThe lamps go out.", "Done");
+      check(label + ": it opens with that note's text and number", one.was.value === notes[1].text && one.was.name === "Note 2", one.was);
+      if (touch) check(label + ": opening it brings up no keyboard", one.was.focus !== "TEXTAREA", one.was);
+      check(label + ": Done writes it back to that note only", one.now[0] === notes[0].text && one.now[1] === "The storm is close.\nThe lamps go out.", one.now);
+      const two = await edit("thrown", "Cancel");
+      check(label + ": Cancel leaves the note as it was", two.now[1] === one.now[1] && two.was.value === one.now[1], two);
+      // Another note added draws the list again from what is kept.
+      const kept = await page.evaluate(async () => {
+        document.querySelector('#modal button[aria-label="Add another note"]').click();
+        await new Promise((r) => setTimeout(r, 700));
+        return [...document.querySelectorAll("#modal [data-ar-note-row] textarea")].map((t) => t.value);
+      });
+      check(label + ": the text is kept when the list is drawn again", kept.length === 3 && kept[1] === one.now[1], kept);
+      if (process.env.NOTE_SHOTS) await page.screenshot({ path: process.env.NOTE_SHOTS + "/" + label.replace(/\W+/g, "-") + "-own.png" });
+      // A note of a set that comes with it opens to read, not to change.
+      await page.evaluate(async () => {
+        const sel = [...document.querySelectorAll("#modal select")].find((s) => [...s.options].some((o) => /A nudge/.test(o.textContent)));
+        sel.value = [...sel.options].find((o) => /A nudge/.test(o.textContent)).value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 400));
+      });
+      const first = page.locator('#modal [data-ar-note-expand="0"]');
+      const text = await page.evaluate(() => { const t = document.querySelector("#modal [data-ar-note-row] textarea"); return { value: t.value, held: t.readOnly }; });
+      await (touch ? first.tap() : first.click());
+      await page.waitForTimeout(350);
+      const seen = await page.evaluate(() => {
+        const t = document.querySelector("[data-ar-shade] textarea");
+        return { value: t.value, held: t.readOnly, buttons: [...t.parentElement.querySelectorAll("button")].map((b) => b.textContent.trim()) };
+      });
+      check(label + ": a built-in note opens to read only", text.held && seen.held && seen.value === text.value && seen.buttons.join() === "Close", { text, seen });
+      if (process.env.NOTE_SHOTS) await page.screenshot({ path: process.env.NOTE_SHOTS + "/" + label.replace(/\W+/g, "-") + "-held.png" });
+      await page.locator('[data-ar-shade] button:has-text("Close")').click();
+      await page.waitForTimeout(500);
+      const after = await page.evaluate(() => ({ open: document.querySelectorAll("[data-ar-shade] textarea").length, value: document.querySelector("#modal [data-ar-note-row] textarea").value }));
+      check(label + ": Close shuts it and changes nothing", after.open === 0 && after.value === text.value, after);
+    });
+    check(label + ": no console errors", errors.length === 0, errors);
+  }
+}
+
 console.log("\nthe full-size editor keeps what was typed unless Cancel is pressed");
 {
   // A tap outside the box, or Escape, writes the text back, as Done does.
