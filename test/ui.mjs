@@ -940,6 +940,234 @@ console.log("\na line under a button stays put when a tap says it again");
   });
 }
 
+// ---- the open tab's mark flows to the tab picked ----
+// Read on every frame of a real tap. One mark is drawn at a time, fill and edge
+// together. It leaves the old tab, stretches across, and gathers on the new one
+// with no jump, on a busy page too. The last frame of the move looks the same
+// as the tab at rest.
+console.log("\nthe open tab's mark flows to the tab picked");
+for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
+  for (const [zoom, still, busy] of [[1, false, false], [1.25, false, false], [0.85, false, false], [1, false, true], [1, true, false]]) {
+    const n = label + ", zoom " + zoom + (still ? ", Reduce motion" : "") + (busy ? ", busy page" : "");
+    const { out, errors } = await inPanel(browser, { viewport, touch, css: "body{zoom:" + zoom + "}", settings: { liveLog: true, reduceMotion: still } }, async (page) => {
+      await page.waitForTimeout(400);
+      const spot = (name) => page.evaluate((name) => {
+        const r = [...document.querySelectorAll("[data-ar-tab]")].find((x) => x.textContent === name).getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      }, name);
+      const press = async (name) => {
+        const at = await spot(name);
+        if (touch) await page.touchscreen.tap(at.x, at.y);
+        else await page.mouse.click(at.x, at.y);
+      };
+      await page.evaluate((busy) => {
+        const strip = document.querySelector("[data-ar-tab]").parentElement;
+        const ink = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return 1; const p = m[1].split(/[ ,/]+/); return p.length > 3 ? Number(p[3]) : 1; };
+        window.__marks = [];
+        const step = () => {
+          const z = strip.getBoundingClientRect().width / strip.offsetWidth;
+          const left = strip.getBoundingClientRect().left;
+          const found = [];
+          let whole = true;
+          for (const x of strip.children) {
+            const cs = getComputedStyle(x);
+            const fill = ink(cs.backgroundColor) > 0;
+            const edge = cs.boxShadow !== "none";
+            if (fill !== edge) whole = false;
+            const r = x.getBoundingClientRect();
+            if (fill || edge) found.push([(r.left - left) / z, (r.right - left) / z]);
+          }
+          const own = getComputedStyle(strip, "::before");
+          if (own.content !== "none" && own.position === "absolute") {
+            if (!(ink(own.backgroundColor) > 0) || own.boxShadow === "none") whole = false;
+            const x = parseFloat(own.left);
+            found.push([x, x + parseFloat(own.width)]);
+          }
+          window.__marks.push({ n: found.length, whole, l: found[0] ? found[0][0] : 0, r: found[0] ? found[0][1] : 0 });
+          if (busy) { const s = performance.now(); while (performance.now() - s < 45) {} }
+          window.__probe = requestAnimationFrame(step);
+        };
+        window.__probe = requestAnimationFrame(step);
+      }, busy);
+      const run = async (name) => {
+        await page.evaluate(() => { window.__marks.length = 0; });
+        await page.waitForTimeout(busy ? 150 : 60);
+        await press(name);
+        await page.waitForTimeout(busy ? 1400 : 800);
+        return page.evaluate((name) => {
+          const strip = document.querySelector("[data-ar-tab]").parentElement;
+          const z = strip.getBoundingClientRect().width / strip.offsetWidth;
+          const b = [...strip.children].find((x) => x.textContent === name).getBoundingClientRect();
+          const s = strip.getBoundingClientRect();
+          return { marks: window.__marks.slice(), to: [(b.left - s.left) / z, (b.right - s.left) / z] };
+        }, name);
+      };
+      const there = await run("Replaced");
+      const back = await run("Log");
+      // Two taps close together: the mark turns round from where it is.
+      await page.evaluate(() => { window.__marks.length = 0; });
+      await press("Stats");
+      await page.waitForTimeout(120);
+      await press("Prompt");
+      await page.waitForTimeout(busy ? 1400 : 800);
+      const turned = await page.evaluate(() => { cancelAnimationFrame(window.__probe); return window.__marks.slice(); });
+      // The mark held still over the open tab, against the tab's own.
+      await page.evaluate(() => { document.getElementById("modal").style.visibility = "hidden"; });
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(250);
+      const own = (await page.screenshot()).toString("base64");
+      await page.evaluate(() => {
+        const strip = document.querySelector("[data-ar-tab]").parentElement;
+        const z = strip.getBoundingClientRect().width / strip.offsetWidth;
+        const s = strip.getBoundingClientRect();
+        const b = strip.querySelector('[aria-selected="true"]').getBoundingClientRect();
+        for (const [k, v] of [["x", (b.left - s.left) / z], ["y", (b.top - s.top) / z], ["w", b.width / z], ["h", b.height / z]]) strip.style.setProperty("--ar-mark-" + k, v + "px");
+        strip.setAttribute("data-ar-flowing", "1");
+      });
+      const drawn = (await page.screenshot()).toString("base64");
+      // With no mark at all, so the check is known to see one.
+      await page.evaluate(() => { document.querySelector("[data-ar-tab]").parentElement.style.setProperty("--ar-mark-w", "0px"); });
+      const bare = (await page.screenshot()).toString("base64");
+      const [differ, seen] = await page.evaluate(async ([a, b, c]) => {
+        const px = async (d) => {
+          const i = new Image();
+          i.src = "data:image/png;base64," + d;
+          await i.decode();
+          const c = document.createElement("canvas");
+          c.width = i.width;
+          c.height = i.height;
+          const g = c.getContext("2d");
+          g.drawImage(i, 0, 0);
+          return g.getImageData(0, 0, c.width, c.height).data;
+        };
+        const count = (x, y) => {
+          let n = 0;
+          for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 24) n++;
+          return n;
+        };
+        const [x, y, z] = [await px(a), await px(b), await px(c)];
+        return [count(x, y), count(x, z)];
+      }, [own, drawn, bare]);
+      return { there, back, turned, differ, seen };
+    });
+    const read = (marks) => {
+      let step = 0;
+      for (let i = 1; i < marks.length; i++) step = Math.max(step, Math.abs(marks[i].l - marks[i - 1].l), Math.abs(marks[i].r - marks[i - 1].r));
+      return { one: marks.every((m) => m.n === 1), whole: marks.every((m) => m.whole), step, wide: Math.max(...marks.map((m) => m.r - m.l)), moved: marks.filter((m, i) => i && Math.abs(m.l - marks[i - 1].l) + Math.abs(m.r - marks[i - 1].r) > 0.5).length };
+    };
+    for (const [way, run] of [["to the last tab", out.there], ["back to the first", out.back]]) {
+      const got = read(run.marks);
+      const first = run.marks[0], end = run.marks[run.marks.length - 1];
+      const travel = Math.abs(end.l - first.l);
+      const tab = Math.max(first.r - first.l, end.r - end.l);
+      const say = JSON.stringify({ ...got, travel, first, end, to: run.to });
+      check(n + ", " + way + ": one mark at a time, its fill and edge together", got.one && got.whole, say);
+      check(n + ", " + way + ": it ends on the tab picked", Math.abs(end.l - run.to[0]) < 0.6 && Math.abs(end.r - run.to[1]) < 0.6, say);
+      if (still) check(n + ", " + way + ": it is there at once", got.moved === 1, say);
+      else {
+        check(n + ", " + way + ": it moves over many frames, with no jump", got.moved >= 8 && got.step < travel * 0.35, say);
+        check(n + ", " + way + ": it stretches on the way", got.wide > tab * 1.3, say);
+      }
+    }
+    const t = read(out.turned);
+    check(n + ": a second tap while it moves turns it round, with no jump", t.one && t.whole && (still || t.step < (out.there.to[0]) * 0.35), JSON.stringify(t));
+    // At a UI Scale other than 100%, one edge can land a pixel apart.
+    check(n + ": the moving mark looks the same as the tab's own", out.seen > 300 && out.differ < out.seen * 0.05, out.differ + " pixels differ, of " + out.seen + " in the mark");
+    check(n + ": no console errors", errors.length === 0, errors);
+  }
+}
+
+// ---- the Log's tabs fill their row ----
+// The tabs share the whole row, with a gap between each two, and are big
+// enough for a finger. Picking one leaves every tab where it was. Names too
+// wide for one line go to two rows.
+console.log("\nthe Log's tabs fill their row");
+for (const home of ["drawer", "float"]) {
+  for (const [label, viewport, touch] of [["phone", { width: 384, height: 760 }, true], ["small phone", { width: 320, height: 640 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
+    for (const zoom of [1, 1.25, 0.85]) {
+      const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+      await stage(page, "<div id=modal></div>");
+      await page.addStyleTag({ content: THEME + "body{margin:0;zoom:" + zoom + "}#drawer{position:fixed;top:0;right:0;width:" + (touch ? Math.floor(viewport.width / zoom) : 420) + "px;height:400px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;padding:12px 12px 0}" });
+      await page.addScriptTag({ content: SOURCE, type: "module" });
+      await page.waitForFunction(() => !!window.__setup);
+      const out = await page.evaluate(async (home) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const box = document.createElement("div");
+        box.id = "drawer";
+        document.body.appendChild(box);
+        const teardown = window.__setup(
+          { events: { on: () => () => {} },
+            ui: {
+              showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }),
+              registerDrawerTab: () => {
+                const root = document.createElement("div");
+                box.appendChild(root);
+                return { root, setBadge: () => {}, activate: () => {}, destroy: () => root.remove() };
+              },
+            } },
+          { liveLog: true, panelHome: home, toast: false },
+        );
+        await wait(500);
+        const strip = document.querySelector("[data-ar-tab]").parentElement;
+        const head = strip.parentElement;
+        const tabs = [...strip.children];
+        const z = strip.getBoundingClientRect().width / strip.offsetWidth;
+        const at = (n) => { const r = n.getBoundingClientRect(); return { l: r.left / z, r: r.right / z, t: r.top / z, w: r.width / z, h: r.height / z }; };
+        const read = () => tabs.map(at);
+        const a = read();
+        tabs[3].click();
+        await wait(400);
+        const b = read();
+        const s = at(strip);
+        const h = at(head);
+        const acts = [...head.querySelectorAll("[data-ar-btn]")].map(at);
+        const res = {
+          rows: strip.getAttribute("data-rows"),
+          gaps: a.slice(1).map((x, i) => Math.round((x.l - a[i].r) * 10) / 10),
+          spare: Math.round((s.r - a[3].r + a[0].l - s.l) * 10) / 10,
+          wide: a.map((x) => Math.round(x.w)),
+          tall: Math.round(Math.min(...a.map((x) => x.h)) * 10) / 10,
+          moved: Math.max(...a.map((x, i) => Math.abs(x.l - b[i].l) + Math.abs(x.w - b[i].w))),
+          acts: acts.map((x) => [Math.round(x.w), Math.round(x.h)]),
+          past: Math.max(...a.concat(acts).map((x) => x.r)) - h.r,
+        };
+        // The letters are drawn far apart, as wide as a wider font would be.
+        tabs.forEach((x) => { x.style.letterSpacing = "14px"; });
+        strip.style.maxWidth = strip.offsetWidth - 1 + "px";
+        await wait(300);
+        const w = read();
+        // A name broken over two lines is as tall as two.
+        res.broken = tabs.filter((x) => {
+          const g = document.createRange();
+          g.selectNodeContents(x);
+          return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size > 1;
+        }).length;
+        res.wideRows = strip.getAttribute("data-rows");
+        res.lines = new Set(w.map((x) => Math.round(x.t))).size;
+        teardown();
+        return res;
+      }, home);
+      await page.close();
+      const n = home + ", " + label + ", zoom " + zoom;
+      // The smallest phone at the largest scale has no room for one row.
+      const tight = label === "small phone" && zoom === 1.25;
+      if (!tight) check(n + ": one row, with a gap between each two tabs", out.rows === "1" && out.gaps.every((g) => g >= (touch ? 5.9 : 2.9) && g < 9), out);
+      check(n + ": the tabs share the whole row", out.spare <= 1, out);
+      check(n + ": the tabs are tall enough for " + (touch ? "a finger" : "a mouse"), out.tall >= (touch ? 39.9 : 31.9), out);
+      if (touch && home === "drawer") check(n + ": each tab is wide enough for a finger", Math.min(...out.wide) >= 40, out);
+      if (touch) check(n + ": Copy and Clear are big enough for a finger", out.acts.length === 2 && out.acts.every(([w, h]) => w >= 40 && h >= 40), out);
+      check(n + ": picking a tab moves none of them", out.moved < 0.5, out);
+      check(n + ": nothing runs past the side", out.past <= 0.5, out);
+      check(n + ": names too wide for one line go to more rows", Number(out.wideRows) > 1 && out.lines === Number(out.wideRows) && out.broken === 0, out);
+      check(n + ": no console errors", errors.length === 0, errors);
+    }
+  }
+}
+
 console.log("\na press is drawn on a busy page");
 {
   for (const gap of [60, 120, 200]) {
@@ -1677,6 +1905,80 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 900 }, t
       check(tag + ": a new line opens in over several frames", c.travel > 8 && c.biggest < c.travel * 0.6, JSON.stringify(out.comes.map(Math.round)));
     }
     check(tag + ": no console errors", errors.length === 0, errors);
+  }
+}
+
+// ---- Clear on the Log shows no scroll bar ----
+// The Log fills Lumiverse's drawer to its bottom edge, and that drawer scrolls.
+// Anything drawn even a pixel past the edge brings its scroll bar in, so the
+// drawer is asked to scroll on every frame while Clear fades the Log.
+console.log("\nClear on the Log shows no scroll bar");
+for (const [label, viewport, touch] of [["phone", { width: 390, height: 844 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
+  for (const zoom of [1, 1.25, 0.85]) {
+    for (const tab of ["Log", "Stats"]) {
+      const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+      await stage(page, '<div id=modal></div>');
+      // The box Lumiverse puts an extension's drawer tab in (.panelContent).
+      await page.addStyleTag({ content: THEME + "body{margin:0;zoom:" + zoom + "}#drawer{position:fixed;top:0;right:0;width:340px;height:500px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;padding:12px 12px 0}" });
+      await page.addScriptTag({ content: SOURCE, type: "module" });
+      await page.waitForFunction(() => !!window.__setup);
+      const out = await page.evaluate(async (tab) => {
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        const handlers = {};
+        const box = document.createElement("div");
+        box.id = "drawer";
+        document.body.appendChild(box);
+        const teardown = window.__setup(
+          { events: { on: (n, fn) => { handlers[n] = fn; return () => {}; } },
+            ui: {
+              showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }),
+              registerDrawerTab: () => {
+                const root = document.createElement("div");
+                box.appendChild(root);
+                return { root, setBadge: () => {}, activate: () => {}, destroy: () => root.remove() };
+              },
+            } },
+          { liveLog: true, panelHome: "drawer", toast: false },
+        );
+        for (let i = 0; i < 30; i++) handlers.GENERATION_STARTED({ chatId: "c", generationId: "g" + i });
+        [...box.querySelectorAll("button")].find((b) => b.textContent.trim() === tab).click();
+        await new Promise((r) => setTimeout(r, 700));
+        const body = document.getElementById("__lvRetryLogBody");
+        // How far the drawer, and the Log inside it, can be scrolled.
+        const reach = (el) => {
+          const was = el.scrollTop;
+          el.scrollTop = 1e6;
+          const far = el.scrollTop;
+          el.scrollTop = was;
+          return far;
+        };
+        const before = reach(box);
+        const seen = [];
+        const words = [];
+        let faded = 1;
+        box.querySelector("[data-ar-log-clear]").click();
+        const t0 = performance.now();
+        while (performance.now() - t0 < 700) {
+          await frame();
+          seen.push(reach(box));
+          faded = Math.min(faded, Number(getComputedStyle(body).opacity));
+        }
+        const res = { before, most: Math.max(...seen), frames: seen.length, faded, inLog: reach(body), said: body.textContent.slice(0, 40) };
+        teardown();
+        return res;
+      }, tab);
+      await page.close();
+      const n = label + ", zoom " + zoom + ", " + tab;
+      check(n + ": the drawer does not scroll before Clear", out.before === 0, out);
+      check(n + ": nor on any frame after it", out.frames > 5 && out.most === 0, out);
+      check(n + ": what was there still fades out", out.faded < 0.3, out);
+      if (tab === "Log") check(n + ": the emptied Log does not scroll", out.inLog === 0 && /nothing yet/.test(out.said), out);
+      check(n + ": no console errors", errors.length === 0, errors);
+    }
   }
 }
 

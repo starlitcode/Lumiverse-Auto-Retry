@@ -266,7 +266,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.41.8";
+const VERSION = "5.42.0";
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
 // extension's name in data-spindle-ext-id. A part is this extension's own
@@ -7825,13 +7825,8 @@ export function setup(ctx, opts) {
         // view says what went to the model. Both are wanted in the same place.
         const tabs = document.createElement("div");
         tabs.setAttribute("role", "tablist");
-        // One row. Wrapping dropped the last tab onto a second line on a narrow
-        // panel. Each tab starts at the width of its name and the room left over is
-        // shared equally, so no name is cut short while there is room for it.
-        // Auto Refine's tab strip is the same. The strip itself starts at the width
-        // its names need, so on a small phone Copy and Clear move to the line below
-        // rather than squeezing the names.
-        tabs.style.cssText = "display:flex;flex-wrap:nowrap;gap:4px;flex:1 1 auto;min-width:0";
+        // Its look is in the panel's stylesheet, with the tabs' own.
+        tabs.setAttribute("data-ar-tabs", "1");
         const ORDER = ["log", "prompt", "stats", "replaced"];
         const tabBtns = {};
         const mkTab = (id, label) => {
@@ -7842,19 +7837,6 @@ export function setup(ctx, opts) {
             b.setAttribute("data-ar-tab", "1");
             b.id = "__lvRetryTab-" + id;
             b.setAttribute("aria-controls", "__lvRetryLogBody");
-            b.style.cssText =
-                // 32px tall and padded wide enough to be a thumb target. This panel
-                // exists because there is no console on a phone, so the tabs have to
-                // work without a mouse.
-                "cursor:pointer;border:0;background:transparent;font:inherit;color:inherit;" +
-                    "min-height:32px;padding:4px 4px;border-radius:var(--lumiverse-radius-sm,5px);" +
-                    // Equal widths cut "Replaced" and "Prompt" short, so each starts at
-                    // its name and shares out what is left.
-                    "flex:1 1 auto;min-width:0;overflow-wrap:anywhere;" +
-                    "text-align:center;" +
-                    // The header is the drag handle, and a tap that slides a pixel would
-                    // otherwise be taken as the start of a drag.
-                    "touch-action:manipulation";
             b.addEventListener("click", () => showTab(id));
             tabs.appendChild(b);
             tabBtns[id] = b;
@@ -7879,14 +7861,88 @@ export function setup(ctx, opts) {
             if (focusTab)
                 focusTab(next);
         });
+        let markNow = null;
+        let markRun = 0;
+        const markAt = (b) => {
+            const box = tabs.getBoundingClientRect();
+            const r = b.getBoundingClientRect();
+            if (!(box.width > 0) || !(r.width > 0))
+                return null;
+            const z = zoomOf(tabs, box);
+            // Where the tab rests, without the pixels a press holds it down by.
+            let down = 0;
+            try {
+                const how = getComputedStyle(b).transform;
+                if (how && how !== "none")
+                    down = new DOMMatrix(how).m42;
+            }
+            catch (_) { }
+            const t = (r.top - box.top) / z - down;
+            return { l: (r.left - box.left) / z, r: (r.right - box.left) / z, t: t, b: t + r.height / z };
+        };
+        const putMark = (m, stretch) => {
+            markNow = m;
+            const thin = Math.min(4, stretch * 8);
+            tabs.style.setProperty("--ar-mark-x", m.l + "px");
+            tabs.style.setProperty("--ar-mark-y", m.t + thin + "px");
+            tabs.style.setProperty("--ar-mark-w", m.r - m.l + "px");
+            tabs.style.setProperty("--ar-mark-h", m.b - m.t - thin * 2 + "px");
+            tabs.style.setProperty("--ar-mark-round", stretch * 14 + "px");
+        };
+        const endMark = () => {
+            cancelAnimationFrame(markRun);
+            markRun = 0;
+            markNow = null;
+            tabs.removeAttribute("data-ar-flowing");
+            for (const k of ["x", "y", "w", "h", "round"])
+                tabs.style.removeProperty("--ar-mark-" + k);
+        };
+        const flowMark = (from, b) => {
+            cancelAnimationFrame(markRun);
+            const mix = (a, z, k) => a + (z - a) * k;
+            let spent = 0;
+            let last = 0;
+            const step = (now) => {
+                const to = b.isConnected && !noMotion() ? markAt(b) : null;
+                if (last)
+                    spent += Math.min(FOLD_FRAME_MS, Math.max(0, now - last));
+                last = now;
+                const k = spent / TAB_FLOW_MS;
+                if (!to || k >= 1)
+                    return endMark();
+                const first = curveAt(TAB_FLOW_LEAD, Math.min(1, k / 0.75));
+                const after = curveAt(TAB_FLOW_TRAIL, Math.max(0, (k - 0.12) / 0.88));
+                const right = to.l > from.l;
+                // On another row it moves over whole. Stretched across both ways it
+                // would cover the tabs between.
+                const level = Math.abs(to.t - from.t) < 2;
+                putMark({
+                    l: mix(from.l, to.l, level && !right ? first : after),
+                    r: mix(from.r, to.r, level && right ? first : after),
+                    t: mix(from.t, to.t, after),
+                    b: mix(from.b, to.b, after),
+                }, level ? Math.max(0, first - after) : 0);
+                markRun = requestAnimationFrame(step);
+            };
+            putMark(from, 0);
+            tabs.setAttribute("data-ar-flowing", "1");
+            markRun = requestAnimationFrame(step);
+        };
+        let marked = "";
         paintTabs = () => {
+            const left = marked && marked !== liveTab ? tabBtns[marked] : null;
+            marked = liveTab;
+            if (left && !noMotion()) {
+                const from = markNow || markAt(left);
+                if (from)
+                    flowMark(from, tabBtns[liveTab]);
+            }
+            else if (left)
+                endMark();
             for (const id of Object.keys(tabBtns)) {
                 const on = id === liveTab;
                 const b = tabBtns[id];
-                b.style.background = on
-                    ? "var(--lumiverse-secondary-hover,rgba(128,128,128,.25))"
-                    : "transparent";
-                b.style.fontWeight = on ? "600" : "400";
+                b.style.background = on ? TAB_FILL : "transparent";
                 b.setAttribute("aria-selected", on ? "true" : "false");
                 // Only the selected tab is in the tab order, which is what a tab strip
                 // does: Tab reaches the strip, then the arrows move within it.
@@ -8047,6 +8103,7 @@ export function setup(ctx, opts) {
             return lines.join("\n");
         };
         const copyBtn = tinyBtn("Copy");
+        copyBtn.setAttribute("data-ar-log-copy", "1");
         copyBtn.addEventListener("click", async () => {
             const before = copyBtn.textContent;
             const ok = await copyText(liveTab === "prompt"
@@ -9965,7 +10022,9 @@ export function setup(ctx, opts) {
             });
     }
     // For a box that keeps its size, such as the live Log: what it holds fades
-    // out and slides up 4px, change runs, and the new contents fade in. With
+    // out and slides up 4px, change runs, and the new contents fade in and slide
+    // back down. It never goes below its own place: the Log fills the drawer to
+    // the bottom, and a pixel past that brings in the drawer's scroll bar. With
     // Reduce motion, change runs at once.
     function fadeThrough(node, change) {
         if (!node || !node.style || noMotion())
@@ -9979,10 +10038,6 @@ export function setup(ctx, opts) {
                 return;
             done = true;
             change();
-            node.style.transition = "none";
-            node.style.transform = "translateY(4px)";
-            void node.offsetWidth;
-            node.style.transition = "opacity " + MS + "ms ease-out,transform " + MS + "ms ease-out";
             node.style.opacity = "1";
             node.style.transform = "none";
             setTimeout(() => {
@@ -14193,8 +14248,34 @@ export function setup(ctx, opts) {
                     "border-radius:var(--lumiverse-radius,8px);cursor:pointer;" +
                     "font:13px var(--lumiverse-font-family,system-ui);box-shadow:" + KEY_EDGE + ";" +
                     "transition:background-color var(--lumiverse-transition-fast,150ms ease)," + KEY_UP + "}" +
-                    '[data-ar-tab]{transition:background-color var(--lumiverse-transition-fast,150ms ease),' + KEY_UP + "}" +
+                    // One row of tabs, or a grid of two rows where fitTabs says so. Each
+                    // tab starts at the width of its name and the room left over is
+                    // shared equally, so no name is cut short while there is room for it.
+                    // The strip starts at the width its names need, so where Copy and
+                    // Clear do not fit beside it they move to the line below.
+                    "[data-ar-tabs]{position:relative;display:flex;flex-wrap:nowrap;gap:3px;flex:1 1 auto;min-width:0}" +
+                    // A name is never broken over two lines. fitTabs measures it whole.
+                    // The weight never changes with the state. A name that goes bold when
+                    // picked gets wider, and the row moves under the finger.
+                    // The header is the drag handle, and a tap that slides a pixel would
+                    // be taken as the start of a drag without touch-action.
+                    "[data-ar-tab]{cursor:pointer;border:0;background:transparent;font:inherit;font-weight:400;color:inherit;" +
+                    "min-height:32px;padding:4px;border-radius:var(--lumiverse-radius-sm,5px);" +
+                    "flex:1 1 auto;min-width:0;white-space:nowrap;text-align:center;touch-action:manipulation}" +
+                    // The tab's fill has no fade of its own. Faded, with its edge moving
+                    // at once, a tap showed an empty outline beside the old tab, still
+                    // filled, which reads as a flicker. flowMark moves both together.
+                    "[data-ar-tab]{position:relative;transition:" + KEY_UP + "}" +
                     '[data-ar-tab][aria-selected="true"]{box-shadow:' + TAB_KEY + "}" +
+                    // The mark on its way from one tab to another (see flowMark).
+                    '[data-ar-tabs][data-ar-flowing]::before{content:"";position:absolute;pointer-events:none;' +
+                    // Placed with left and top, which land on whole screen pixels as the
+                    // tabs do. A transform would not, and its edges would be drawn soft.
+                    "left:var(--ar-mark-x);top:var(--ar-mark-y);width:var(--ar-mark-w);height:var(--ar-mark-h);" +
+                    "border-radius:calc(var(--lumiverse-radius-sm,5px) + var(--ar-mark-round,0px));" +
+                    "background:" + TAB_FILL + ";box-shadow:" + TAB_KEY + "}" +
+                    "[data-ar-tabs][data-ar-flowing] [data-ar-tab]{background:transparent!important}" +
+                    "[data-ar-tabs][data-ar-flowing] [data-ar-tab]:not(:focus-visible){box-shadow:none!important}" +
                     '[data-ar-tab][aria-selected="true"]:focus-visible{outline:none;box-shadow:' +
                     "inset 0 0 0 2px var(--lumiverse-primary,rgba(147,112,219,.9)),inset 0 -3px 0 var(--lumiverse-primary-text,rgba(186,135,255,.95))}" +
                     "@media (prefers-reduced-motion:no-preference){" +
@@ -14206,7 +14287,8 @@ export function setup(ctx, opts) {
                     // finger is down.
                     "html:not([data-ar-still]) [data-ar-btn][data-ar-down]:not(:disabled)," +
                     "html:not([data-ar-still]) [data-ar-tab][data-ar-down]{transform:translateY(calc(var(--ar-press,1)*2px));" +
-                    "transition-property:background-color}}" +
+                    "transition-property:background-color}" +
+                    "html:not([data-ar-still]) [data-ar-tab][data-ar-down]{transition:none}}" +
                     // The "?" beside each setting. Its size is here rather than inline on
                     // the button because an inline style cannot be answered by a media
                     // query, and this needs one: 18px is comfortable under a mouse and
@@ -14249,6 +14331,15 @@ export function setup(ctx, opts) {
                     "@media (pointer:coarse){" +
                     "[data-ar-check]::before{content:\"\";position:absolute;inset:-6px}" +
                     "button[data-ar-btn]{min-height:32px!important}" +
+                    // The Log's tabs are as tall as Auto Refine's and Auto Foley's, with
+                    // more room between them. In the drawer they take the whole width,
+                    // and Copy and Clear go under them. The panel over the chat is small,
+                    // so there all of them share one line where they fit.
+                    "[data-ar-tabs]{gap:6px}" +
+                    "[data-ar-tab]{min-height:40px}" +
+                    "[data-ar-panel] [data-ar-tabs]{flex-basis:100%}" +
+                    "button[data-ar-log-copy],button[data-ar-log-clear]{min-height:40px!important;padding:8px 12px!important;font-size:13px!important}" +
+                    "[data-ar-panel] button[data-ar-log-copy],[data-ar-panel] button[data-ar-log-clear]{padding:8px 20px!important}" +
                     "[data-ar-sechead]{min-height:32px;box-sizing:border-box}" +
                     "[data-ar-tickrow]{min-height:32px}" +
                     "select[data-ar-field]{min-height:32px}}" +
@@ -21573,6 +21664,12 @@ export function setup(ctx, opts) {
     // bottom in the accent's text color.
     const TAB_KEY = "inset 0 0 0 1px var(--lumiverse-primary-050,rgba(147,112,219,.5))," +
         "inset 0 -3px 0 var(--lumiverse-primary-text,rgba(186,135,255,.95))";
+    const TAB_FILL = "var(--lumiverse-secondary-hover,rgba(128,128,128,.25))";
+    // How long its mark takes to flow to another tab, and the curves of the side
+    // that goes first and the side that follows.
+    const TAB_FLOW_MS = 400;
+    const TAB_FLOW_LEAD = [0.35, 0.1, 0.3, 1];
+    const TAB_FLOW_TRAIL = [0.45, 0, 0.3, 1];
     // mark:false gives a field the panel's look without the pointer lift or the
     // focus ring. For the search box, which sits alone above the scroll area with
     // nothing to tell it apart from and answers every keystroke by filtering the
