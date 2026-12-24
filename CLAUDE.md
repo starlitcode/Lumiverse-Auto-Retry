@@ -156,6 +156,18 @@ Two skills are available. Load them before starting work.
   - A problem a user reported gets a test made from its shape, with made-up
     words. That test is never taken out or loosened to let a later change
     through.
+- `test/preset-shapes.test.ts` holds whole replies in the shapes presets and
+  other extensions have a model write, and finished and cut replies in 14
+  languages. The replies are the same in all three extensions. Every release
+  passes it. When a preset, a tracker or another extension comes up, look up
+  the exact text it asks the model for, in its own file or source, and add
+  its shape here with made-up names and words. Try it closed, left open, with
+  the closer or the opener missing, with spaces in the names, first, last and
+  in the middle, and next to toned dialogue.
+- A blank Braille character, U+2800, between words is a space: some presets
+  have the model write one for every space. German and Czech close a
+  quotation with the mark that opens one in English, and `evenMarks` turns
+  such a pair into the English one, in place, before quote marks are counted.
 - A new check has to be seen failing: break the rule it guards in `dist`, watch
   that check fail, then put `dist` back.
 - A part that opens or closes with its height is moved by `stepFold`, one
@@ -244,7 +256,9 @@ Two skills are available. Load them before starting work.
   tracker a preset writes at the end of the reply. A block counts as
   thinking in front of the reply only when words follow it (`wordsIn`).
   Comments, tags, blocks with a hyphen or a colon and blocks in these names are not
-  words. Auto Refine uses the same rule.
+  words. Auto Refine uses the same rule. A quotation in a tag with a colon in
+  its name, `<copper:low>"..."</copper:low>`, is words: the tag sets its color
+  and tone.
   A closer in one of these names with no opener and no words after it, at
   the end of the reply, is a tracker whose opener the model left out: only
   the closer goes, and the story stays. A thinking closer with words after

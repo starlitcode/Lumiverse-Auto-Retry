@@ -2497,7 +2497,9 @@ describe("a reply that came in too fast", () => {
   });
   test("characters to a token come from the count, held to the range a real tokenizer gives", () => {
     expect(charsPerTokenOf(900, 300)).toBe(3);
-    expect(charsPerTokenOf(900, 9000)).toBe(1.5);
+    expect(charsPerTokenOf(900, 9000)).toBe(0.5);
+    // Chinese, at close to a token for each character.
+    expect(charsPerTokenOf(700, 650)).toBeCloseTo(1.077, 2);
     expect(charsPerTokenOf(900, 10)).toBe(8);
     expect(charsPerTokenOf(900, 0)).toBe(0);
     expect(charsPerTokenOf(0, 30)).toBe(0);
