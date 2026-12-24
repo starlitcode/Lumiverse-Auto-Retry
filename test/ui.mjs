@@ -561,6 +561,60 @@ const CONTRAST_PROBE = () => {
   };
 };
 
+console.log("\nno press lays the page out again and again");
+{
+  // Presses every control under root once and counts how often the press itself
+  // made the browser lay the page out. Code that reads the page and writes to it
+  // once for each row of a list does it dozens of times, and a phone stands
+  // still for up to a second. The count is the same on any machine. Rows of a
+  // list are pressed once, since they run the same code.
+  async function layoutsPerPress(page, root, skip, between) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const layouts = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "LayoutCount").value;
+    const names = await page.evaluate(({ root, skip }) => {
+      window.__controls = () => [...document.querySelectorAll(root)].flatMap((r) => [...r.querySelectorAll("button, input[type=checkbox], select, summary, [role=button]")]).filter((n) => !n.disabled && n.getClientRects().length);
+      window.__nameOf = (n) => n.tagName + " " + (n.getAttribute("aria-label") || n.textContent || n.title || (n.closest("label") || n.parentElement.parentElement || n).textContent || "").trim().slice(0, 40).replace(/\d+/g, "#");
+      return [...new Set(window.__controls().map(window.__nameOf))].filter((s) => !new RegExp(skip, "i").test(s));
+    }, { root, skip });
+    const heavy = [];
+    let pressed = 0;
+    for (const name of names) {
+      const there = await page.evaluate((name) => {
+        const n = window.__controls().find((x) => window.__nameOf(x) === name);
+        if (!n) return false;
+        n.scrollIntoView({ block: "center" });
+        window.__pick = n;
+        return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
+      }, name);
+      if (!there) continue;
+      const from = await layouts();
+      await page.evaluate(() => {
+        const n = window.__pick;
+        if (n.tagName === "SELECT") {
+          n.selectedIndex = (n.selectedIndex + 1) % n.options.length;
+          n.dispatchEvent(new Event("change", { bubbles: true }));
+        } else n.click();
+      });
+      const count = (await layouts()) - from;
+      pressed++;
+      if (count > 20) heavy.push(name + ": " + count);
+      // A heading that shut its part opens it again, so what is in it is pressed.
+      await page.evaluate(() => { const n = window.__pick; if (n.isConnected && n.getAttribute("aria-expanded") === "false") n.click(); });
+      await page.waitForTimeout(40);
+      if (between) await between();
+    }
+    return { pressed, heavy };
+  }
+  const notes = [...Array(10)].map((_, i) => ({ text: "Keep going " + i, role: "system", fromTry: 1 }));
+  await inPanel(browser, { css: "body{margin:0}", viewport: { width: 390, height: 800 }, touch: true, frame: true, settings: { enabled: true, tryAtOnce: true, refusalNote: true, refusalNotes: notes } }, async (page) => {
+    await page.evaluate(() => document.querySelectorAll('[data-spindle-modal] [aria-expanded="false"]').forEach((b) => b.click()));
+    await page.waitForTimeout(800);
+    const r = await layoutsPerPress(page, "[data-spindle-modal]", "export|import|download|copy|staging|questions|github", () => page.keyboard.press("Escape"));
+    check("each press in the settings is worked out in a few steps", r.pressed > 40 && !r.heavy.length, r.pressed + " pressed. " + r.heavy.join("; "));
+  });
+}
+
 console.log("\ncontrast");
 for (const [label, css] of [
   ["stock theme", ""],
