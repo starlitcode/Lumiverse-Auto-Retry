@@ -8,6 +8,21 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.42.0
+
+_2026-12-23_
+
+### Added
+
+- **The highlight flows to the tab you pick.** On the **Log**, **Prompt**, **Stats** and **Replaced** tabs, the highlight now stretches across to the tab you tap, then gathers on it. Before, the outline moved at once and the color faded after it, so two tabs looked half picked for a moment. **Reduce motion** turns the movement off.
+
+### Fixed
+
+- **The Log's tabs were small and close together.** Since 5.41.0, the four tabs were pressed together on the left with no space between them. They now share the whole row again. On a touch screen they are also taller, and **Copy** and **Clear** are bigger. In the sidebar these two go under the tabs.
+- **Clear on the Log showed a scroll bar for a moment.** This happened with the Log in the sidebar. The words slid in from 4 pixels below their place, which was past the bottom of the sidebar. They now slide in from above. **Clear** on the other three tabs is fixed the same way.
+
+---
+
 ## 5.41.8
 
 _2026-12-23_

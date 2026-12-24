@@ -576,6 +576,16 @@ are the defaults. An effect the owner asks for overrides them.
   at the bottom edge of a box that clips needs 3 pixels under it, or its
   edge is cut off while held. The check "no pressed button is cut off"
   guards this.
+- The mark on the open tab of the Log, its fill and edge, flows to the tab
+  picked (`flowMark`), as the owner asked: the near side goes first and the
+  far side follows, like water. It is one piece moved by the code, one frame
+  at a time. While it moves, no tab draws a mark of its own. A fill that
+  fades while the edge moves at once shows two tabs half marked, which reads
+  as a flicker. The check "the open tab's mark flows to the tab picked"
+  guards this.
+- Nothing that fades or slides in a box that fills the drawer goes below its
+  own place, not by one pixel, or the drawer's scroll bar shows for a moment.
+  The check "Clear on the Log shows no scroll bar" guards this.
 - A press on a touch screen does not rely on `:active` alone. On a phone,
   Chrome can draw `:active` late for a short tap, or not at all, often
   just after an update or an idle spell. A touch marks the button or tab
