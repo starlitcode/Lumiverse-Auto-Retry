@@ -999,7 +999,7 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, t
           const z = strip.getBoundingClientRect().width / strip.offsetWidth;
           const b = [...strip.children].find((x) => x.textContent === name).getBoundingClientRect();
           const s = strip.getBoundingClientRect();
-          return { marks: window.__marks.slice(), to: [(b.left - s.left) / z, (b.right - s.left) / z] };
+          return { marks: window.__marks.slice(), to: [(b.left - s.left) / z, (b.right - s.left) / z], rows: strip.getAttribute("data-rows") };
         }, name);
       };
       const there = await run("Replaced");
@@ -1070,13 +1070,15 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, t
       if (still) check(n + ", " + way + ": it is there at once", got.moved === 1, say);
       else {
         check(n + ", " + way + ": it moves over many frames, with no jump", got.moved >= 8 && got.step < travel * 0.35, say);
-        check(n + ", " + way + ": it stretches on the way", got.wide > tab * 1.3, say);
+        // From one row of tabs to another it moves over whole.
+        if (run.rows === "1") check(n + ", " + way + ": it stretches on the way", got.wide > tab * 1.3, say);
       }
     }
     const t = read(out.turned);
     check(n + ": a second tap while it moves turns it round, with no jump", t.one && t.whole && (still || t.step < (out.there.to[0]) * 0.35), JSON.stringify(t));
-    // At a UI Scale other than 100%, an edge can land one pixel apart.
-    check(n + ": the moving mark looks the same as the tab's own", out.seen > 300 && out.differ <= (zoom === 1 ? out.seen * 0.02 : out.round), out.differ + " pixels differ, of " + out.seen + " in the mark");
+    // At a UI Scale other than 100%, an edge can land one pixel apart. That
+    // changes a line of pixels where it was, and part of one where it is.
+    check(n + ": the moving mark looks the same as the tab's own", out.seen > 300 && out.differ <= (zoom === 1 ? out.seen * 0.02 : out.round * 1.5), out.differ + " pixels differ, of " + out.seen + " in the mark");
     check(n + ": no console errors", errors.length === 0, errors);
   }
 }
@@ -1128,9 +1130,19 @@ for (const home of ["drawer", "float"]) {
         const b = read();
         const s = at(strip);
         const h = at(head);
+        // Whether the names fit on one line, in whatever font is drawn.
+        const gap = parseFloat(getComputedStyle(strip).columnGap);
+        const names = tabs.map((x) => {
+          const g = document.createRange();
+          g.selectNodeContents(x);
+          const cs = getComputedStyle(x);
+          return Math.max(Math.ceil(g.getBoundingClientRect().width / z) + parseFloat(cs.paddingLeft) * 2 + 2, parseFloat(cs.minWidth) || 0);
+        });
+        const fits = names.reduce((p, q) => p + q, 0) + gap * 3 <= strip.clientWidth;
         const acts = [...head.querySelectorAll("[data-ar-btn]")].map(at);
         const res = {
           rows: strip.getAttribute("data-rows"),
+          fits,
           gaps: a.slice(1).map((x, i) => Math.round((x.l - a[i].r) * 10) / 10),
           spare: Math.round((s.r - a[3].r + a[0].l - s.l) * 10) / 10,
           wide: a.map((x) => Math.round(x.w)),
@@ -1157,9 +1169,9 @@ for (const home of ["drawer", "float"]) {
       }, home);
       await page.close();
       const n = home + ", " + label + ", zoom " + zoom;
-      // The smallest phone at the largest scale has no room for one row.
-      const tight = label === "small phone" && zoom === 1.25;
-      if (!tight) check(n + ": one row, with a gap between each two tabs", out.rows === "1" && out.gaps.every((g) => g >= (touch ? 5.9 : 2.9) && g < 9), out);
+      check(n + ": one row where the names fit, and more where they do not", (out.rows === "1") === out.fits, out);
+      // A step back to the left is the start of the next row.
+      check(n + ": a gap between each two tabs in a row", out.gaps.every((g) => (g >= (touch ? 5.9 : 2.9) && g < 9) || (!out.fits && g < 0)), out);
       check(n + ": the tabs share the whole row", out.spare <= 1, out);
       check(n + ": the tabs are tall enough for " + (touch ? "a finger" : "a mouse"), out.tall >= (touch ? 39.9 : 31.9), out);
       if (touch && home === "drawer") check(n + ": each tab is wide enough for a finger", Math.min(...out.wide) >= 40, out);
