@@ -20868,25 +20868,14 @@ export function setup(ctx: Ctx, opts?: any) {
         // bottom of a long list would be off screen. It is scrolled to once
         // its space has opened: while it opens it has no room yet, and a
         // scroll then stops short of it.
-        let brought = false;
         const bring = () => {
-          if (brought) return;
-          brought = true;
-          try {
-            added.removeEventListener("transitionend", opened);
-          } catch (_) {}
           if (!last.isConnected || !last.scrollIntoView) return;
+          if (added && added.hasAttribute("data-ar-folding")) return void requestAnimationFrame(bring);
           try {
             last.scrollIntoView({ block: "nearest", behavior: noMotion() ? "auto" : "smooth" });
           } catch (_) {}
         };
-        const opened = (e: any) => {
-          if (e && e.target === added && e.propertyName === "height") bring();
-        };
-        if (added && added.hasAttribute("data-ar-folding")) {
-          added.addEventListener("transitionend", opened);
-          setTimeout(bring, 520);
-        } else bring();
+        bring();
         if (finger) return;
         if (last.focus) try { last.focus({ preventScroll: true }); } catch (_) {}
       });
