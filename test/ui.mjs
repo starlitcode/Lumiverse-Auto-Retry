@@ -1087,6 +1087,42 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 760 }, t
 // The tabs share the whole row, with a gap between each two, and are big
 // enough for a finger. Picking one leaves every tab where it was. Names too
 // wide for one line go to two rows.
+console.log("\nopening the settings reads each background once");
+for (const [label, viewport, touch] of [["phone", { width: 390, height: 800 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
+  const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
+  await stage(page, "<div id=modal></div>");
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const acts = [];
+    const teardown = window.__setup({ events: { on: () => () => {} }, ui: {
+      showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+      registerInputBarAction: (o) => ({ onClick: (f) => { acts.push([o.label || o.id, f]); return () => {}; }, setLabel() {}, destroy: () => {} }),
+    } }, { toast: false });
+    await new Promise((r) => setTimeout(r, 500));
+    const real = window.getComputedStyle;
+    const reads = new Map();
+    window.getComputedStyle = (el, p) => {
+      const cs = real.call(window, el, p);
+      return new Proxy(cs, { get: (t, k) => {
+        if (k === "backgroundImage") reads.set(el, (reads.get(el) || 0) + 1);
+        const v = t[k];
+        return typeof v === "function" ? v.bind(t) : v;
+      } });
+    };
+    acts.find((a) => /settings/i.test(a[0]))[1]();
+    window.getComputedStyle = real;
+    const modal = document.getElementById("modal");
+    const most = [...reads].sort((a, b) => b[1] - a[1])[0] || [null, 0];
+    const got = { parts: modal.querySelectorAll("*").length, read: reads.size, most: most[1], where: most[0] ? most[0].tagName + "." + most[0].className : "" };
+    teardown && teardown();
+    return got;
+  });
+  check(label + ": no part's background is read over and over", out.parts > 300 && out.read > 50 && out.most <= 30, out);
+  await page.close();
+}
+
 console.log("\nthe Log's tabs fill their row");
 for (const home of ["drawer", "float"]) {
   for (const [label, viewport, touch] of [["phone", { width: 384, height: 760 }, true], ["small phone", { width: 320, height: 640 }, true], ["laptop", { width: 1280, height: 800 }, false]]) {
