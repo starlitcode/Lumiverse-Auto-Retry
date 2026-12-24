@@ -272,7 +272,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.42.0";
+const VERSION = "5.43.0";
 
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
@@ -20650,7 +20650,32 @@ export function setup(ctx: Ctx, opts?: any) {
             bar.appendChild(fromWrap);
             bar.appendChild(selectBox(who, "flex:none"));
           }
-          bar.appendChild(drop);
+          // A note of a set that comes with it opens to read only, the same as
+          // its box.
+          const expand = btn("Expand", false);
+          expand.style.cssText += "min-height:0;padding:3px 10px;font-size:12px;flex:none";
+          expand.setAttribute("aria-label", "Expand note " + (i + 1));
+          expand.setAttribute("data-ar-note-expand", String(i));
+          expand.addEventListener("click", () => {
+            openExpandEditor(
+              "Note " + (i + 1),
+              ta.value,
+              held
+                ? undefined
+                : (val: string) => {
+                    ta.value = val;
+                    note.text = val;
+                    push();
+                  },
+            );
+          });
+          // The two buttons stay together, at the right, where the row takes
+          // two lines on a narrow screen.
+          const pair = document.createElement("div");
+          pair.style.cssText = "display:flex;align-items:center;gap:8px;flex:none;margin-left:auto";
+          pair.appendChild(expand);
+          pair.appendChild(drop);
+          bar.appendChild(pair);
 
           const ta = document.createElement("textarea");
           // Readable rather than disabled, so a line can still be copied out of a
@@ -21594,10 +21619,13 @@ export function setup(ctx: Ctx, opts?: any) {
   // modal so long rule lists are easier to read and edit. Done, Escape or a
   // tap outside the box writes the text back, so a stray tap never loses an
   // edit. Only Cancel throws it away.
+  //
+  // onDone is left out for text that cannot be changed, such as a built-in
+  // note. It then opens to read, with Close in place of Cancel and Done.
   function openExpandEditor(
     label: string,
     initial: string,
-    onDone: (val: string) => void,
+    onDone?: (val: string) => void,
   ) {
     if (typeof document === "undefined") return;
     // Only one open at a time; shut a stray previous one first.
@@ -21622,16 +21650,19 @@ export function setup(ctx: Ctx, opts?: any) {
       "flex:none;font-size:14px;font-family:var(--lumiverse-font-family,system-ui)";
     const ta = document.createElement("textarea");
     ta.value = initial;
+    ta.readOnly = !onDone;
     ta.setAttribute("aria-label", label);
     ta.style.cssText =
       "flex:1;width:100%;box-sizing:border-box;resize:none;padding:10px;border-radius:var(--lumiverse-radius,8px);border:1px solid var(--lumiverse-border,rgba(255,255,255,.16));background:var(--lumiverse-input-bg,var(--lumiverse-fill,rgba(0,0,0,.15)));color:var(--lumiverse-text,#eee);outline:none;font:13px/1.5 var(--lumiverse-font-family,system-ui)";
     const row = document.createElement("div");
     row.style.cssText =
       "display:flex;justify-content:flex-end;gap:8px;flex:none";
-    const cancel = btn("Cancel", false);
+    // No cursor where nothing can be typed, as in the note's own box.
+    if (!onDone) ta.style.setProperty("caret-color", "transparent", "important");
+    const cancel = btn(onDone ? "Cancel" : "Close", false);
     const done = btn("Done", true);
     const keep = () => {
-      onDone(ta.value);
+      if (onDone) onDone(ta.value);
       close();
     };
     const onKey = (e: any) => {
@@ -21651,7 +21682,7 @@ export function setup(ctx: Ctx, opts?: any) {
     });
     document.addEventListener("keydown", onKey);
     row.appendChild(cancel);
-    row.appendChild(done);
+    if (onDone) row.appendChild(done);
     box.appendChild(title);
     box.appendChild(ta);
     box.appendChild(row);

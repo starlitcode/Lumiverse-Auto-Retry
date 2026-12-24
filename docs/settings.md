@@ -87,7 +87,7 @@ If nothing has changed since you last saved, **Save** says the settings are alre
 - When your account answers that it could not keep a save, the save is not sent again. A warning says so once, and the save is kept in this browser.
 - A change that never arrived is sent again at the next load. If no other device has saved since, the change made here is sent to your account. If one has, the account's copy is used.
 - They apply from the next reply.
-- Long text boxes, like your own refusal phrases, have an **Expand** button that opens a bigger editor. **Done**, Escape or a tap outside it keeps what you typed. Only **Cancel** throws it away.
+- Long text boxes, like your own refusal phrases and each retry note, have an **Expand** button that opens a bigger editor. **Done**, Escape or a tap outside it keeps what you typed. Only **Cancel** throws it away. A built-in note opens to read only.
 
 ## Turning it off everywhere
 
