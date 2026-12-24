@@ -7982,7 +7982,8 @@ export function setup(ctx, opts) {
                         const r = document.createRange();
                         r.selectNodeContents(t);
                         const ts = getComputedStyle(t);
-                        return Math.ceil(r.getBoundingClientRect().width / z) + (parseFloat(ts.paddingLeft) || 0) + (parseFloat(ts.paddingRight) || 0) + 2;
+                        const name = Math.ceil(r.getBoundingClientRect().width / z) + (parseFloat(ts.paddingLeft) || 0) + (parseFloat(ts.paddingRight) || 0) + 2;
+                        return Math.max(name, parseFloat(ts.minWidth) || 0);
                     });
                     const n = tabs.length;
                     let cols = n;
@@ -14336,7 +14337,7 @@ export function setup(ctx, opts) {
                     // and Copy and Clear go under them. The panel over the chat is small,
                     // so there all of them share one line where they fit.
                     "[data-ar-tabs]{gap:6px}" +
-                    "[data-ar-tab]{min-height:40px}" +
+                    "[data-ar-tab]{min-height:40px;min-width:40px}" +
                     "[data-ar-panel] [data-ar-tabs]{flex-basis:100%}" +
                     "button[data-ar-log-copy],button[data-ar-log-clear]{min-height:40px!important;padding:8px 12px!important;font-size:13px!important}" +
                     "[data-ar-panel] button[data-ar-log-copy],[data-ar-panel] button[data-ar-log-clear]{padding:8px 20px!important}" +
