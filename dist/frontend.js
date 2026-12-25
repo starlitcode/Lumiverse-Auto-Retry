@@ -13246,13 +13246,19 @@ export function setup(ctx, opts) {
         }
     }
     // Lumiverse draws a pop-up's frame and shade with no motion. This fades
-    // them in with a 4 pixel slide. Closed with the function this returns, they
+    // them in with a 12 pixel slide, since 4 pixels cannot be seen on something
+    // this large. Closed with the function this returns, they
     // fade out before they go. Closed by Lumiverse, with its X, a tap outside or
     // Escape, they are already gone, so a copy that cannot be pressed fades out
     // in their place.
+    //
+    // Both are moved one frame at a time, as stepFold moves a part, and start
+    // once the window has been drawn. On the clock, a phone still busy drawing
+    // it for the first time showed the end of the fade and nothing before it.
     const modalGhosts = new Set();
     function easeModal(modal) {
-        const MS = 180;
+        const IN_MS = 300;
+        const OUT_MS = 220;
         let frame = null;
         let shade = null;
         // Where the window's words were scrolled to, for the copy.
@@ -13276,16 +13282,35 @@ export function setup(ctx, opts) {
             frame = shade = null;
         }
         let leaving = false;
-        const play = (box, keys) => {
+        const play = (box, keys, ms) => {
             try {
-                return box ? box.animate(keys, { duration: MS, easing: "ease-out", fill: "both" }) : null;
+                const a = box ? box.animate(keys, { duration: ms, easing: "ease-out", fill: "both" }) : null;
+                if (a)
+                    a.pause();
+                return a;
             }
             catch (_) {
                 return null;
             }
         };
-        const IN = [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }];
-        const OUT = [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(4px)" }];
+        const step = (moves, ms, then) => {
+            let spent = 0;
+            let last = 0;
+            const move = (now) => {
+                spent += last ? Math.min(now - last, FOLD_FRAME_MS) : 0;
+                last = now;
+                for (const a of moves)
+                    if (a)
+                        a.currentTime = Math.min(spent, ms);
+                if (spent < ms)
+                    requestAnimationFrame(move);
+                else
+                    then();
+            };
+            requestAnimationFrame(() => requestAnimationFrame(move));
+        };
+        const IN = [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }];
+        const OUT = [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(12px)" }];
         // The shade fades its color, and its blur grows from nothing, at the
         // same pace, as the big editor's does. Faded as one layer, a blur in the
         // window, such as its glass with Liquid glass on, would see only the
@@ -13299,15 +13324,20 @@ export function setup(ctx, opts) {
                     lit.backdropFilter = cs.backdropFilter;
                     off.backdropFilter = "blur(0)";
                 }
-                return play(box, out ? [lit, off] : [off, lit]);
+                return play(box, out ? [lit, off] : [off, lit], out ? OUT_MS : IN_MS);
             }
             catch (_) {
                 return null;
             }
         };
         if (shade && frame && !noMotion()) {
-            dim(shade, false);
-            play(frame, IN);
+            const moves = [dim(shade, false), play(frame, IN, IN_MS)];
+            step(moves, IN_MS, () => {
+                if (!leaving)
+                    for (const a of moves)
+                        if (a)
+                            a.cancel();
+            });
         }
         const ghostOut = () => {
             if (!shade || tornDown || noMotion())
@@ -13328,11 +13358,9 @@ export function setup(ctx, opts) {
                     modalGhosts.delete(copy);
                     copy.remove();
                 };
-                const a = dim(copy, true);
-                play(copy.firstElementChild, OUT);
-                if (a)
-                    a.onfinish = gone;
-                setTimeout(gone, MS + 200);
+                step([dim(copy, true), play(copy.firstElementChild, OUT, OUT_MS)], OUT_MS, gone);
+                // A tab in the background draws no frames.
+                setTimeout(gone, 3000);
             }
             catch (_) { }
         };
@@ -13356,11 +13384,8 @@ export function setup(ctx, opts) {
             if (!shade || !frame || noMotion())
                 return done();
             shade.style.pointerEvents = "none";
-            const a = dim(shade, true);
-            play(frame, OUT);
-            if (a)
-                a.onfinish = done;
-            setTimeout(done, MS + 200);
+            step([dim(shade, true), play(frame, OUT, OUT_MS)], OUT_MS, done);
+            setTimeout(done, 3000);
         };
     }
     // Reduce motion, put on the page's root, with the rules that read it. Every
