@@ -20,6 +20,7 @@ _2026-12-25_
 ### Changed
 
 - **The staging window moves more smoothly.** It fades in and out. The drawn finger or mouse pointer dips as it presses, and what it presses goes down with it. The mark flows between **On a phone** and **On a computer**. The finger is smaller and see-through, and the pointer looks like a real one.
+- **Pop-ups in Lumiverse's own window fade more clearly.** They fade in over 0.3 seconds and slide a little further, and a phone that is slow to draw the window no longer skips the fade.
 
 ### Fixed
 

@@ -20244,7 +20244,7 @@ for (const still of [false, true]) {
     // Its color fades in, and it is never faded as one layer, so a blur in
     // the frame sees the page the whole time.
     check("the shade fades in, by its color", out.shadeColor.some((k) => k[0] === "transparent") && !out.shade.some((k) => k.includes('"0"')), out);
-    check("the frame fades in and slides 4 pixels", out.frame.some((k) => k.includes("translateY(4px)")), out);
+    check("the frame fades in and slides 12 pixels", out.frame.some((k) => k.includes("translateY(12px)")), out);
   } else {
     check("with reduce motion on, nothing moves", !out.shade.length && !out.frame.length, out);
   }
