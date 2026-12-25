@@ -10288,7 +10288,7 @@ console.log("\nthe notice for a Lumiverse on main");
     return out;
   };
   const phone = await run("main", { width: 390, height: 844 }, true);
-  check("on main, the window opens, named for Auto Retry", !!phone.got && phone.got.owner === "Auto Retry" && phone.got.steps === 6, phone);
+  check("on main, the window opens, named for Auto Retry", !!phone.got && phone.got.owner === "Auto Retry" && phone.got.steps === 7, phone);
   check("on a phone, it shows the phone steps", !!phone.got && phone.got.dev === "On a phone", phone);
   check("Got it saves the mark to the account with the other notices read", phone.saved && phone.mark === "1", phone);
   const laptop = await run("main", { width: 1280, height: 860 }, false);

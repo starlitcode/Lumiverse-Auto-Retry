@@ -8,6 +8,24 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.44.0
+
+_2026-12-25_
+
+### Added
+
+- **The staging window shows Lumiverse's own question.** Lumiverse asks before it switches, in a window called **Switch Branch**. That is now a step of its own, in the list and in the drawing.
+- **The step in a few words under the drawing.** A line such as "3 of 7: Open Operator" says what is happening, so on a phone you can follow it with the list out of sight.
+
+### Changed
+
+- **The staging window moves more smoothly.** It fades in and out. The drawn finger or mouse pointer dips as it presses, and what it presses goes down with it. The mark flows between **On a phone** and **On a computer**. The finger is smaller and see-through, and the pointer looks like a real one.
+
+### Fixed
+
+- **The staging window can point beside the Operator tab.** On a page that was busy as the drawn tabs scrolled, the pointer stopped a little to the side of **Operator**. It now lands on it.
+- **The staging window uses your font and text size.** It takes the page's own font, also one set with custom CSS, and follows Lumiverse's font size setting.
+
 ## 5.43.0
 
 _2026-12-24_
