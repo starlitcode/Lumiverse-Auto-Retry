@@ -61,7 +61,11 @@ Two skills are available. Load them before starting work.
   stays plain boxes. Its colors come from the theme, so it is light in a
   light theme and dark in a dark one. The sparkle tab hangs off the drawer,
   as in Lumiverse, so it stays in sight once the drawer is open. The pointer
-  is aimed by measuring its target. It warns and never stops the extension.
+  is aimed by measuring its target, dips as it presses, and what it presses
+  goes down with it. On a step that only reads, it presses nothing. The mark
+  between **On a phone** and **On a computer** flows. Its words take the
+  page's own font and Lumiverse's font size setting. It fades in and out with
+  `easeModal`. It warns and never stops the extension.
   The branch comes from the backend (`lumiverse_branch`,
   `spindle.version.getBranch`). Lumiverse Desktop and the Android app with
   its own server are not told, since they cannot switch. Its read mark,
