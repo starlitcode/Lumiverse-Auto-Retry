@@ -8,7 +8,7 @@ A Lumiverse extension. It re-runs an AI reply when it fails, comes back empty, s
 
 **Have a question?** Read [Questions people ask](docs/questions.md) first. Most questions are answered there.
 
-**It is free.** Installing and using it costs nothing, and it never charges you. A retry asks your own model for a new reply, which your provider bills as usual. See [What costs money](docs/costs.md).
+**It is free.** Installing and using it costs nothing, and it never charges you. A retry asks your own model for a new reply, which your provider bills as usual. A free model, online or on your own computer, costs nothing. See [What costs money](docs/costs.md).
 
 ## What it does
 
