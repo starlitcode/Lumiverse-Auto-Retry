@@ -169,6 +169,10 @@ Two skills are available. Load them before starting work.
   its shape here with made-up names and words. Try it closed, left open, with
   the closer or the opener missing, with spaces in the names, first, last and
   in the middle, and next to toned dialogue.
+- Before a release that changes how a reply is read, run the blocks of real
+  presets, when the owner has passed any on, through all three: whole, cut at
+  several places, with either tag missing, first, last and in the middle. The
+  presets' own words never go in the repository.
 - A blank Braille character, U+2800, between words is a space: some presets
   have the model write one for every space. German and Czech close a
   quotation with the mark that opens one in English, and `evenMarks` turns
@@ -278,6 +282,11 @@ Two skills are available. Load them before starting work.
 - A block a closed tag wraps is left out of the cut-off counts, such as
   quote marks and asterisks, whether its tag is HTML or one somebody
   invented (`withoutClosedContainers`).
+- What a tracker holds is notes, never judged as story. `storyOf` takes
+  finished trackers, comments, `<details>` panels and code blocks out before
+  the refusal, loop and garbled checks. A thought in a tracker can read as a
+  refusal, and like lines as a loop. A reply with nothing outside them is
+  judged whole. A new check on the reply's text goes through `storyOf` too.
 - Both extensions recognize the same thinking formats. A new one goes into both,
   with a test for it closed and a test for it opened with no closer, and a row
   in both docs tables (`docs/detection.md` in Auto Retry, `docs/prompt.md` in

@@ -250,6 +250,15 @@ A reply cut off in the sentence before the sign-off is still caught.
 
 ### Code and trackers
 
+**What a tracker holds is not judged.** A thought in a tracker, such as "I can't help with that", is not a refusal, and a list of similar lines is not a loop. The checks for a refusal, a loop and garbled text skip:
+
+- a block with a hyphen or a colon in its tag name, such as `<ledger:mind>`
+- a hidden comment, `<!-- like this -->`
+- a `<details>` panel and a code block
+- a block in one of your **Extra thinking tag names**. Add the name there when your tracker has a plain one, such as `<ledger_state>`
+
+A reply with nothing outside those is judged whole, so a refusal inside a tag is still caught. Your own phrases are looked for in all of the reply.
+
 Some text is not prose, so the prose checks leave it out:
 
 **Code.** Code uses `*`, quotes and semicolons in other ways. So text inside a code block or backticks is not counted. The code fences themselves are still counted, so a reply cut off inside a code block is still caught. A reply that is only a code block counts as finished.
