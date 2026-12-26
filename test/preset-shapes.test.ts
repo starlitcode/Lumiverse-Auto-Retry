@@ -35,6 +35,7 @@ const REPLIES: Array<[string, string, string[], string[]]> = [
   ["a cue at the end with no closer", `${STORY}\n\n<stagecue scene="fog" light="dim">`, ["emptied out"], []],
   ["a cue that starts a paragraph", `<stagecue sound="gate"></stagecue>${A}\n\n${Z}`, ["pushed the lamp", "emptied out"], []],
   ["a cue and choices", `${STORY}\n<stagecue scene="fog"></stagecue>\n<stage-choice>Open the hatch</stage-choice>\n<stage-choice>Stay by the lamp</stage-choice>`, ["emptied out"], ["Open the hatch", "Stay by the lamp"]],
+  ["a comment left open at the end", `${STORY}\n\n<!-- lamp oil: low\nmood: "wary"`, ["emptied out"], ["lamp oil", "wary"]],
   ["words with an effect", `${A} "<span data-look="shake">Stay here,</span>" he said. ${Z}`, ["Stay here", "emptied out"], []],
 ];
 
@@ -66,6 +67,33 @@ describe("what a preset has the model write is a finished reply", () => {
     if (/left open|one name around it|at the end with no closer/.test(name)) continue;
     test(name, () => expect(problem(reply)).toBe(""));
   }
+  // What a tracker holds is notes, not story, so none of it is judged as one.
+  const NOTES: Array<[string, string]> = [
+    ["a thought that reads as a refusal", "I can't help with that. I'm not able to continue this."],
+    ["many like lines", Array(14).fill("Lantern lit | locked | none | none").join("\n")],
+    ["a long list with no punctuation", "rope oil map key boots coat tin flask knife string wax candle bread salt stamp ink quill paper crate plank nail hammer ".repeat(4)],
+    ["a bar and a line", "Trust: " + "\u2588".repeat(60) + "\n" + "=".repeat(90)],
+    ["an open quotation mark", 'He said "wait\nand *left'],
+  ];
+  const HOLDERS: Array<[string, (s: string) => string]> = [
+    ["a name with a colon", (s) => `<ledger:mind>\n${s}\n</ledger:mind>`],
+    ["a name with spaces around the colon", (s) => `<ledger : mind>\n${s}\n</ledger: mind>`],
+    ["a name with a hyphen", (s) => `<ledger-log>\n${s}\n</ledger-log>`],
+    ["a comment", (s) => `<!--\n${s}\n-->`],
+    ["a code block", (s) => "```\n" + s + "\n```"],
+    ["a panel that folds", (s) => `<details><summary>Notes</summary>\n${s}\n</details>`],
+  ];
+  for (const [holder, wrap] of HOLDERS)
+    for (const [what, inner] of NOTES)
+      test(`${what}, in ${holder}, does not reroll a finished reply`, () => {
+        for (const t of [`${STORY}\n\n${wrap(inner)}`, `${wrap(inner)}\n\n${STORY}`, `${A}\n\n${wrap(inner)}\n\n${Z}`]) expect(problem(t)).toBe("");
+      });
+  test("a refusal or a loop outside a tracker is still caught, and so is a reply that is only a wrapped refusal", () => {
+    const no = "I'm sorry, but I can't assist with this request.";
+    expect(problem(`${no}\n\n<ledger:mind>\nWary.\n</ledger:mind>`)).toContain("refusal");
+    expect(problem(`<final-reply>${no}</final-reply>`)).toContain("refusal");
+    expect(problem(`${A}\n\n${"He turned back to the lamp again. ".repeat(20)}\n\n<ledger-log>Wary.</ledger-log>`)).toBe("stuck repeating or rambling");
+  });
   test("a toned line after thinking is the reply", () => {
     expect(stripThinking("Plan the scene.\n<think>He refuses.</think>\n<copper:low>\"Stay here.\"</copper:low>", CONFIG)).toContain("Stay here");
   });

@@ -266,7 +266,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.44.0";
+const VERSION = "5.44.1";
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
 // extension's name in data-spindle-ext-id. A part is this extension's own
@@ -2151,7 +2151,7 @@ function looksTruncated(text, retryOnNoPunct, cfg) {
     // an opened quotation mark, and each re-rolled a finished reply. The fences,
     // the backticks and the tags themselves were all counted just above, while
     // they were still here; what they hold is not counted at all.
-    const prose = stripMarkup(withoutClosedContainers(shown))
+    const prose = stripMarkup(withoutClosedContainers(tightNames(shown)).replace(/<!--[\s\S]*?-->/g, " "))
         .replace(/```[\s\S]*?```/g, " ")
         .replace(/`[^`\n]*`/g, " ")
         .replace(/\s+$/, "");
@@ -4298,6 +4298,35 @@ function thinkBlockShapes(alt) {
         },
     ].concat(thinkPairs().map((p) => ({ needs: p.needs, pattern: p.open + "[\\s\\S]*?" + p.close })));
 }
+// A model can put spaces around the colon in a tracker's tag name, on one side
+// or both, and not the same way in the closing tag.
+function tightNames(t) {
+    return t.replace(/<(\/?[a-zA-Z]\w*)[ \t]{0,3}:[ \t]{0,3}(?=\w)/g, "<$1:");
+}
+// Text with its finished comments and trackers taken out. A tracker here is a
+// block with a hyphen or a colon in its tag name, which HTML has no tags with.
+function noTrackers(t) {
+    return tightNames(t)
+        .replace(/<!--[\s\S]*?-->/g, " ")
+        // A quotation in a tag that sets its color and tone, such as
+        // <copper:low>"Stay here."</copper:low>, is words of the story.
+        .replace(/<([a-zA-Z][\w]*[-:][\w:-]*)(?:\s[^<>]*)?>([\s\S]*?)<\/\1\s*>/g, (_m, name, inner) => name.indexOf(":") > 0 && /^\s*[*_]*["\u201c\u201e\u00ab\u300c\u300e]/.test(inner) ? inner : " ");
+}
+const anyWords = (t) => /[\p{L}\p{N}]/u.test(t.replace(/<\/?[a-zA-Z][^<>]*>/g, " "));
+// The part of a reply the checks judge. What a tracker holds is notes, not
+// story: a thought in it can read as a refusal, and a list of like lines as a
+// loop. Many presets keep the same notes in a panel that folds, <details>, or
+// in a code block. A reply with nothing outside them is judged whole.
+function storyOf(t) {
+    const rest = noTrackers(t).replace(/<details(?:\s[^<>]*)?>[\s\S]*?<\/details\s*>|```[\s\S]*?```/gi, " ");
+    return anyWords(rest) ? rest : t;
+}
+// Whether text holds any words once comments, blocks in a thinking tag name or
+// with a hyphen or a colon in their tag name, and every tag are taken out. A tracker in
+// one of the reader's extra tag names after the story is not the reply.
+function wordsIn(t, alt) {
+    return anyWords(noTrackers(String(t)).replace(new RegExp("<(" + alt + ")(?:\\s[^<>]*)?>[\\s\\S]*?<\\/\\1\\s*>", "gi"), " "));
+}
 // Where a thinking block ends when plain text comes before it, or -1. A
 // model can write a summary of its plan, then the block, then the reply. The
 // block has to start a line and have words after it. A block in a word
@@ -4305,17 +4334,6 @@ function thinkBlockShapes(alt) {
 // sentence is part of the reply. A block at the very start is an ordinary
 // one. Example tags are already hidden when this runs, so a pair quoted inside
 // the block is not its end.
-// Whether text holds any words once comments, blocks in a thinking tag name or
-// with a hyphen or a colon in their tag name, and every tag are taken out. A tracker in
-// one of the reader's extra tag names after the story is not the reply.
-function wordsIn(t, alt) {
-    let rest = String(t).replace(/<!--[\s\S]*?-->/g, " ");
-    rest = rest.replace(new RegExp("<(" + alt + ")(?:\\s[^<>]*)?>[\\s\\S]*?<\\/\\1\\s*>", "gi"), " ");
-    // A quotation in a tag that sets its color and tone, such as
-    // <copper:low>"Stay here."</copper:low>, is words of the story.
-    rest = rest.replace(/<([a-zA-Z][\w]*[-:][\w:-]*)(?:\s[^<>]*)?>([\s\S]*?)<\/\1\s*>/g, (_m, name, inner) => name.indexOf(":") > 0 && /^\s*[*_]*["\u201c\u201e\u00ab\u300c\u300e]/.test(inner) ? inner : " ");
-    return /[\p{L}\p{N}]/u.test(rest.replace(/<\/?[a-zA-Z][^<>]*>/g, " "));
-}
 function planThenBlockEnd(t, alt) {
     const low = t.toLowerCase();
     let at = -1;
@@ -4499,7 +4517,7 @@ const TOOK_IT_BACK = {
 function refusalVerdict(text, cfg, thought) {
     // Markup is removed first. The quotation marks in a tag's attributes are not
     // dialogue, and the length limit below is about what the reply says.
-    const raw = stripMarkup(stripThinking(String(text == null ? "" : text), cfg)).trim();
+    const raw = stripMarkup(storyOf(stripThinking(String(text == null ? "" : text), cfg))).trim();
     // empty is handled by the empty branch
     if (!raw)
         return {
@@ -4509,7 +4527,7 @@ function refusalVerdict(text, cfg, thought) {
     const norm = normalizeForMatch(raw);
     const lower = norm.toLowerCase();
     // Your own phrases are also read against the reply with its tags left in,
-    // so a phrase that holds a tag, such as <blocked>, can match.
+    // trackers and all, so a phrase that holds a tag, such as <blocked>, can match.
     const tagged = normalizeForMatch(stripThinking(String(text == null ? "" : text), cfg)).toLowerCase();
     const ownMatch = (p) => lower.includes(p) || tagged.includes(p);
     // Anything inside quotation marks is a character speaking. A model refusing
@@ -4932,13 +4950,13 @@ function replyProblem(content, thought, cfg) {
             return where === "thinking" ? "thinking was one character over and over" : "one character over and over";
     }
     if (cfg.retryOnGarbled) {
-        const visible = stripMarkup(stripThinkingAlways(content, cfg));
+        const visible = stripMarkup(storyOf(stripThinkingAlways(content, cfg)));
         if (garbledVerdict(visible) || soupVerdict(visible) || switchVerdict(visible) || gluedVerdict(visible))
             return "garbled";
     }
     if (cfg.retryOnLeak && leakVerdict(content, cfg))
         return LEAK_WHY;
-    if (cfg.retryOnLoop && loopVerdict(stripMarkup(stripThinkingAlways(content, cfg))))
+    if (cfg.retryOnLoop && loopVerdict(stripMarkup(storyOf(stripThinkingAlways(content, cfg)))))
         return LOOP_WHY;
     const inThinking = thinkingProblem(content, thought, cfg);
     if (inThinking)

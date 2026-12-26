@@ -8,6 +8,15 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.44.1
+
+_2026-12-25_
+
+### Fixed
+
+- **A good reply was rerolled because of what its tracker said.** A thought in a tracker, such as "I can't help with that", counted as a refusal. A tracker with many similar lines, or one long list of words, counted as a reply stuck repeating. What a tracker holds is now left out of the checks for a refusal, a loop and garbled text, and only the story is judged. This covers blocks with a hyphen or a colon in their tag name, comments, `<details>` panels and code blocks. A tracker with a plain tag name needs its name under **Extra thinking tag names**. See [Code and trackers](docs/detection.md#code-and-trackers).
+- **An open quotation mark in a hidden comment counted as a reply cut off.** The same went for a tracker whose tag name was written with a space beside its colon.
+
 ## 5.44.0
 
 _2026-12-25_
