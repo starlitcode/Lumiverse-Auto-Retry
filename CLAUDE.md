@@ -677,6 +677,9 @@ Replies to the owner are plain, and never contradict themselves.
   matters most in a reply the owner will send to a user: the owner sends it
   under their own name, so an unchecked claim becomes misinformation from
   them.
+- A provider moves its dates, prices and limits. Read its page again right
+  before writing one down, in docs, the panel or a reply, and say it the way
+  the provider does: "the earliest" is not "on".
 
 ## Rules from the owner
 
