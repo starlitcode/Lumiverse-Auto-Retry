@@ -158,7 +158,7 @@ That is Lumiverse's **Regeneration Feedback** box. Auto Retry presses **Skip** o
 
 **Does Auto Retry cost money to install or use?**
 
-No. Auto Retry is free to install and use, and it never charges you. Checking a reply is free too, because no model is asked. A retry or a continue asks your model for a new reply, and your provider bills you for that reply as usual. See [What costs money](costs.md).
+No. Auto Retry is free to install and use, and it never charges you. Checking a reply is free too, because no model is asked. A retry or a continue asks your model for a new reply, and your provider bills you for that reply as usual. With a free model, online or on your own computer, a retry costs nothing. See [What costs money](costs.md).
 
 **What is the most one message can cost?**
 

@@ -5,7 +5,7 @@
 - Auto Retry itself is free. It charges nothing, and it has no account or server of its own.
 - Finding a bad reply is free. Every check runs in code in your browser. No model is asked whether a reply failed.
 - What can cost money is a new reply. A retry or a continue asks your chat model again, through the connection the chat uses, and your provider bills you for it, the same as for any reply.
-- A local model, on your own computer, costs nothing per reply.
+- A model can also be free. Some online providers have free models or a free plan, and a model on your own computer costs nothing per reply.
 - Auto Retry uses no model of its own, and no other connection.
 
 ## What is free
@@ -42,7 +42,7 @@ A message that passes the first time costs nothing extra.
 - For a reply that is cut off, keep **When a reply is cut off** on Continue. A continue writes only the rest of the reply, while a retry writes the whole reply again and runs into the same limit.
 - Raise the longest answer on your connection's preset in Lumiverse, so fewer replies are cut off.
 - Switch off a check that catches replies you would keep. Each reply it catches is paid for again.
-- Use a local model, which has no cost per reply.
+- Use a free model, online or on your own computer. An online one often has a limit on how much you can use it in a minute or a day.
 
 ---
 
