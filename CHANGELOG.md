@@ -15,6 +15,7 @@ _2026-12-27_
 ### Fixed
 
 - **A reply that stopped inside a tracker was kept when it also had its thinking in it.** This was for a tracker listed under **Extra thinking tag names**. The closing tag of the thinking was taken for the tracker's. Now the reply counts as cut off, as it did with no thinking in it.
+- **Some replies that stopped in the middle of a tag were kept**, such as one ending in `<beacon kind=` or `</`. Now they count as cut off.
 
 ---
 

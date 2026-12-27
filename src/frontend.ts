@@ -1875,6 +1875,11 @@ function markupLeftOpen(shown: string): boolean {
     // Cut inside an attribute value: <x class="wea . Any tag name here, since
     // an attribute half-written is unambiguous on its own.
     if (/^<[a-zA-Z][a-zA-Z0-9]{0,20}\s[^>]{0,300}?[a-zA-Z-]\s*=\s*["']/.test(tail)) return true;
+    // Cut at the end of the reply inside a tag of any name: a closing tag, an
+    // attribute with no value yet, or a tag that starts its own line.
+    const last = tail.replace(/\s+$/, "");
+    if (/^<\/(?:[a-zA-Z][\w:-]*)?$/.test(last) || /^<[a-zA-Z][\w:-]+\s[^<>]{0,300}?[a-zA-Z-]\s*=$/.test(last)) return true;
+    if (/\n[ \t]*$/.test(shown.slice(0, lastLt)) && /^<(?:[a-zA-Z][\w:-]*(?:\s+[\w-]*)?|!-?)?$/.test(last)) return true;
   }
   // A comment with no end. The reply stopped inside it, and everything after
   // would have been hidden anyway.

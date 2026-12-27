@@ -124,6 +124,23 @@ describe("a listed tracker left open after finished thinking", () => {
   ] as Array<[string, string, string]>) test(name, () => expect(replyProblem(reply, "", cfg)).toBe(want));
 });
 
+describe("a tag cut in half, and a finished cue", () => {
+  for (const half of ["<beacon", "<beacon ki", "<beacon kind=", '<beacon kind="lo', "</", "</bea", "<beacon-row", "<ledger:", "<!-"])
+    test("cut off: " + half, () => expect(problem(STORY + "\n" + half)).toBe("cut off"));
+  for (const end of ['<beacon kind="low"></beacon>', '<beacon kind="low" />', '<beacon kind="low"></beacon>\n<beacon-pick>Wait for dawn</beacon-pick>\n<beacon-pick>Row back</beacon-pick>'])
+    test("finished: " + end.split("\n")[0] + (end.includes("\n") ? " and choices" : ""), () => expect(problem(STORY + "\n\n" + end)).toBe(""));
+  test("a long or awkward reply is read quickly", () => {
+    for (const t of ["<beacon ".repeat(6000), '<beacon ' + 'kind="low" '.repeat(6000), '<beacon ' + "a ".repeat(6000)]) {
+      const from = performance.now();
+      problem(STORY + "\n" + t);
+      expect(performance.now() - from).toBeLessThan(2500);
+    }
+  });
+  test("words after a < that is not a tag are not a cut tag", () => {
+    for (const t of ["The value stayed under x <y.", "He wrote I <3 you.", "It stops if x<y then."]) expect(problem(t)).toBe("");
+  });
+});
+
 describe("other languages", () => {
   for (const [name, reply, , cut] of LANGUAGES) {
     test(name + ": a finished reply is left alone", () => expect(problem(reply)).toBe(""));
