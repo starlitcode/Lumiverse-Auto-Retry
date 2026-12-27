@@ -20,6 +20,7 @@ _2026-12-27_
 
 - **A reply that stopped inside a tracker was kept when it also had its thinking in it.** This was for a tracker listed under **Extra thinking tag names**. The closing tag of the thinking was taken for the tracker's. Now the reply counts as cut off, as it did with no thinking in it.
 - **Some replies that stopped in the middle of a tag were kept**, such as one ending in `<beacon kind=` or `</`. Now they count as cut off.
+- **Escape did not close the window that says how to switch Lumiverse to staging.** Now it does, the same as **Got it**. A reply being written is not stopped by that press.
 
 ---
 

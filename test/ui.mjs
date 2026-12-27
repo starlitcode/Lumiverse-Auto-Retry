@@ -10245,7 +10245,7 @@ console.log("\nthe notice for a Lumiverse on main");
   // to staging, in a window shared with other extensions. Staging says
   // nothing. Got it saves the mark to the account with the other notices read.
   const errors = [];
-  const run = async (branch, viewport, touch) => {
+  const run = async (branch, viewport, touch, escape) => {
     const c = await browser.newContext(viewport ? { viewport, hasTouch: touch, isMobile: touch } : {});
     const page = await c.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
@@ -10253,7 +10253,7 @@ console.log("\nthe notice for a Lumiverse on main");
     await page.goto("http://lumiverse.test/");
     await page.addScriptTag({ content: SOURCE, type: "module" });
     await page.waitForFunction(() => !!window.__setup);
-    const out = await page.evaluate(async (branch) => {
+    const out = await page.evaluate(async ([branch, escape]) => {
       const listeners = [];
       const sent = [];
       const say = (m) => setTimeout(() => listeners.forEach((f) => f(m)), 20);
@@ -10267,10 +10267,20 @@ console.log("\nthe notice for a Lumiverse on main");
         onBackendMessage: (cb) => { listeners.push(cb); return () => {}; },
         ui: {
           showModal: (spec) => {
+            // A shade over the page, the frame in it, and the words in that, as
+            // Lumiverse builds it.
             const root = document.createElement("div");
-            document.body.appendChild(root);
+            const shade = document.createElement("div");
+            shade.style.cssText = "position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center";
+            const frame = document.createElement("div");
+            frame.style.cssText = "width:min(600px,94vw);max-height:90vh;overflow:auto;background:#1b1426";
+            const words = document.createElement("div");
+            words.appendChild(root);
+            frame.appendChild(words);
+            shade.appendChild(frame);
+            document.body.appendChild(shade);
             const fns = [];
-            return { root, onDismiss: (f) => fns.push(f), dismiss: () => { root.remove(); fns.forEach((f) => f()); }, spec };
+            return { root, onDismiss: (f) => fns.push(f), dismiss: () => { shade.remove(); fns.forEach((f) => f()); }, spec };
           },
           registerInputBarAction: () => ({ onClick: () => () => {}, destroy: () => {} }),
         },
@@ -10279,11 +10289,26 @@ console.log("\nthe notice for a Lumiverse on main");
       const box = document.querySelector("[data-lv-staging-guide]");
       const sr = box && box.shadowRoot;
       const got = sr ? { owner: box.getAttribute("data-lv-staging-guide"), steps: sr.querySelectorAll(".steps li").length, dev: (sr.querySelector('[data-dev][aria-pressed="true"]') || {}).textContent || "" } : null;
-      if (sr) sr.querySelector('[data-go="ok"]').click();
+      let esc = null;
+      if (escape) {
+        window.__heard = 0;
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.__heard++; });
+        const over = document.createElement("div");
+        over.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000";
+        document.body.appendChild(over);
+        const press = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        press();
+        await new Promise((r) => setTimeout(r, 700));
+        const under = { open: !!document.querySelector("[data-lv-staging-guide]"), heard: window.__heard };
+        over.remove();
+        press();
+        await new Promise((r) => setTimeout(r, 1200));
+        esc = { under, gone: !document.querySelector("[data-lv-staging-guide]"), heard: window.__heard };
+      } else if (sr) sr.querySelector('[data-go="ok"]').click();
       await new Promise((r) => setTimeout(r, 300));
       const save = sent.filter((m) => m.type === "save_state").pop();
-      return { got, saved: !!(save && save.state && save.state.stagingSeen === "1"), mark: localStorage.getItem("lv-auto-retry:staging-seen:v1") };
-    }, branch);
+      return { esc, got, saved: !!(save && save.state && save.state.stagingSeen === "1"), mark: localStorage.getItem("lv-auto-retry:staging-seen:v1") };
+    }, [branch, !!escape]);
     await c.close();
     return out;
   };
@@ -10293,6 +10318,12 @@ console.log("\nthe notice for a Lumiverse on main");
   check("Got it saves the mark to the account with the other notices read", phone.saved && phone.mark === "1", phone);
   const laptop = await run("main", { width: 1280, height: 860 }, false);
   check("on a computer, it shows the computer steps", !!laptop.got && laptop.got.dev === "On a computer", laptop);
+  // Lumiverse leaves Escape to the extension. It closes this window, and the
+  // key goes no further, so it does not also stop a reply. With another
+  // window over this one, the key is left alone.
+  const key = await run("main", { width: 1280, height: 860 }, false, true);
+  check("Escape is left to a window over it", !!key.esc && key.esc.under.open && key.esc.under.heard === 1, key);
+  check("Escape closes it, saves the mark and goes no further", !!key.esc && key.esc.gone && key.esc.heard === 1 && key.saved, key);
   const staging = await run("staging");
   check("on staging, no window opens", staging.got === null, staging);
   for (const e of errors) check("no console errors", false, e);

@@ -12070,10 +12070,30 @@ export function setup(ctx, opts) {
                     aim();
             };
             window.addEventListener("resize", again);
+            // Lumiverse closes this window with its X or a tap outside, and leaves
+            // Escape to the extension. The key stops here, so closing the window
+            // does not also stop a reply that is being written. With another window
+            // over this one, the key is left to that window.
+            const onKey = (e) => {
+                if (e.key !== "Escape" || e.isComposing)
+                    return;
+                const frame = root.parentElement && root.parentElement.parentElement;
+                if (!frame)
+                    return;
+                const r = frame.getBoundingClientRect();
+                const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                if (!top || !frame.contains(top))
+                    return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                shut();
+            };
+            window.addEventListener("keydown", onKey, true);
             const closed = () => {
                 stopPlay();
                 cancelAnimationFrame(flowing);
                 window.removeEventListener("resize", again);
+                window.removeEventListener("keydown", onKey, true);
             };
             try {
                 modal.onDismiss(() => {
@@ -13285,9 +13305,9 @@ export function setup(ctx, opts) {
     // Lumiverse draws a pop-up's frame and shade with no motion. This fades
     // them in with a 12 pixel slide, since 4 pixels cannot be seen on something
     // this large. Closed with the function this returns, they
-    // fade out before they go. Closed by Lumiverse, with its X, a tap outside or
-    // Escape, they are already gone, so a copy that cannot be pressed fades out
-    // in their place.
+    // fade out before they go. Closed by Lumiverse, with its X or a tap outside,
+    // they are already gone, so a copy that cannot be pressed fades out in their
+    // place.
     //
     // Both are moved one frame at a time, as stepFold moves a part, and start
     // once the window has been drawn. On the clock, a phone still busy drawing

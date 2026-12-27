@@ -66,7 +66,9 @@ Two skills are available. Load them before starting work.
   between **On a phone** and **On a computer** flows. Its words take the
   page's own font and Lumiverse's font size setting. It fades in and out with
   `easeModal`, one frame at a time, as every pop-up in Lumiverse's own window
-  does. It warns and never stops the extension.
+  does. It warns and never stops the extension. Escape closes it too, and
+  the key stops there: Lumiverse closes an extension's window only with its
+  X or a tap outside, and leaves Escape to the extension.
   The branch comes from the backend (`lumiverse_branch`,
   `spindle.version.getBranch`). Lumiverse Desktop and the Android app with
   its own server are not told, since they cannot switch. Its read mark,
