@@ -149,8 +149,8 @@ Two skills are available. Load them before starting work.
     is gone is left out of the new text too.
 - A file for the reader to save uses the page's own download, with a type
   that matches its name, as Lumiverse saves its own exports.
-  `ctx.files.download` is not used: Lumiverse's Android app saves those files
-  as their id with `.bin`.
+  `ctx.files.download` is not used: a Lumiverse Android app from before
+  December 13, 2026 saves those files as their id with `.bin`.
 - An update never breaks something that worked in the last one. Before a
   change to shared code is committed:
   - Work out who relies on the old behavior, and which switches lead to it.
@@ -704,6 +704,11 @@ Replies to the owner are plain, and never contradict themselves.
   - credit the pull request as the changelog rules say;
   - leave closing it, and any reply to it, to the owner unless asked.
 
+- A pull request the owner makes to someone else's project, Lumiverse
+  included, is written the way that project's creator writes. Read their
+  contribution rules, use their template as it is, and copy the form of their
+  own commit subjects, code and comments. The rules in this file about
+  comments and wording do not apply there. Leave out "generated with" lines.
 - Never reveal anything personal the owner shares: email addresses,
   locations, IP addresses, chat conversations, persona names or character
   names. Not in code, tests, docs, the changelog, commit messages, pull
