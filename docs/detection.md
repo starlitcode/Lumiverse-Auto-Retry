@@ -790,9 +790,9 @@ This needs the `interceptor` permission, which lets an extension add to a prompt
 
 ### Why "Only send them on a regenerate or a swipe" is off
 
-Lumiverse tells the extension what kind of reply is starting. But most versions of Lumiverse say "normal" for every reply, even a regenerate. With this switch on, those versions would never get a note, and nothing would say so.
+Lumiverse tells the extension what kind of reply is starting: a new one, a regenerate or a swipe. When a reply fails before any words come, Lumiverse deletes it. Your message is then the last one in the chat, so the retry starts as a new reply. With this switch on, that retry gets no note, and nothing says so.
 
-Turn it on only if your Lumiverse reports regenerates and swipes correctly. If notes stop arriving after you turn it on, this is why. The safeguards above work either way.
+If some notes stop arriving after you turn it on, this is why. The safeguards above work either way.
 
 ### Where to check that it went
 

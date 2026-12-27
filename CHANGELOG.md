@@ -12,6 +12,10 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 _2026-12-27_
 
+### Changed
+
+- **The hint under Only send them on a regenerate or a swipe is up to date.** Lumiverse now reports a regenerate and a swipe. The hint says which retry still gets no note while the switch is on.
+
 ### Fixed
 
 - **A reply that stopped inside a tracker was kept when it also had its thinking in it.** This was for a tracker listed under **Extra thinking tag names**. The closing tag of the thinking was taken for the tracker's. Now the reply counts as cut off, as it did with no thinking in it.

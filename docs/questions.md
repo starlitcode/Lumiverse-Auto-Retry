@@ -112,7 +112,7 @@ No. A note has no character limit, and it is sent exactly as typed. One retry ca
 
 **Does it work with a preset that writes a tracker or buttons into every reply?**
 
-Yes. A reply that ends on a tracker, a box drawn with HTML or a row of buttons is not taken as cut off, so it is not retried for that. A reply cut off in the middle of a tracker is still retried. See [Code and trackers](detection.md#code-and-trackers).
+Yes. A reply that ends on a tracker, a box drawn with HTML or a row of buttons is not taken as cut off, so it is not retried for that. A reply cut off in the middle of a tracker is still retried. So is one that ends on a tag with no closing tag, such as `<beacon kind="low">` on its own line, since it looks the same as a reply that stopped there. See [Code and trackers](detection.md#code-and-trackers).
 
 **Do I need to type the brackets or the closing tag under Extra thinking tag names?**
 
@@ -130,7 +130,7 @@ Paste the line into the box at the bottom of **Refusal settings** and press **Ch
 
 **Where are the Refusal settings?**
 
-It is hidden while **It looks like an accidental refusal** is off. Turn that switch on under **When to count a reply as bad**. See [Rows that come and go](settings.md#rows-that-come-and-go).
+They are hidden while **It looks like an accidental refusal** is off. Turn that switch on under **When to count a reply as bad**. See [Rows that come and go](settings.md#rows-that-come-and-go).
 
 **Does a refusal retry change my prompt?**
 
@@ -142,7 +142,7 @@ That is normal. The note is not a message in your chat, so Prompt Breakdown may 
 
 **Why are my notes never sent?**
 
-Notes need the `interceptor` permission. Also check that **Only send them on a regenerate or a swipe** is off, since most versions of Lumiverse never report a regenerate. See [Why "Only send them on a regenerate or a swipe" is off](detection.md#why-only-send-them-on-a-regenerate-or-a-swipe-is-off).
+Notes need the `interceptor` permission. Also check that **Only send them on a regenerate or a swipe** is off. After a reply that failed before any words came, Lumiverse starts the retry as a new reply, and that switch holds the note back. See [Why "Only send them on a regenerate or a swipe" is off](detection.md#why-only-send-them-on-a-regenerate-or-a-swipe-is-off).
 
 ## Buttons
 

@@ -1581,7 +1581,7 @@ const SCHEMA: Group[] = [
         run: "wholeList",
         label: "Only send them on a regenerate or a swipe",
         type: "bool",
-        hint: "Off by default. Most Lumiverse versions report every reply as normal, even a regenerate, so with this on, notes may never be sent.",
+        hint: "Off by default. A retry after a reply that failed before any words came starts as a new reply, so with this on it gets no note.",
       },
     ],
   },
