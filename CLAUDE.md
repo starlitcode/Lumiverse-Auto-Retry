@@ -173,6 +173,9 @@ Two skills are available. Load them before starting work.
   presets, when the owner has passed any on, through all three: whole, cut at
   several places, with either tag missing, first, last and in the middle. The
   presets' own words never go in the repository.
+  Run what other extensions ask the model for too, such as scene cues,
+  choices and styled words, and the usual status panels. Read the format in
+  the extension's own source first.
 - A blank Braille character, U+2800, between words is a space: some presets
   have the model write one for every space. German and Czech close a
   quotation with the mark that opens one in English, and `evenMarks` turns
@@ -282,6 +285,10 @@ Two skills are available. Load them before starting work.
 - A closer counts only for its own block. `thinkOpenedNeverClosed` takes the
   finished blocks out before it looks for one left open, since thinking that
   closed would otherwise hide a tracker the reply stopped inside.
+- A tag on its own line with no closing tag counts as cut off, even one that
+  only holds settings, such as `<relay-mark ref="k22">`. This is on purpose:
+  the extension that asked for it may not read it without its closer. A
+  reply that stopped inside a tag counts as cut off too (`markupLeftOpen`).
 - A block a closed tag wraps is left out of the cut-off counts, such as
   quote marks and asterisks, whether its tag is HTML or one somebody
   invented (`withoutClosedContainers`).
