@@ -279,6 +279,9 @@ Two skills are available. Load them before starting work.
   the end of the reply, is a tracker whose opener the model left out: only
   the closer goes, and the story stays. A thinking closer with words after
   it still ends the thinking.
+- A closer counts only for its own block. `thinkOpenedNeverClosed` takes the
+  finished blocks out before it looks for one left open, since thinking that
+  closed would otherwise hide a tracker the reply stopped inside.
 - A block a closed tag wraps is left out of the cut-off counts, such as
   quote marks and asterisks, whether its tag is HTML or one somebody
   invented (`withoutClosedContainers`).

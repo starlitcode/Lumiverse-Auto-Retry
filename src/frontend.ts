@@ -272,7 +272,7 @@ const STREAM_BUF_MAX = 200000;
 
 // Bumped on each release. Shown in the startup log and in the Copy debug info
 // report, so a bug report always says which version it came from.
-const VERSION = "5.44.1";
+const VERSION = "5.44.2";
 
 // Lumiverse marks each extension's part of the page with the install's id,
 // a code, in data-spindle-extension-root or data-spindle-ext, and with the
@@ -2073,7 +2073,16 @@ function thinkOpenedNeverClosed(raw: string, cfg?: any): boolean {
   // The closer pattern matches an opening tag too, since the slash is optional,
   // so the first opener goes before the reply is searched for a close.
   const closer = new RegExp("<\\|?\\/?(?:" + alt + ")\\s*\\|?>|\\[[ \\t]*\\/?(?:" + alt + ")[ \\t]*\\]", "i");
-  return !closer.test(raw.replace(opener, ""));
+  if (!closer.test(raw.replace(opener, ""))) return true;
+  // A closer is there, and it can belong to an earlier block: thinking that
+  // finished, then a tracker the reply stopped inside. With the finished
+  // blocks gone, an opener left on a line of its own is that one. thought and
+  // thoughts are left out, since presets use them for what a character thinks.
+  if (raw.indexOf("</") < 0) return false;
+  const late = thinkTagNames(cfg).filter((n) => n.indexOf("thought") !== 0).join("|");
+  if (!late) return false;
+  const rest = raw.replace(new RegExp("<(" + alt + ")(?:\\s[^>]*)?>[\\s\\S]*?<\\/\\1\\s*>", "gi"), " ");
+  return new RegExp("\\n[ \\t]*<(?:" + late + ")(?:\\s[^>]*)?>", "i").test(rest) && !new RegExp("<\\/(?:" + alt + ")\\s*>", "i").test(rest);
 }
 
 // Does the reply end on something that can end a reply?

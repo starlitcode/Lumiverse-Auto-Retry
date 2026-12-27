@@ -36,6 +36,9 @@ const REPLIES: Array<[string, string, string[], string[]]> = [
   ["a cue that starts a paragraph", `<stagecue sound="gate"></stagecue>${A}\n\n${Z}`, ["pushed the lamp", "emptied out"], []],
   ["a cue and choices", `${STORY}\n<stagecue scene="fog"></stagecue>\n<stage-choice>Open the hatch</stage-choice>\n<stage-choice>Stay by the lamp</stage-choice>`, ["emptied out"], ["Open the hatch", "Stay by the lamp"]],
   ["a comment left open at the end", `${STORY}\n\n<!-- lamp oil: low\nmood: "wary"`, ["emptied out"], ["lamp oil", "wary"]],
+  ["a tracker written as JSON, left open", `${STORY}\n\n\`\`\`json\n{"oil": "lamp oil",\n\n "mood": "wary"`, ["emptied out"], ["lamp oil", "wary"]],
+  ["a tracker in a code block with no name, left open", `${STORY}\n\n\`\`\`\noil: lamp oil\nmood: wary`, ["emptied out"], ["lamp oil", "wary"]],
+  ["a finished code block, then the last of the story", `${A}\n\`\`\`json\n{"oil": "lamp oil"}\n\`\`\`\n${Z}`, ["pushed the lamp", "emptied out"], ["lamp oil"]],
   ["words with an effect", `${A} "<span data-look="shake">Stay here,</span>" he said. ${Z}`, ["Stay here", "emptied out"], []],
 ];
 
@@ -102,6 +105,23 @@ describe("what a preset has the model write is a finished reply", () => {
     expect(problem(blank("I'm sorry, but I can't help with this request."))).not.toBe("");
     expect(problem(blank(`${A} "Stay here and`))).toBe("cut off");
   });
+});
+
+// A tracker in one of the reader's Extra thinking tag names that the reply
+// stopped inside, after thinking that finished in the same reply.
+describe("a listed tracker left open after finished thinking", () => {
+  const cfg = { ...CONFIG, refusalThinkTags: "tide_state" };
+  const THOUGHT = "<think>\nThe lamp first.\n</think>\n\n";
+  for (const [name, reply, want] of [
+    ["left open", THOUGHT + STORY + "\n\n<tide_state>\nlamp oil: low\nmood: wa", "cut off"],
+    ["left open, with a closed tag in it", THOUGHT + STORY + "\n\n<tide_state>\n<oil>low</oil>\n<mood>wary", "cut off"],
+    ["thinking again after the story, left open", THOUGHT + STORY + "\n\n<think>\nnext he goes", "cut off"],
+    ["closed", THOUGHT + STORY + "\n\n<tide_state>\nlamp oil: low\n</tide_state>", ""],
+    ["its opening tag missing", THOUGHT + STORY + "\n\n</tide_state>", ""],
+    ["two closed", THOUGHT + "<tide_state>\nlow\n</tide_state>\n\n" + STORY + "\n\n<tide_state>\nlow\n</tide_state>", ""],
+    ["none", THOUGHT + STORY, ""],
+    ["what a character thinks, with no closing tag", THOUGHT + A + "\n\n<thought>He should have locked the hatch.\n\n" + Z, ""],
+  ] as Array<[string, string, string]>) test(name, () => expect(replyProblem(reply, "", cfg)).toBe(want));
 });
 
 describe("other languages", () => {

@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.44.2
+
+_2026-12-27_
+
+### Fixed
+
+- **A reply that stopped inside a tracker was kept when it also had its thinking in it.** This was for a tracker listed under **Extra thinking tag names**. The closing tag of the thinking was taken for the tracker's. Now the reply counts as cut off, as it did with no thinking in it.
+
+---
+
 ## 5.44.1
 
 _2026-12-26_
