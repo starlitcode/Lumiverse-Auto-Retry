@@ -4928,7 +4928,9 @@ console.log("\na retry after you moved to another chat");
   page.on("pageerror", (e) => errors.push(e.message));
   await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button>' +
     '<button aria-label="Stop generation" data-testid="stop">Stop</button>' +
-    '<button aria-label="Stop playback" data-testid="playback">Stop playback</button>');
+    '<button aria-label="Stop playback" data-testid="playback">Stop playback</button>' +
+    '<button aria-label="Wiedergabe stoppen" data-testid="wiedergabe">Wiedergabe stoppen</button>' +
+    '<button aria-label="Spracherkennung stoppen" data-testid="sprache">Spracherkennung stoppen</button>');
   await page.addStyleTag({ content: THEME });
   await page.addScriptTag({ content: SOURCE, type: "module" });
   await page.waitForFunction(() => !!window.__setup);
@@ -4977,12 +4979,25 @@ console.log("\na retry after you moved to another chat");
     await wait(100);
     document.querySelector("[data-testid=playback]").click();
     await wait(700);
-    return { moved, stayed: before - moved, stuck, playback: pressed - beforePlay, log: document.body.innerText };
+    const playback = pressed - beforePlay;
+    const german = [];
+    for (const name of ["wiedergabe", "sprache"]) {
+      const from = pressed;
+      h.CHAT_CHANGED({ chatId: "ch-" + name });
+      h.GENERATION_STARTED({ chatId: "ch-" + name, generationId: name });
+      h.GENERATION_ENDED({ chatId: "ch-" + name, generationId: name, content: "" });
+      await wait(100);
+      document.querySelector("[data-testid=" + name + "]").click();
+      await wait(700);
+      german.push(pressed - from);
+    }
+    return { moved, stayed: before - moved, stuck, playback, german, log: document.body.innerText };
   });
   await page.close();
   check("moved to another chat, the retry presses nothing", out.moved === 0, out.moved);
   check("a reply in a chat you left is not stopped as stuck", out.stuck.stops === 0 && out.stuck.pressed === 0, out.stuck);
   check("Stop playback does not call off a waiting retry", out.playback === 1, out.playback);
+  check("nor do Lumiverse's German buttons that stop audio", out.german.join() === "1,1", out.german);
   check("staying in the chat, it presses as usual", out.stayed === 1, out.stayed);
   check("no console errors", errors.length === 0, errors);
 }
@@ -7361,6 +7376,7 @@ console.log("\nregeneration feedback");
     const pressed = [];
     let regenClicks = 0;
     let raise = null;
+    let closesOn = "";
 
     // The box the host would put up, recording every press it receives.
     const openDialog = (attrs, labels) => {
@@ -7371,7 +7387,7 @@ console.log("\nregeneration feedback");
         b.textContent = label;
         b.addEventListener("click", () => {
           pressed.push(label);
-          if (/^skip$/i.test(label)) box.remove(); // as the real one closes
+          if (/^skip$/i.test(label) || label === closesOn) box.remove(); // as the real one closes
         });
         box.appendChild(b);
       }
@@ -7505,6 +7521,34 @@ console.log("\nregeneration feedback");
     await retryOnce(500);
     const byComponent = pressed.slice();
 
+    // Lumiverse's own words on the box, in each of its languages: the cancel,
+    // the regenerate and the skip.
+    const inLanguages = [];
+    for (const [cancel, again, skip] of [
+      ["Abbrechen", "Neu generieren", "Überspringen"],
+      ["Annuler", "Régénérer", "Sauter"],
+      ["Annulla", "Rigenera", "Salta"],
+      ["キャンセル", "再生成", "スキップ"],
+      ["취소", "재생성", "건너뛰기"],
+      ["取消", "重新生成", "跳过"],
+      ["取消", "重新生成", "跳過"],
+    ]) {
+      pressed.length = 0;
+      closesOn = skip;
+      let box = null;
+      raise = () => { box = openDialog({ role: "dialog", "data-component": "RegenFeedbackModal" }, [cancel, again, skip]); };
+      await retryOnce(400);
+      const skipped = pressed.join();
+      pressed.length = 0;
+      if (box) box.remove();
+      closesOn = again;
+      raise = () => { box = openDialog({ role: "dialog", "data-component": "RegenFeedbackModal" }, [cancel, again]); };
+      await retryOnce(400);
+      inLanguages.push([skip, skipped, again, pressed.join()]);
+      if (box) box.remove();
+    }
+    closesOn = "";
+
     // No box at all, just the host rebuilding its toolbar after the click. The
     // fresh Regenerate button carries a label the scan is looking for and was
     // not on screen beforehand, so only its being outside any dialog keeps it
@@ -7523,7 +7567,7 @@ console.log("\nregeneration feedback");
     await wait(400);
     const afterGood = pressed.slice();
 
-    return { feedback, refused, preexisting, otherExt, overlay, inDialog, byComponent, afterRerender, afterGood };
+    return { feedback, refused, preexisting, otherExt, overlay, inDialog, byComponent, inLanguages, afterRerender, afterGood };
   });
   await page.close();
   check("the feedback box is skipped, never canceled",
@@ -7548,6 +7592,9 @@ console.log("\nregeneration feedback");
     out.inDialog.theirs === 0 && out.inDialog.host === 1, out.inDialog);
   check("the box is found by its component name alone",
     out.byComponent.length === 1 && out.byComponent[0] === "Skip", out.byComponent);
+  for (const [skip, skipped, again, regenerated] of out.inLanguages)
+    check("the box is answered with " + skip + ", or with " + again + " when it is alone",
+      skipped === skip && regenerated === again, [skipped, regenerated]);
   check("a rebuilt toolbar button is not mistaken for the box",
     out.afterRerender === 1, out.afterRerender);
   check("a reply needing no retry presses nothing", out.afterGood.length === 0, out.afterGood);

@@ -93,6 +93,7 @@ When a retry opens the box, Auto Retry presses **Skip**, which regenerates with 
 
 - **A box you opened yourself is not touched.** Auto Retry only acts right after its own press, so your own regenerate still opens the box and waits for you.
 - If you tap anything, or press stop, just before it skips, it stops and does not touch the box.
+- It works in every language Lumiverse's menus have.
 - It only ever presses **Skip**, never **Cancel**, so a draft you typed in the box is never sent.
 - If it cannot close the box, it shows it again straight away. The hidden box never blocks your taps.
 
@@ -102,7 +103,7 @@ You do not need to change any setting for this.
 
 This only shows while **My dialog's button says something else** is on. It is off by default. Almost nobody needs it.
 
-Turn it on only if the Regeneration Feedback box stays on screen after a retry opens it. That means Auto Retry did not recognize its button. It already knows `Skip`, `Regenerate`, `Confirm`, `Proceed`, `Submit` and `OK`. If your button says something else, for example in another language, add that word here.
+Turn it on only if the Regeneration Feedback box stays on screen after a retry opens it. That means Auto Retry did not recognize its button. It already knows `Skip`, `Regenerate`, `Confirm`, `Proceed`, `Submit` and `OK`, and Lumiverse's own words for Skip and Regenerate in German, French, Italian, Japanese, Korean and Chinese. If your button says something else, add that word here.
 
 - Type the button's text exactly as shown, one per line. Capitals do not matter. **Expand** opens a bigger editor.
 

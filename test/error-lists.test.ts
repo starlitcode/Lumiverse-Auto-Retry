@@ -185,7 +185,7 @@ describe("the refusal lists are the same in all three extensions", () => {
       h ^= all.charCodeAt(i);
       h = Math.imul(h, 16777619) >>> 0;
     }
-    expect(h.toString(16)).toBe("fc6de28d");
+    expect(h.toString(16)).toBe("12200853");
   });
 });
 

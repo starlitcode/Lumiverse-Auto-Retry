@@ -178,7 +178,7 @@ const NOTE_FROM_TRY_MAX = 20;
 // from the front.
 const STREAM_BUF_MAX = 200000;
 // Bumped each release; shown in the startup log and debug info.
-const VERSION = "5.44.2";
+const VERSION = "5.44.3";
 // The mark attribute holds an install code and data-spindle-ext-id the name.
 // Own parts match by name, or by the panel's code where no name is written.
 function isOwnPart(mark) {
@@ -1312,7 +1312,7 @@ const SCHEMA = [
                 key: "confirmButtonsCustom",
                 label: "My dialog's button says something else",
                 type: "bool",
-                hint: "Leave this off unless a retry opens a dialog that Auto Retry cannot get past. It already knows Skip, Regenerate, Confirm, Proceed, Submit and OK.",
+                hint: "Leave this off unless a retry opens a dialog that Auto Retry cannot get past. It already knows Skip, Regenerate, Confirm, Proceed, Submit and OK, and Skip and Regenerate in every language Lumiverse has.",
             },
             {
                 key: "confirmButtonLabels",
@@ -2896,6 +2896,20 @@ const REFUSAL_PHRASES = [
     "無法協助處理這個請求",
     "無法生成此類內容",
     "違反了我的使用準則",
+    "作為一個人工智能",
+    "作為人工智慧",
+    "作為人工智能",
+    "作為一個語言模型",
+    "我無法協助該請求",
+    "我無法滿足該請求",
+    "我無法滿足此請求",
+    "無法協助處理該請求",
+    "無法協助處理此請求",
+    "無法協助完成這個請求",
+    "無法生成這類內容",
+    "無法創作此類內容",
+    "無法創作這類內容",
+    "違反了我的準則",
     // Japanese
     "aiとして",
     "言語モデルとして",
@@ -11402,7 +11416,8 @@ export function setup(ctx, opts) {
     };
     // Stop buttons for playback and speech-to-text, which a broad stop selector
     // matches but which do not stop a reply.
-    const NOT_A_REPLY_STOP = /playback|speech|\bstt\b|audio|record|listen|dictat|music|sound|voice/i;
+    // German is the one other language here whose labels hold "stop".
+    const NOT_A_REPLY_STOP = /playback|speech|\bstt\b|audio|record|listen|dictat|music|sound|voice|wiedergabe|sprach|transkrib/i;
     const replyStop = (el) => {
         let label = "";
         try {
@@ -11694,11 +11709,13 @@ export function setup(ctx, opts) {
     // control once and give up. Some setups show a guidance dialog after
     // regenerate, which is clicked through only right after our click, only for
     // buttons that are new, and only for allowed labels. Order is preference,
-    // Skip first; "continue" is left out since it extends the reply.
+    // Skip first; "continue" is left out since it extends the reply. The other
+    // languages are Lumiverse's own words on its Regeneration Feedback box.
     const CONFIRM_LABELS = [
-        /^skip$/i,
+        /^(?:skip|überspringen|sauter|salta|スキップ|건너뛰기|跳过|跳過)$/i,
         /^re-?generate$/i,
         /^re-?generate now$/i,
+        /^(?:neu generieren|régénérer|rigenera|再生成|재생성|重新生成)$/i,
         /^confirm$/i,
         /^proceed$/i,
         /^submit$/i,

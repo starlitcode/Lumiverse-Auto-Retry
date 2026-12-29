@@ -28,6 +28,21 @@ paths:
     written. A write reads the message again first, and a hidden part that is
     gone is left out of the new text too.
 
+## Languages
+
+- The panel, the docs and the built-in prompts are in English. Lumiverse does
+  not translate extensions, and most readers here use English. Do not translate
+  the panel unless the owner asks.
+- Reading replies matters most in the languages Lumiverse's own menus have:
+  English, Simplified and Traditional Chinese, Japanese, Korean, French, German
+  and Italian. Spanish, Portuguese and Russian are kept too. Do not add more
+  unless the owner asks.
+- Where a check can only read English, that is fine. The questions page says so.
+- Lumiverse translates its buttons. Find one by a mark that stays the same, such
+  as `data-component` or an icon's class, and keep the English label after it.
+  Where only the label tells buttons apart, use Lumiverse's own words in all
+  eight, from `frontend/src/i18n/locales` in its source.
+
 ## What follows the account
 
 - Anything a person sets, picks to switch off, or has already answered follows

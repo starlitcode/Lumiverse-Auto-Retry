@@ -8,6 +8,18 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.44.3
+
+_2026-12-29_
+
+### Fixed
+
+- **The Regeneration Feedback box stayed open when Lumiverse was not in English.** Auto Retry only knew the English words on its buttons. Now it presses **Skip** in every language Lumiverse has.
+- **Some refusals in Traditional Chinese were not caught.** The built-in list had fewer phrases for it than for Simplified Chinese. Now it has the same ones.
+- **With Lumiverse in German, a button that stops audio could be taken for the one that stops a reply.** Now it is left alone.
+
+---
+
 ## 5.44.2
 
 _2026-12-27_

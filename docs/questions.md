@@ -40,6 +40,10 @@ Turn on the **Floating on/off button** or the **On/off button in the Extras menu
 
 Yes. A reply cut off in the middle of a sentence is caught in any language, including Chinese and Japanese. Thai and Lao are written with no mark at the end of a sentence, so there a cut is only caught when it leaves a quotation or a tag open. A refusal is caught in English, Spanish, Portuguese, French, German, Italian, Russian, Chinese, Japanese and Korean. For another language, add the words your model uses under **Your own refusal phrases**. The check for a reply that falls apart into a jumble reads English only. See [What the built-in list looks for](detection.md#what-the-built-in-list-looks-for).
 
+**Is the panel in other languages?**
+
+No. The panel and these pages are in English, and Lumiverse does not translate extensions. The extension works with replies in other languages, but you may need a translator to read its settings.
+
 ## Retries
 
 **It retried a reply I wanted to keep. Can I get it back?**

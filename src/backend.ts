@@ -6,7 +6,7 @@ declare const spindle: any;
 
 // The backend build. An update restarts the backend but not open tabs, so a
 // debug report prints both versions.
-const VERSION = '5.44.2';
+const VERSION = '5.44.3';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, in account storage beside the settings; the browser copy is only a
