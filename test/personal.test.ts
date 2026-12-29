@@ -26,13 +26,13 @@ describe("nothing personal in the repository", () => {
 describe("what is caught", () => {
   const caught = [
     "The owner has a hearing disability, so keep the sounds low.",
-    "The owner is dyslexic.",
+    "The owner has epilepsy.",
     "The maintainer was diagnosed last year.",
     "The owner lives in Ravenport.",
     "The owner is in US Mountain time.",
     "This is on the owner's phone number list.",
     "The owner gets\nmigraines from bright colors.",
-    "I have dyslexia, so the docs are short.",
+    "I have epilepsy, so nothing flashes.",
     "Write to pella.dorn@mailbox.org with questions.",
     "Run it from /home/pella/work first.",
     "Run it from C:\\Users\\Pella\\work first.",
@@ -46,7 +46,7 @@ describe("what is caught", () => {
 describe("what is left alone", () => {
   const fine = [
     "Every date and time uses US Eastern time, not UTC.",
-    "Write plainly, for readers with a learning disability, dyslexia or autism.",
+    "Nothing flashes, for readers with epilepsy.",
     "The owner does not help anyone under 18 with anything.",
     "The owner says when a version is announced.",
     "Never reveal anything personal the owner shares: health, a disability, age, locations or names.",

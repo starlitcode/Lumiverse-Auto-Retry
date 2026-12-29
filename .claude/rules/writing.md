@@ -39,9 +39,8 @@ shown in Lumiverse.
   "Retrying in 1m 30s" and "Writing, 4 s" do.
 - No contractions in docs, the changelog, the README or text shown in the
   panel. The one exception is `docs/safety.md` in Auto Retry, which uses them.
-- Write plainly and literally, for readers with a learning disability,
-  dyslexia or autism: short sentences, one idea each, steps and bullets over
-  long paragraphs. No figurative words such as "quietly", "hammers" or
+- Write plainly and literally: short sentences, one idea each, steps and
+  bullets over long paragraphs. No figurative words such as "quietly", "hammers" or
   "breathes". This covers words borrowed from other crafts, such as "beats"
   for the events in a scene. Say "events" or "what happens".
 - No clichés such as "deliberate", and no grand, old-fashioned or showy words.
