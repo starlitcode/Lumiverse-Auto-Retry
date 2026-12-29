@@ -1,17 +1,9 @@
-# The two test tiers, plus the one invariant that cannot be checked by reading
-# a diff: that dist/ is really a build of src/.
-#
-# dist/ is committed and is the file Lumiverse loads, so a change that lands in
-# src/ and not in dist/ passes review looking correct and reaches users doing nothing.
-# The last step of the first job rebuilds and fails if anything moved, which is
-# the check a person cannot reliably do by eye.
+# dist/ is committed and is what Lumiverse loads, so the first job rebuilds it
+# and fails when it does not match src/.
 
 name: Checks
 
 on:
-  # Pull requests are what this is mostly for. The two branch names are here
-  # for anything pushed to them directly: testing, where work happens, and
-  # stable, which people install.
   push:
     branches: [stable, testing]
   pull_request:
@@ -20,7 +12,7 @@ on:
 permissions:
   contents: read
 
-# A second push to the same branch makes the first run pointless.
+# A newer push cancels the older run.
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
@@ -30,26 +22,17 @@ jobs:
     name: Types, tests and dist parity
     runs-on: ubuntu-latest
     steps:
-      # Pinned to the commit rather than to the tag it has now. A tag
-      # is movable: whoever owns the action can point v4 at anything later, and
-      # every run after that would fetch it without a diff here to review. The
-      # comment is the version the commit was, so this can be read and updated.
-      #
-      # persist-credentials: false leaves no token behind in .git/config for
-      # later steps to find. Nothing here pushes, so nothing needs one, and a
-      # credential that exists only because it was the default is one more thing
-      # for a later step, or a dependency of one, to read.
+      # Actions are pinned to a commit, since a tag can be moved. The comment is the
+      # version. Nothing here pushes, so no credentials are kept.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      # A fixed version of bun, so a new bun release cannot change what a
-      # check finds. Moved by hand, in both jobs and in setup.sh.
+      # Keep the same version in both jobs and in setup.sh.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.5
 
-      # typescript is the only dependency, and it is what typecheck runs on.
       - name: Install
         run: bun install
 
@@ -81,22 +64,14 @@ jobs:
       - name: Install
         run: bun install
 
-      # Playwright stays out of the project's dependencies: the install
-      # path is a clone, and it pulls a few hundred megabytes of browsers. It is
-      # added here and nowhere else, so nobody installing the extension pays for
-      # it. Nothing is committed back.
-      #
-      # Held at one version, so the browser the checks run in only changes in a
-      # commit that says so. Taking the newest on every run turned the checks
-      # red one morning with nothing in the extension changed.
+      # Not a dependency, so nobody installing the extension downloads it. Held at one
+      # version, so the browser only changes in a commit that says so.
       - name: Add Playwright, for this run only
         run: |
           bun add -d playwright@1.65.0
           bunx playwright install --with-deps chromium
 
-      # test/ui.mjs exits cleanly when there is no browser, which is right on a
-      # contributor's laptop and wrong here: a skip would go green and say the
-      # panel was checked when it was not. This turns that skip into a failure.
+      # test/ui.mjs skips without a browser. Here a skip counts as a failure.
       - name: Panel checks
         run: |
           set -o pipefail

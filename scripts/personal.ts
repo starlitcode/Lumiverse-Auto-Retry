@@ -1,15 +1,6 @@
-// Finds personal details before they reach a public page.
-//
-// This repository is public, and GitHub keeps every old version of a file, so
-// a detail that was pushed once cannot be taken back. The hooks in .githooks
-// run this before each commit, and test/personal.test.ts runs it on every file.
-//
-//   bun scripts/personal.ts --all             every file in the repository
-//   bun scripts/personal.ts --staged          what is about to be committed
-//   bun scripts/personal.ts --message <file>  a commit message
-//
-// It knows the shapes below and nothing else. It cannot know that a name in a
-// test is somebody's own character, so reading the change stays part of the job.
+// Finds personal details before they reach a public page. Run by the hooks in
+// .githooks and by test/personal.test.ts: --all, --staged or --message <file>.
+// It cannot know that a name is private, so the change is still read.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 

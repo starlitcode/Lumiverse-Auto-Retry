@@ -1,12 +1,5 @@
-// How long is left, said the way a person would.
-//
-// This is the one number anyone watches while a retry is pending, and it is
-// redrawn four times a second, so it has to be readable at a glance and it has
-// to stop changing width as it counts. The waits it has to cover are not all
-// short: the pause after repeated failures can be set to as much as 180
-// minutes, so this has to reach three hours without asking anyone to divide.
-//
-// Run with: bun test
+// Time left, redrawn four times a second without changing width, up to three
+// hours.
 
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";

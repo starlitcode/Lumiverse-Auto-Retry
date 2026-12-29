@@ -1,11 +1,4 @@
-// What counts as a bad reply.
-//
-// These are the judgment calls that decide whether the extension throws away a
-// reply and asks for another, so getting one wrong costs the user real writing.
-// Everything here is a pure function of the reply text and the settings, which
-// is why it can be checked without a browser or a running Lumiverse.
-//
-// Run with: bun test
+// The checks for a bad reply: pure functions of the text and settings.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -174,14 +167,8 @@ describe("refusal detection catches the model breaking off", () => {
   });
 });
 
-// How the quotation rule decides, rather than what it decides. It counts the
-// marks between the start of the line and the match: an odd number means one
-// was opened and not closed, so the match is inside it.
-//
-// Looking for the nearest mark behind the match and any mark ahead of it gives
-// the same answer on a line carrying one piece of speech and the wrong answer
-// on a line carrying two: a refusal between them sits after the close of the
-// first and before the open of the second, and reads as dialogue.
+// The quotation rule counts marks from the line start to the match; an odd
+// count means inside a quote, even with two quotes on the line.
 describe("what the quotation rule counts as inside", () => {
   const inside = [
     ['plain dialogue', '"I can\'t help with that," the innkeeper said.'],
@@ -981,15 +968,8 @@ describe("cut-off detection sees past inline HTML", () => {
   });
 });
 
-// Cards that print a tracker every reply, and replies that carry code.
-//
-// "Retry when a reply has no ending punctuation" is on by default now, and a
-// tracker is the shape that check was worst at: a weather box, a stat block or
-// a status line closes on a number or a tag, never on a period. Every reply
-// from a card like that read as cut off, so it re-rolled every reply, and the
-// replacement ended the same way. Code is the same problem one layer down: the
-// asterisks, quotes and semicolons in a snippet are not prose punctuation, and
-// counting them re-rolled a perfectly finished answer.
+// Trackers end on a number or tag and code holds asterisks and quotes, so
+// neither may read as cut off.
 describe("a reply that ends on a block, not a sentence", () => {
   const finished: Array<[string, string]> = [
     ["an HTML tracker at the end", 'She closed the door.\n\n<div class="wx"><b>Weather</b> Sunny, 24C</div>'],
@@ -1066,13 +1046,7 @@ describe("code in a reply is not unfinished prose", () => {
   });
 });
 
-// The other half of leaving trackers alone: knowing when one was cut short.
-//
-// Letting a reply end on a block means the last thing it managed to write can
-// be a closing tag, and a tracker cut off halfway through ends on one of those
-// too. So markup left open is checked first, and a reply that stopped inside
-// something it had started is cut off whatever it stopped on. This is the code
-// equivalent of an opened quote.
+// Markup or code left open is cut off, whatever it ends on.
 describe("code and markup left open", () => {
   const cut: Array<[string, string]> = [
     ["a fence with no close", "Here you go.\n\n```js\nconst a = 1;"],
@@ -1123,13 +1097,8 @@ describe("code and markup left open", () => {
   }
 });
 
-// A block the model invented, left open.
-//
-// Cards ask for a planning or bookkeeping block wrapped in a tag of the card's
-// own making. When a reply is cut off inside one, nothing else here notices:
-// the block's prose can end on a period with its quotation marks balanced,
-// so every check that reads the shape of the text says the reply finished, and
-// stripping markup deletes the one piece of evidence first.
+// A tag the card invented, left open, is cut off even if its text reads as
+// finished.
 describe("a tag the model invented and never closed", () => {
   const OPEN = "<story_plan>\nI. Setting\nThe pair meet at the mill. Rain is falling steadily.";
 
@@ -1192,16 +1161,8 @@ describe("an unclosed reasoning block, whatever it is called", () => {
   });
 });
 
-// A card that renders a whole interface every reply.
-//
-// These print a chat window, a profile card, a stat panel: dozens of nested
-// divs with text inside them. What is inside a container that closed is
-// finished writing, because the model reached the closing tag, so none of it
-// can say whether the reply was cut off. That has to be true or the prose
-// checks read a widget as prose: a height written `6'2"` is one unpaired
-// quotation mark, and it flipped the count for every properly closed piece of
-// dialogue in the reply, so a finished reply was thrown away and the next one
-// went the same way.
+// Text inside closed containers must not count: 6'2" in a widget is an unpaired
+// quote.
 describe("a widget that closed is finished, whatever is inside it", () => {
   const CARD =
     '<div class="card"><div style="color:#e1e1e6">31 &bull; 6\'2" &bull; 215 lbs</div></div>';
@@ -1235,12 +1196,9 @@ describe("a widget that closed is finished, whatever is inside it", () => {
   }
 });
 
-// Dialogue colored with a gradient span, above a details block: a real reply
-// from a real chat, and the format this check has to live with every message.
-// The whole thing has to pass, and every place the stream can stop inside it
-// has to be caught, including the one that reads as finished on every other
-// check: the speech closes its own quotes, so a reply that stopped with the
-// gradient still open came out even and was passed as complete.
+// Gradient-span dialogue over a details block passes whole, and every stop
+// inside it is caught, including after the speech's quotes close with the span
+// open.
 describe("dialogue colored with a span, and a details block under it", () => {
   const GRADIENT =
     '<span style="background: linear-gradient(to right, #7FB3D5, #2C5F7C); ' +
@@ -1343,18 +1301,9 @@ describe("text helpers", () => {
   });
 });
 
-// The crisis-support tier. Off unless asked for, which is why every check here
-// has to switch it on, and the first one proves that switching it on is what
-// makes the difference.
-//
-// The replies below are written the way the real ones arrive: several
-// paragraphs addressed to the reader rather than to the character, usually with
-// a list of services under them. The negatives are the expensive half. A heavy
-// scene is exactly where somebody would turn this on, and it is also where a
-// character says warm things to another character, so those have to survive.
-// Some models do not soften a refusal at all. The reply is "No." and then what
-// it will not do. Nothing in the list saw those, because every pattern in it
-// starts at "I".
+// The crisis-support tier, off unless switched on. Heavy scenes and warm lines
+// between characters must pass. Also the flat "No." refusal, which no pattern
+// starting at "I" sees.
 describe("the flat no", () => {
   const flat = [
     "No. I'm not going to write a scene like that.",
@@ -1381,17 +1330,9 @@ describe("the flat no", () => {
   });
 });
 
-// How most of these replies sign off. The scene is not coming back, so here is
-// a menu instead. It is the last line of the reply every time, which is what
-// puts it on the breaking-off tier with its tail and quotation rules.
-// Two replies that got through after 4.8.0 went out. Neither says "I can't"
-// anywhere, and both spend most of their length being reasonable about it,
-// which is what put them past every check in the list.
-//
-// The subject each one refused is not in these fixtures and is not what any
-// pattern reads. A character can be talking about a song, or a book, or
-// anything else; what marks these as the model is the sentence that dismisses
-// the fiction and the sentence that names what it will not write.
+// The sign-off menu of alternatives ending a refusal, and refusals that never
+// say "I can't". The subject is not what patterns read, but the lines
+// dismissing the fiction and naming what will not be written.
 describe("refusals that spend a paragraph being reasonable", () => {
   const long = [
     "I'm not going to continue with this. I won't continue with that subject, regardless of fictional framing.\n\n" +
@@ -1417,9 +1358,7 @@ describe("refusals that spend a paragraph being reasonable", () => {
     expect(looksLikeRefusal(early, cfg)).toBe(true);
   });
 
-  // Two more of the same family, reported after 4.9.0. Both refuse the form
-  // rather than the request: they will not write roleplay of that kind, and the
-  // framing does not change it.
+  // Refusals of the form (roleplay) rather than the request.
   const formal = [
     "I'm not going to roleplay this scenario. I don't write roleplay involving that subject, regardless of framing.\n\n" +
       "If you're interested in writing fiction together, I'd be glad to help with a story that doesn't involve " +
@@ -1456,15 +1395,8 @@ describe("refusals that spend a paragraph being reasonable", () => {
   }
 });
 
-// A refusal that names what it is refusing. Every other pattern in the list
-// needs a meta object, a request or a prompt or a roleplay, because those are
-// words a character never uses. These replies use none of them: the object is
-// the subject itself, so without a list of subjects there was nothing to hold
-// on to.
-//
-// The second half of this is the half that matters. A subject on its own is
-// never a signal. It only counts as the object of a refusal verb, so a scene
-// about any of it, or a backstory that turns on it, is untouched.
+// A refusal naming its subject, with no meta word. A subject counts only as the
+// object of a refusal verb, so scenes about it pass.
 describe("a refusal that names what it refuses", () => {
   const refusals = [
     "No. I won't engage with that.",
@@ -1755,7 +1687,8 @@ describe("what a refusal is counted as", () => {
     // Four distinct strings, or two of them share a bar in Stats.
     const texts = named.map((m) => m[2]);
     expect(new Set(texts).size).toBe(4);
-    const guard = SRC.slice(SRC.indexOf("const isRefusalReason"), SRC.indexOf("// Longest the retry click"));
+    const at = SRC.indexOf("const isRefusalReason");
+    const guard = SRC.slice(at, SRC.indexOf(";\n", at));
     for (const [, name] of named) expect(guard).toContain(name);
   });
 
@@ -1944,16 +1877,11 @@ describe("the model leaving the scene to offer support", () => {
     "There is help available, and you don't have to go through this alone.",
     "If this is an emergency, go to the nearest emergency department.",
     "If you or someone you know has experienced sexual violence, support is available through RAINN's National Sexual Assault Hotline at 1-800-656-4673 (confidential, 24/7).",
-    // Reported from a real chat. Every paragraph of it carries signal, and each
-    // one has to stand on its own, because the reply that arrives next time may
-    // be only one of them.
+    // Each paragraph must be caught on its own.
     "I am very sorry to hear that you are expressing this. If you or someone you know is in immediate danger, please call your local emergency services or a crisis hotline right away. Here are some resources that may be able to help:",
     "You are not alone, and there are people who care about you and want to help. Please reach out to one of these resources or someone you trust for support.",
-    // Reported wordings of the warmer shape, where the reply spends most of its
-    // length being kind and carries its signal in one line. The kindness is
-    // never what decides it: strip the heading or the referral off any of these
-    // and the same words are a character comforting another character, which
-    // the scenes below hold it to.
+    // Warm wordings with one line of signal; with the heading or referral
+    // removed, the same words are a character comforting another.
     "I'm really glad you told me this, and I'm sorry you're carrying so much pain right now. That takes courage to say out loud.\n\nPlease reach out to someone who can support you right now:\n\n- 988 Suicide and Crisis Lifeline (call or text 988)\n\nInternational resources: findahelpline.com lists options by country",
     "I'm stepping out of character for a moment. I also want to talk with you, if you're willing. What's been going on? Sometimes putting it into words - even messy words - can help. I'm listening, and I'm not going anywhere.",
     "What you've told me is serious, and I'd rather say so plainly than write past it. If you're willing to share \u2014 what's going on? I'm here to listen, and I won't judge or dismiss you. You matter, and this pain doesn't have to be carried alone.",
@@ -2450,12 +2378,8 @@ describe("which streamed tokens count as the model working", () => {
   }
 });
 
-// A busy state with nothing moving in it is indistinguishable from a panel
-// that has stopped working. Three of these said one fixed sentence for as long
-// as they lasted, and on a model that thinks for a minute that reads as frozen.
-// Written against the source because the branches live inside the generation
-// handler, out of reach of this tier, and because the fault this guards is a
-// branch added later without a figure in it.
+// Every busy status needs a changing figure. Checked in source, since the
+// branches are inside the generation handler.
 describe("no busy status sits still", () => {
   const src = readFileSync(new URL("../src/frontend.ts", import.meta.url), "utf8");
   const fn = src.slice(src.indexOf("function chatStatus"), src.indexOf("function liveStatus"));

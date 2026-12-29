@@ -1,12 +1,6 @@
-// Runs only some sections of the browser checks.
-//
-//   bun run test:ui:only "tries at once" "reduce motion"
-//
-// Each section of test/ui.mjs starts with a console.log("\n<title>") line at
-// the left margin. A name matches a section when it is part of that title.
-// The setup at the top of the file and the closing lines at the bottom are
-// kept, and every section that matches is run in the order it appears in the
-// file. The full suite takes several minutes, and one section takes seconds.
+// Runs only the sections of test/ui.mjs whose title holds a name given:
+// bun run test:ui:only "tries at once" "reduce motion"
+// A section starts with console.log("\n<title>") at the left margin.
 
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

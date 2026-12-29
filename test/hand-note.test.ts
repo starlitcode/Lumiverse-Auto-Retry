@@ -1,12 +1,5 @@
-// How a note typed with Retry with a note is sent.
-//
-// Two settings decide it: Send your note as, a role, and Where your note goes,
-// a place in the prompt. The place is its own setting, apart from Where the
-// notes go, which is hidden while the refusal notes are off. A saved copy can
-// hold anything, such as a hand-edited backup, so a role or a place that is
-// not one falls back rather than going to the backend as it is.
-//
-// Run with: bun test
+// A hand note's role and place are their own settings; an invalid saved value
+// falls back.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";

@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
-#
-# Brings a fresh environment up to where the repo can be worked on.
-#
-# Two things make this more than "install the deps". A sandbox that cannot reach
-# Launchpad makes apt stop with exit 100 before anything useful runs, so any PPA
-# left in the image is removed rather than fixed. And every script in
-# package.json goes through bun, so an environment without bun looks like it
-# came up fine and then fails on the first command you type.
-#
-# Nothing here is fatal that does not have to be. A setup script that refuses to
-# finish leaves no session to debug it from, so every step that can be skipped
-# reports and carries on, and only a missing bun stops it.
+# Gets a fresh cloud environment ready: bun, packages, Eastern time, the
+# Lumiverse source, the commit hooks, and a check that dist matches src.
+# Only a missing bun stops it; every other step warns and carries on.
 
 set -uo pipefail
 
@@ -24,16 +15,12 @@ as_root() {
   fi
 }
 
-# deadsnakes and ondrej answer 403 from inside a sandbox, and apt treats an
-# unreachable source as an unsigned one and stops. Neither carries anything this
-# project uses, so they go rather than get fixed.
+# These answer 403 from a sandbox, and apt stops at a source it cannot reach.
 as_root rm -f \
   /etc/apt/sources.list.d/*deadsnakes* \
   /etc/apt/sources.list.d/*ondrej* \
   /etc/apt/sources.list.d/*launchpad* || true
 
-# git is how the repo got here in most environments, so a missing one is worth
-# trying to fix and not worth stopping over.
 if ! command -v git >/dev/null 2>&1; then
   as_root apt-get update || warn "apt-get update failed, carrying on"
   as_root apt-get install -y git || warn "could not install git"
@@ -41,15 +28,10 @@ fi
 
 if ! command -v bun >/dev/null 2>&1; then
   note "Installing bun..."
-  # npm first because node is already in most images. The errors from both are
-  # left visible: when this fails, the reason it failed is the whole message.
-  # The same bun as the workflow in .github, so a check finds the same here.
+  # The same version as .github/workflows/checks.yml.
   npm install -g bun@1.4.5 || curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.5" || true
 
-  # Either installer can land bun somewhere the session's PATH does not look,
-  # which reads as "bun failed to install" further down and points at
-  # the wrong problem. Link whichever copy exists into a directory that is
-  # always on PATH.
+  # Either installer can put bun outside the session's PATH.
   for candidate in "${HOME:-/root}/.bun/bin/bun" "$(npm prefix -g 2>/dev/null)/bin/bun"; do
     if [ -x "$candidate" ] && ! command -v bun >/dev/null 2>&1; then
       as_root ln -sf "$candidate" /usr/local/bin/bun || true
@@ -70,11 +52,7 @@ else
   warn "this script expects to run from the repo root."
 fi
 
-# What the browser checks will find when they run. They are the one tier that
-# needs something outside the repo, and the two ways they go wrong print no
-# error: Playwright absent, which skips them, or a browser present under a name
-# Playwright does not look for. Said here so the
-# answer is known before a run rather than guessed at after one.
+# The browser checks need Playwright and a browser, and skip without them.
 if [ -f test/ui.mjs ]; then
   if bun -e 'import("playwright").then(()=>process.exit(0)).catch(()=>process.exit(1))' 2>/dev/null; then
     found=""
@@ -96,10 +74,7 @@ if [ -f test/ui.mjs ]; then
   fi
 fi
 
-# Every date and time on this project is US Eastern, and a commit takes its
-# time from TZ. The machine runs on UTC, so the shells this environment opens
-# are told to use Eastern. Setting TZ in the environment's own settings does
-# the same for every process, and is the surer of the two.
+# Commits take their time from TZ, and this project uses US Eastern.
 if [ -z "${TZ:-}" ]; then
   for rc in "${HOME:-/root}/.bashrc" "${HOME:-/root}/.profile"; do
     if [ -f "$rc" ] || [ "$rc" = "${HOME:-/root}/.bashrc" ]; then
@@ -110,10 +85,7 @@ if [ -z "${TZ:-}" ]; then
   note "Time zone: shells will use America/New_York. Set TZ=America/New_York in the environment's variables to cover every process."
 fi
 
-# Lumiverse's own source, from its staging branch, which the extension is
-# built for. It is for checking how the host really behaves and for
-# scripts/engine-themes.ts. Shallow, outside the repo, and skipped with a warning when
-# GitHub cannot be reached.
+# Lumiverse's source, for checks against the host's own code.
 lumi="${LUMIVERSE_SRC:-${HOME:-/root}/lumiverse-src}"
 if [ ! -d "$lumi/.git" ]; then
   if git clone -q --depth 1 --branch staging https://github.com/prolix-oc/Lumiverse "$lumi" 2>/dev/null; then
@@ -125,14 +97,11 @@ else
   git -C "$lumi" pull -q --ff-only 2>/dev/null && note "Lumiverse source: updated in $lumi" || note "Lumiverse source: $lumi (not updated)"
 fi
 
-# The hooks in .githooks stop a commit that holds something personal, since
-# this repository is public and GitHub keeps every old version.
+# The hooks stop a commit that holds something personal.
 if git rev-parse --git-dir >/dev/null 2>&1; then
   git config core.hooksPath .githooks && note "Privacy check: runs before every commit"
 fi
 
-# Work happens on testing. A session can start on a branch of its own, and
-# the rules in CLAUDE.md say not to work there.
 if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
   branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
   if [ "$branch" != "testing" ]; then
@@ -140,9 +109,7 @@ if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; th
   fi
 fi
 
-# dist is committed and is what Lumiverse loads, so it has to be what src
-# builds to. Built into a scratch folder and compared, so nothing in the repo
-# changes here.
+# Built into a scratch folder and compared, so nothing here changes.
 if [ -f tsconfig.frontend.json ] && [ -d dist ] && [ -d node_modules/typescript ]; then
   scratch="$(mktemp -d)"
   if bunx tsc -p tsconfig.frontend.json --noEmit false --rootDir src --outDir "$scratch" >/dev/null 2>&1 &&
@@ -164,7 +131,4 @@ fi
 
 note "Browser checks: 'bun run test:ui' runs them all, 'bun run test:ui:only \"name\"' runs the sections whose title holds that name."
 
-# 'bun run check' is left for you to run once you are in. Gating the session on
-# a green test suite means a failing test costs you the environment you would
-# have fixed it from.
 note "Setup complete. bun $(bun --version)."

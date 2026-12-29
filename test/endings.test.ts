@@ -1,13 +1,5 @@
-// How a reply ended, as the backend heard it, driven through the file
-// Lumiverse loads.
-//
-// A tab can miss the event that ends a reply, and the panel then asks this
-// side before it calls the reply stuck or stalled. The promises worth holding
-// down: an error, a stop and a finished reply are each told apart; a reply
-// this side never heard end is said to be not known; one account is not told
-// about another's reply; and no reply text is kept.
-//
-// Run with: bun test
+// How a reply ended, as the backend heard it: error, stop, finished or unknown,
+// never another account's, with no reply text kept.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";

@@ -1,11 +1,5 @@
-// Keeping panel text readable on any theme.
-//
-// Every color in the settings panel comes from the user's Lumiverse theme, and
-// a theme can set its accent to anything. The bug these guard against: a theme
-// whose accent sits close to its text color rendered filled buttons as blank
-// rectangles, the label present but the same color as the button under it.
-//
-// Run with: bun test
+// Panel text stays readable on any theme, such as an accent close to the text
+// color.
 
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";

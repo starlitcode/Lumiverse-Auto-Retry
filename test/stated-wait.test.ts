@@ -1,9 +1,4 @@
-// How long a provider said to wait, read out of what it said.
-//
-// This is the one number in the backoff that is not a guess. A free tier that
-// answers "rate limited, retry after 23 seconds" has told us exactly when the
-// next try can work, and every wait shorter than that spends a try being told
-// the same thing again.
+// The wait a provider states, read from its error.
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";
 

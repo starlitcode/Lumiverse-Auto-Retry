@@ -1,10 +1,5 @@
-// The note sets that come with the extension.
-//
-// These had no check at all, four of them for several versions and a fifth
-// added on top. They are data rather than code, which is exactly why nothing
-// caught a wrong role or a try number out of range: a set with a role the
-// loader does not know becomes a system note without a word about it, and a set
-// nobody notices is broken is one somebody loads and gets nothing from.
+// The built-in note sets: a wrong role silently becomes system, so check roles
+// and try numbers.
 import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -93,9 +88,7 @@ describe("the note sets that come with it", () => {
   });
 });
 
-// Find and replace went in 5.0.0, and the offer to download old word swaps
-// ended on 15 October 2026. Nothing of either is left, in the source or in the
-// file Lumiverse loads.
+// Nothing of find and replace is left in the source or the built file.
 describe("find and replace is gone", () => {
   const built = readFileSync(join(root, "dist/frontend.js"), "utf8");
   for (const [name, text] of [["the source", src], ["the built file", built]] as Array<[string, string]>) {

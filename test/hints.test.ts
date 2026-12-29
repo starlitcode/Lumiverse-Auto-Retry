@@ -1,10 +1,5 @@
-// Hints, labels and the macro list are drawn as plain text. Nothing renders
-// markdown in them, so a backtick is a backtick on the screen and a pair of
-// stars is a pair of stars.
-//
-// Written as a check because a hint is the easiest place in the codebase to
-// reach for a symbol out of habit, and the only way anybody finds out is by
-// opening the panel and reading it.
+// Hints, labels and the macro list are plain text, so they must hold no
+// markdown.
 import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

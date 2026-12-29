@@ -1,11 +1,5 @@
-// A bug report has to carry what the panel already knows. The counters are
-// kept in one object and read in two places: the Stats tab, which the user can
-// see, and the debug report, which is what actually gets pasted somewhere.
-// They drifted once: a counter added for the Stats tab was not added here, so
-// reports came in with no line about it and the answer had to be asked for.
-//
-// Written against the source, because both are built inside setup() and
-// neither is reachable from this tier.
+// The debug report must carry every Stats counter. Checked in source, since
+// both are built inside setup().
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 

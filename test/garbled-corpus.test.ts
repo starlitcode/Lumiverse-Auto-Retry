@@ -1,14 +1,5 @@
-// Garbled replies, against replies written the way a card actually writes them.
-//
-// A model that breaks down writes words from several languages run together,
-// capitals in the middle of words, and scraps of other alphabets between
-// English words. Each sign on its own turns up in good replies too, so the
-// finished list here is the half that matters most: a reply re-rolled for one
-// of those costs the reader the reply they were reading.
-//
-// Every example is made up for this file.
-//
-// Run with: bun test
+// Garbled replies against real card formats; each sign alone appears in good
+// replies too. All made up.
 
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";

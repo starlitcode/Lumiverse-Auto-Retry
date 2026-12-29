@@ -1,9 +1,6 @@
-// Which provider errors are worth trying again, which are not, and what reads
-// as a refusal.
-//
-// Auto Retry and Auto Refine keep the same lists, so the two agree. This file
-// is the same in both repositories. A change to any of these lists goes into
-// both, and into the samples and the mark below.
+// Which provider errors are retried, which are not, and what reads as a
+// refusal. This file is the same in Auto Retry and Auto Refine; change the
+// lists, samples and mark in both.
 //
 // Run with: bun test
 
@@ -49,13 +46,13 @@ describe("the error lists are the same as in the other extension", () => {
     const at = SRC.indexOf("// ---- which errors are worth trying again ----");
     const end = SRC.indexOf("\n}\n", SRC.indexOf("\nfunction errorKind(", at));
     expect(at).toBeGreaterThan(0);
-    const all = SRC.slice(at, end).replace(/'/g, '"');
+    const all = SRC.slice(at, end).split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n").replace(/'/g, '"');
     let h = 2166136261;
     for (let i = 0; i < all.length; i++) {
       h ^= all.charCodeAt(i);
       h = Math.imul(h, 16777619) >>> 0;
     }
-    expect(h.toString(16)).toBe("6d10bf76");
+    expect(h.toString(16)).toBe("7121ee0c");
   });
 });
 
@@ -161,18 +158,16 @@ describe("each error is read the same way in both extensions", () => {
   for (const e of NOT_HARD) test("not a hard failure: " + e, () => expect(errorKind(e)).not.toBe("hard"));
 });
 
-// The refusal lists: the strong patterns, the subjects, the phrases, the
-// pattern for a refusal sent as an error, and the rule for a refusal taken
-// back. The mark is worked out from their text, with comments, indentation
-// and the kind of quotation mark left out, and is the same in Auto Retry,
-// Auto Refine and Auto Foley. A list changed in one and not the others changes
-// the mark.
+// The mark is computed from the refusal lists' text, ignoring comments,
+// indentation and quote style, and must match in Auto Retry, Auto Refine and
+// Auto Foley.
 describe("the refusal lists are the same in all three extensions", () => {
   const strip = (t: string) => t.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n");
   const listText = (name: string) => {
     const m = new RegExp("\\nconst " + name + "[ :=]").exec(SRC);
     if (!m) throw new Error(name + " was not found");
-    return strip(SRC.slice(m.index, SRC.indexOf(";\n", SRC.indexOf("=", m.index))));
+    const rest = strip(SRC.slice(m.index, SRC.indexOf("\n\n", m.index)));
+    return rest.slice(0, (rest + "\n").indexOf(";\n"));
   };
   const fnText = (name: string) => {
     const at = SRC.indexOf("\nfunction " + name + "(");

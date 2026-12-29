@@ -1,12 +1,5 @@
-// What happens when a reply is not a reply.
-//
-// Everything here is fed to the checks that decide whether to throw a reply
-// away. They run on whatever a model produced, which is not always text and is
-// sometimes enormous, so the two things that matter are that nothing throws and
-// nothing hangs. A pattern that backtracks catastrophically on a long reply
-// would lock the tab up, and it would do it on somebody's longest scene.
-//
-// Run with: bun test
+// The checks must not throw or hang on non-text or huge input, including
+// catastrophic backtracking.
 
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";
@@ -45,14 +38,8 @@ describe("nothing throws on input that is not text", () => {
   }
 });
 
-// Each of these is shaped to make a careless pattern backtrack.
-//
-// A hang is caught by the per-test timeout below, not by measuring how long the
-// work took. A wall-clock assertion in here is itself a bug: the first version
-// of this file asserted under three seconds, passed on every machine it was
-// written on, and then failed on a CI runner that happened to be busy. What is
-// being tested is the difference between milliseconds and forever, and a
-// timeout says that without inventing a number that tracks machine load.
+// Shaped to make a careless pattern backtrack. The per-test timeout catches a
+// hang; a wall-clock assertion fails on busy CI.
 describe("nothing hangs on a pathological reply", () => {
   // Long enough that only a genuine hang reaches it. The slowest of these is
   // single-digit milliseconds when the patterns are behaving.

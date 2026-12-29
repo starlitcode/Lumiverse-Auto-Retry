@@ -1,16 +1,6 @@
-// The prompt viewer, driven through the file Lumiverse actually loads.
-//
-// This is the one feature that carries the text of somebody's chat from the
-// server to their screen, so the promises around it are worth holding down:
-// nothing is captured until the panel asks, it stops when the panel stops
-// asking, one person watching does not capture anybody else's prompt, and a
-// vast prompt is trimmed rather than sent whole.
-//
-// The other half is the notes. Seeing where a note landed is the reason the
-// view exists, so a note has to come back marked, counted, and in the place it
-// was actually inserted.
-//
-// Run with: bun test
+// The prompt viewer, through the built file. Nothing is captured until the
+// panel asks, one person's prompt never reaches another, a vast prompt is
+// trimmed, and notes come back marked where inserted.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -281,18 +271,9 @@ test("a prompt that is not an array is not snapshotted, and costs nobody a gener
   expect(h.snapshots().length).toBe(0);
 });
 
-// Capturing a prompt happens in the interceptor, so an interceptor that was
-// never registered takes the whole Prompt tab with it, along with the refusal
-// note. Registering it is fire-and-forget: without the permission the host does
-// not throw, it silently does nothing and notifies instead. Registering once as
-// the module loaded was a bet that the grant was already cached at that instant,
-// and a grant can be given or taken away while the extension runs with nothing
-// restarting. Losing that bet left both features dead for the life of the
-// process with nothing anywhere saying so.
-//
-// Held as a shape check on the source because there is no way to observe it
-// from a test: the failure is the host declining to call code that was never
-// registered, which looks exactly like a quiet install.
+// Without permission the host silently ignores registering the interceptor, and
+// grants can change at runtime. A source shape check, since a test cannot
+// observe it.
 describe("registering the interceptor", () => {
   const BACK = readFileSync(new URL("../src/backend.ts", import.meta.url), "utf8");
   test("goes through one guarded function rather than straight into module load", () => {
@@ -412,10 +393,7 @@ describe("reporting which permissions are granted", () => {
     for (const v of Object.values(h.reply().granted)) expect(v).toBe(null);
   });
 
-  // has() reads a cache the host keeps in step, and inside the callback that
-  // announces a change it can still hold the answer from before it. Asking it
-  // there reported a permission as refused at the moment it was granted, so the
-  // panel put its note back up on the grant that should have taken it down.
+  // Inside the change callback, has() can still return the old answer.
   describe("when a grant changes under it", () => {
     const bootChanging = (has: (n: string) => boolean, getGranted?: () => Promise<string[]>) => {
       let onFrontend: any = null;

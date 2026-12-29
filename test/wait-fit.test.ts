@@ -1,10 +1,6 @@
-// Fit the wait to the model. The rules are the same in Auto Refine and Auto
-// Foley: a model on your own computer or network gets five times as long, and
-// thinking set higher gets longer, at most an hour. The rules run in the
-// panel. The backend names the connection a reply is written by, which is
-// driven here through the file Lumiverse loads.
-//
-// Run with: bun test
+// Fit the wait to the model, the same rules as Auto Refine and Auto Foley: a
+// local model gets five times as long and higher thinking longer, at most an
+// hour. The backend names the connection.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";

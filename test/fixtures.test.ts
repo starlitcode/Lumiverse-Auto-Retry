@@ -2,14 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Markup copied out of a running Lumiverse is the only way to check against what
-// the host really draws, and what comes with it is a live chat id, a connection
-// somebody named, and whatever else was on screen. None of that is what such a
-// file is for, and this repository is public.
-//
-// There are no pasted fixtures here yet. This is in place for the first one,
-// because the sister extension got a real chat id and a real connection name in
-// exactly that way and nobody looked until afterward.
+// Pasted Lumiverse markup must hold no real chat id or connection name, since
+// the repository is public.
 describe("a pasted fixture carries nothing real", () => {
   const dir = join(import.meta.dir);
   const files = readdirSync(dir).filter((f) => f.endsWith(".html"));

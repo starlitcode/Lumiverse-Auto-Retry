@@ -1,55 +1,22 @@
-/*
- * Auto Retry backend.
- *
- * Five jobs.
- *
- * It keeps the whole settings object in per-user account storage, so somebody's
- * settings follow them across browsers and devices instead of living in one
- * browser. Settings arrive from the panel over the frontend message bridge and
- * are persisted so they survive a restart.
- *
- * And it carries the refusal note: the wording the panel arms just before it
- * clicks retry, collected by the prompt interceptor on the generation that
- * click starts, then thrown away. One generation only.
- *
- * And it sends the prompt several times at once when "Several tries at once"
- * is on, then adds the reply the panel picks to the chat as a new reroll, or
- * as a new reply when the failed turn saved none.
- *
- * And it notes how each reply ended, so a tab that missed the ending can ask
- * before it calls the reply stuck or stalled.
- *
- * And it tells the panel which connection a reply is written by, so the waits
- * for a stuck or frozen reply can be fitted to that model.
- *
- * Needs the `generation` permission to hear when a reply finishes and to send
- * the tries, `interceptor` for the refusal note, `chat_mutation` to add a
- * reroll or a reply, and `chats` to see whether a chat is a group chat before
- * adding a reply.
- */
+// Auto Retry backend: keeps each account's settings, adds the refusal note
+// through the interceptor, sends several tries at once, and records how each
+// reply ended for a tab that missed it.
 
 declare const spindle: any;
 
-// The build this half is running. An update pulls the repo, rebuilds if it has
-// to, and restarts the backend runtime. It does not reach into a browser tab
-// that is already open, so that tab goes on running the frontend it loaded
-// with while this side comes back on the new build. A debug report naming only
-// the panel's version would be speaking for a file it cannot see, so the panel
-// asks for this one and prints both.
+// The backend build. An update restarts the backend but not open tabs, so a
+// debug report prints both versions.
 const VERSION = '5.44.2';
 
 const SETTINGS_FILE = 'settings.json';
-// Presets, kept in account storage next to the settings so they
-// follow the user between devices. The browser copy is a fast local cache, not
-// the only copy.
+// Presets, in account storage beside the settings; the browser copy is only a
+// cache.
 const PRESETS_FILE = 'presets.json';
 
 // ---- per-user storage ----
-// One backend process can serve every account on the server. spindle.storage
-// resolves to a single shared directory in that case, so settings and presets
-// written through it would be pooled across accounts: one person's settings
-// could be read back by another. userStorage always resolves per user. On a
-// single-user install the userId is inferred, and there is one folder either way.
+// One backend can serve every account, where spindle.storage is one shared
+// directory that would pool accounts' data. userStorage always resolves per
+// user.
 function hasUserStorage(): boolean {
   try {
     return !!(spindle.userStorage && typeof spindle.userStorage.read === 'function');
@@ -58,10 +25,8 @@ function hasUserStorage(): boolean {
   }
 }
 
-// Lumiverse's getJson answers its fallback for any read that fails, a busy
-// or broken disk as much as a missing file. So the file is looked for first
-// and then read, and a read that fails throws. Only a file that is not there
-// reads as nothing saved.
+// getJson answers its fallback for any failed read, so check the file exists
+// and then read, letting a failed read throw.
 async function readAccountJson(file: string, userId?: string): Promise<any> {
   let raw: any = null;
   try {
@@ -85,9 +50,8 @@ async function readAccountJson(file: string, userId?: string): Promise<any> {
   }
 }
 
-// The server's branch, for the notice shown on a Lumiverse that runs main.
-// Only main and staging are passed on. A lookup that fails or stalls passes
-// nothing, and then no notice is shown.
+// Only 'main' or 'staging' is returned; a failed or slow lookup gives null and
+// no notice.
 async function lumiverseBranch(): Promise<string | null> {
   let timer: any = null;
   try {
@@ -105,12 +69,12 @@ async function lumiverseBranch(): Promise<string | null> {
   }
 }
 
-// Reads this user's copy, and on the first read after upgrading copies the old
-// shared-store copy up rather than presenting the user with empty settings.
+// The first read after upgrading copies the old shared-store copy to the user's
+// own.
 async function readUserJson(file: string, userId?: string): Promise<any> {
   if (hasUserStorage()) {
-    // A read that failed is told apart from a file that is not there: it
-    // throws, so nothing is written over an account copy that was never read.
+    // A failed read throws, so nothing is written over an account copy that was
+    // never read.
     let failed: any = null;
     try {
       const v = await readAccountJson(file, userId);
@@ -122,9 +86,8 @@ async function readUserJson(file: string, userId?: string): Promise<any> {
     let legacy: any = null;
     try { legacy = JSON.parse(await spindle.storage.read(file)); } catch (_) { legacy = null; }
     if (legacy != null) {
-      // Read again from the old store next time, so a failed move is not lost.
-      // Once it is in this account, the shared copy is deleted, so no other
-      // account on the same server reads it as its own.
+      // Delete the shared copy only once it is in this account, so a failed
+      // move is retried and no other account reads it.
       let moved = false;
       try {
         await spindle.userStorage.setJson(file, legacy, { userId: userId });
@@ -145,10 +108,8 @@ async function readUserJson(file: string, userId?: string): Promise<any> {
   try { return JSON.parse(await spindle.storage.read(file)); } catch (_) { return null; }
 }
 
-// Writes this user's copy. While account storage exists, a write that fails
-// throws, and the caller tells the panel. It is never written to the shared
-// store instead: that store is one for the whole extension, so another
-// account could read it.
+// When account storage exists, a failed write throws and is never sent to the
+// shared store, which other accounts can read.
 async function writeUserJson(file: string, value: any, userId?: string): Promise<void> {
   if (hasUserStorage()) {
     await spindle.userStorage.setJson(file, value, { userId: userId });
@@ -157,11 +118,8 @@ async function writeUserJson(file: string, value: any, userId?: string): Promise
   await spindle.storage.write(file, JSON.stringify(value));
 }
 
-// Writes for one account, one after another. A save runs only once the one
-// before it has finished, so the last one sent is the last one written. Two
-// saves close together, written at once, can finish the older one last and
-// leave it as the copy every browser loads. Settings and presets each have
-// their own line, so a save of one never waits on a save of the other.
+// Writes for one account run in order, so an older save cannot finish last and
+// win. Settings and presets each have their own queue.
 const settingsWrites = new Map<string, Promise<void>>();
 const presetWrites = new Map<string, Promise<void>>();
 const stateWrites = new Map<string, Promise<void>>();
@@ -173,8 +131,6 @@ function inTurn(queue: Map<string, Promise<void>>, userId: string | undefined, j
   const next = before.then(job, job);
   const held = next.catch(() => {});
   queue.set(k, held);
-  // Dropped once it is the last in line, so the map holds nothing for an
-  // account that is not saving.
   held.then(() => {
     if (queue.get(k) === held) queue.delete(k);
   });
@@ -182,27 +138,22 @@ function inTurn(queue: Map<string, Promise<void>>, userId: string | undefined, j
 }
 
 // ---- the replies a retry replaced ----
-// The panel keeps the last reply a retry replaced in each chat. A copy is held
-// here as well, per account, so the panel can ask for it again after a reload.
-// Memory only, unless the account has Keep it through an update on: then it is
-// also written to that account's storage, so an update or a restart keeps it.
+// The last reply a retry replaced in each chat, per account. In memory only,
+// unless Keep it through an update writes it to storage.
 const REPLACED_FILE = 'replaced.json';
 const REPLACED_PER_USER = 8;
 const REPLACED_TEXT_MAX = 200000;
 type Replaced = { chatId: string; text: string; reason: string; at: number };
 const replacedKept = new Map<string, Replaced[]>();
 const replacedRead = new Set<string>();
-// The accounts already warned that the saved copy could not be read. Every
-// keep and every list asks for it again, and storage that is down for a
-// minute would otherwise put one notification on screen for each.
+// Accounts already warned that the saved copy could not be read, so an outage
+// gives one notification.
 const replacedReadSaid = new Set<string>();
 const replacedSavedWas = new Map<string, boolean>();
 const replacedWrites = new Map<string, Promise<void>>();
 const userKey = (userId: any): string => String(userId == null ? '' : userId);
-// A short mark of the account, sent with each copy the panel loads. The panel
-// keeps it next to the copy it holds in the browser, so two accounts that use
-// one browser can tell whose copy that is. It is a hash, so the account id is
-// not written in the browser. Empty with no account, as on a server with one.
+// A hash of the account id, so the panel can tell accounts sharing a browser
+// apart without storing the id there. Empty with no account.
 function whoMark(userId: any): string {
   const k = userKey(userId);
   if (!k) return '';
@@ -234,27 +185,18 @@ function cleanReplaced(r: any): Replaced | null {
     at: isFinite(at) && at > 0 ? at : Date.now(),
   };
 }
-// Writes this account's list, or an empty one when saving is off, so turning
-// the switch off removes the saved copy. With it off, only the first message
-// after it was turned off writes anything.
-//
-// The saved copy is read in first, so a write made before the panel has asked
-// for the list cannot overwrite replies saved before a restart. Off empties
-// the saved copy only when someone turned the switch off (changed): a reply
-// kept while a browser still holds the switch off from an older copy writes
-// nothing, since the account's copy may have it on.
-// True once what is held is where it belongs: on the account when it saves a
-// copy, or in memory alone when it does not.
-// saveId: the panel's id for the message that asked, sent back with a
-// failure so the panel stops sending it again.
+// Writes this account's list, or an empty one when saving is off. The saved
+// copy is read first so it is not overwritten; with saving off it is emptied
+// only when the switch was just turned off (changed), since a browser with an
+// older copy may still hold it off. True once what is held is where it belongs.
+// saveId is returned with a failure so the panel stops resending.
 async function saveReplaced(userId: any, on: boolean, changed = false, saveId?: any): Promise<boolean> {
   if (!on && !changed) return true;
   const k = userKey(userId);
   const was = replacedSavedWas.get(k);
   replacedSavedWas.set(k, on);
   if (!on && was === false) return true;
-  // A saved copy that could not be read is never written over: the replies in
-  // it would be lost. The next save reads it again.
+  // Never write over a saved copy that could not be read.
   if (on && !(await readReplaced(userId))) return false;
   if (!on) replacedRead.add(k);
   const value = on ? replacedFor(userId).slice() : [];
@@ -270,14 +212,10 @@ async function saveReplaced(userId: any, on: boolean, changed = false, saveId?: 
   });
   return kept;
 }
-// The saved copy is read once per account, on the first ask after this module
-// starts, and only when the account keeps one. What is already in memory is
-// newer and wins.
-// Marked as read only once a read works, so a failed one is tried again, and
-// false while the saved copy has not been read.
-// The chats each account cleared, and when it cleared them all. A clear can
-// come before the saved copy is read after a restart, and the read would then
-// bring the cleared replies back. The read skips these.
+// The saved copy is read once per account after a start, and memory is newer
+// and wins. A failed read is retried, returning false until one works.
+// replacedGone holds the chats cleared, and when all were cleared, so a later
+// read does not bring them back.
 const replacedGone = new Map<string, { chats: Set<string>; allAt: number }>();
 function goneOf(userId: any): { chats: Set<string>; allAt: number } {
   const k = userKey(userId);
@@ -319,15 +257,13 @@ async function readReplaced(userId: any): Promise<boolean> {
   }
   list.sort((a, b) => a.at - b.at);
   while (list.length > REPLACED_PER_USER) list.shift();
-  // A reply cleared before this read is taken off the saved copy as well.
+  // Removes replies cleared before this read from the saved copy too.
   if (skipped && replacedSavedWas.get(k) === true) saveReplaced(userId, true);
   return true;
 }
 
-// The reply a retry replaced in a chat that was deleted. There is no chat left
-// to read it in, and the text of a deleted chat is not kept. The saved copy is
-// read in first, so the reply does not come back from it after a restart. It
-// is written again only when this account is known to keep a saved copy.
+// Drops a deleted chat's replaced reply. The saved copy is read first so a
+// restart cannot bring it back, and rewritten only if the account keeps one.
 async function forgetChat(chatId: string, userId: any): Promise<void> {
   if (!(await readReplaced(userId))) return;
   const list = replacedFor(userId);
@@ -338,11 +274,9 @@ async function forgetChat(chatId: string, userId: any): Promise<void> {
 }
 
 // ---- thinking markers saved on a connection ----
-// The thinking start and end a reader saved on a connection, under Lumiverse's
-// Reasoning settings. The panel does the stripping, so they are sent there as
-// written. Read at most once a minute per account. The global Reasoning
-// settings cannot be read by an extension, so a marker set only there is not
-// found here.
+// Thinking start and end saved on a connection's Reasoning settings, sent to
+// the panel to strip. Read at most once a minute per account. Extensions cannot
+// read the global Reasoning settings.
 const MARKS_FRESH_MS = 60000;
 const marksBy = new Map<string, { at: number; pairs: Array<{ open: string; close: string }> }>();
 function marksFrom(list: any): Array<{ open: string; close: string }> {
@@ -351,8 +285,8 @@ function marksFrom(list: any): Array<{ open: string; close: string }> {
   for (const c of list) {
     const set = c && c.reasoning_bindings && c.reasoning_bindings.settings;
     if (!set) continue;
-    // Lumiverse trims line breaks off both ends of each marker. One under 3
-    // characters could be ordinary punctuation in a reply, so it is skipped.
+    // Lumiverse trims line breaks off each marker. One under 3 characters could
+    // be ordinary punctuation, so it is skipped.
     const open = String(set.prefix == null ? '' : set.prefix).replace(/^\n+|\n+$/g, '');
     const close = String(set.suffix == null ? '' : set.suffix).replace(/^\n+|\n+$/g, '');
     if (open.trim().length < 3 || close.trim().length < 3 || open.length > 80 || close.length > 80) continue;
@@ -363,17 +297,10 @@ function marksFrom(list: any): Array<{ open: string; close: string }> {
 }
 
 // ---- Fit the wait to the model ----
-// The panel gives a slow model longer before it calls a reply stuck or frozen
-// (see fitWait in the panel). It needs the connection the reply is written by:
-// its address, and its thinking level.
-//
-// The interceptor is told the connection Lumiverse picked for each reply, and
-// names it to the panel at once. Before the interceptor runs, and without the
-// interceptor permission, the connection is the one the interceptor last named
-// in this chat, then the chat's own connection, then the default connection.
-//
-// The list of connections is read at most once a minute per account, and is
-// shared with the thinking markers above.
+// The panel needs the reply's connection address and thinking level (see
+// fitWait). The interceptor names it; without that, it is the one last named in
+// this chat, then the chat's own, then the default. The list is read at most
+// once a minute per account and shared with the thinking markers.
 const connsBy = new Map<string, { at: number; list: any[] }>();
 async function connectionList(userId?: string): Promise<any[]> {
   const k = userKey(userId);
@@ -389,14 +316,12 @@ async function connectionList(userId?: string): Promise<any[]> {
   connsBy.set(k, { at: Date.now(), list: list });
   return list;
 }
-// The connection the interceptor last named for each chat, by account.
-// Bounded, oldest first.
+// The connection last named for each chat, by account. Bounded, oldest first.
 const connByChat = new Map<string, string>();
 const CONN_BY_CHAT_MAX = 50;
 const chatConnKey = (userId: string | undefined, chatId: string) => userKey(userId) + '\n' + chatId;
-// What the panel needs from a connection. The thinking level is the
-// connection's own when it sends a reasoning setting to the model
-// (apiReasoning), and none otherwise.
+// The thinking level is the connection's only when it sends a reasoning setting
+// (apiReasoning), else none.
 function fitInfo(c: any): { url: string; effort: string } {
   const r = c && c.reasoning_bindings && c.reasoning_bindings.settings;
   return {
@@ -417,13 +342,8 @@ async function waitFitFor(userId: string | undefined, chatId: string, connection
   if (!c) c = list.find((x: any) => x && x.is_default);
   return c ? fitInfo(c) : null;
 }
-// The model the chat's replies are written with, for counting tokens.
-// Lumiverse counts with the default connection's model when none is named,
-// which is not always the chat's. The connection is the one the interceptor
-// last named in this chat, then the chat's own; the model is the one the chat
-// is set to on its own connection, or else that connection's model, as for
-// tries at once. Empty when it cannot be told, and Lumiverse then uses the
-// default connection's model.
+// The chat's model for counting tokens, since Lumiverse counts with the default
+// connection's when none is named. Empty when unknown.
 async function chatModel(userId: string | undefined, chatId: string): Promise<string> {
   if (!chatId) return '';
   const read = await chatMeta(chatId, userId);
@@ -436,9 +356,8 @@ async function chatModel(userId: string | undefined, chatId: string): Promise<st
   const c = (await connectionList(userId)).find((x: any) => x && String(x.id) === connectionId);
   return c && typeof c.model === 'string' ? c.model.trim() : '';
 }
-// Called from the interceptor. It must not hold the reply up, so the answer
-// goes to the panel when it is ready. Only to the account named: with no
-// account named there is nobody it can safely go to.
+// Called from the interceptor, so it must not hold the reply up. Sent only to a
+// named account.
 function nameConnection(userId: string | undefined, chatId: string, connectionId: string): void {
   if (!userId || !chatId || !connectionId) return;
   const k = chatConnKey(userId, chatId);
@@ -452,22 +371,16 @@ function nameConnection(userId: string | undefined, chatId: string, connectionId
     .catch(() => {});
 }
 
-// Tells the panel a save reached the account. The panel keeps a change it
-// sent until this comes back, and sends it again if it does not: Lumiverse
-// drops a message to a backend that is restarting, or sent while the page has
-// lost its connection, and says nothing.
+// The panel resends a change until this arrives: Lumiverse silently drops
+// messages while the backend restarts or the page is disconnected.
 function savedTo(userId: any, what: string, saveId: any) {
   if (typeof saveId !== 'string' || !saveId) return;
   replyTo(userId, { type: 'account_saved', what: what, saveId: saveId });
 }
 
-// Replying without a userId broadcasts to every connected user on an
-// operator-scoped install, so every reply to a frontend message carries the id
-// of whoever sent it. A user-scoped install ignores the argument.
-// With a tab named, only that tab gets the message. A Lumiverse that does not
-// know the third argument ignores it and sends to every tab.
-// What Lumiverse said when a read or a write failed, passed to the panel so
-// the Log and the warning can say why.
+// Replying without a userId broadcasts to every user on an operator install, so
+// replies carry the sender's id. A tab id limits it to that tab where Lumiverse
+// knows the argument.
 function failWhy(e: any): string {
   return String((e && e.message) || e || '');
 }
@@ -478,72 +391,36 @@ function replyTo(userId: string | undefined, msg: any, tab?: string): void {
   } catch (_) {}
 }
 
-// The note that goes out with a refusal retry. Armed by the frontend the moment
-// before it clicks, collected by the interceptor on the generation that click
-// starts, then thrown away. One generation only.
-//
-// Three things keep it from landing on the wrong generation: it is scoped to
-// the chat it was armed for, it is used once and cleared whether or not it was
-// used, and it expires. The frontend also takes it back when the retry click it
-// was armed for never started anything, so the window between arming and
-// collection is the length of one click, not the age limit below.
-//
-// What the host calls the generation is not one of the guards, on purpose.
-// Most builds report "normal" for everything, including a regenerate, so
-// requiring "regenerate" or "swipe" would mean no note ever goes out. Users who
-// know their build reports it properly can ask for that check with strictType.
-// tab is the browser tab that armed the note, which is the tab retrying.
+// The note for a refusal retry, armed just before the click and collected by
+// the interceptor on that generation. It is scoped to the chat and the tab,
+// used once, and expires. The host's generation type is checked only with
+// strictType, since most builds report "normal" even for a regenerate.
 interface RefusalNote { chatId: string; notes: Array<{ text: string; role: string }>; placement: string; at: number; strictType: boolean; tab: string; }
-// One per chat. One backend can serve several accounts, and a single slot let
-// a note armed in one account's chat replace one armed a moment earlier in
-// another's, so that retry went out without the note it was promised.
+// One per chat, so one account's note cannot replace another's.
 const refusalNotes = new Map<string, RefusalNote>();
-// Long enough to cover prompt assembly on a busy server, short enough that a
-// note whose click died is expired rather than sitting around. The frontend
-// disarms on a dead click well inside this.
+// Milliseconds: covers slow prompt assembly, while a note whose click died
+// still expires.
 const NOTE_MAX_AGE_MS = 45000;
 const NOTE_ROLES = ['system', 'user', 'assistant'];
-// What the host may call a generation that a retry produced. Only used when the
-// user turns the strict check on, since the names vary between builds.
+// Generation types a retry may produce, used only by the strict check; names
+// vary between builds.
 const RETRY_TYPES = ['regenerate', 'regeneration', 'swipe', 'reroll', 'retry'];
-// Matches the cap the panel offers, so a hand-edited payload cannot exceed it.
+// Matches the panel's cap, against a hand-edited payload.
 const MAX_NOTES = 10;
 
 // ---- the prompt viewer ----
-// The interceptor is the one place in the extension that sees the whole
-// assembled prompt, in the shape it goes to the model in and after everything
-// else has had its turn at it. Lumiverse's own Prompt Breakdown lists what the
-// chat is built from, which is not the same question as "what actually went",
-// so this answers that one.
-//
-// Captured only while somebody has the Prompt view open, and stopped the
-// moment they close it or switch back to the log. A prompt is large, it crosses
-// the bridge on every generation, and it is the user's chat text, so none of it
-// moves while nobody is looking at it. This is a live request from the panel
-// rather than a saved setting: a setting left on would go on paying for itself
-// in every chat forever after somebody looked once.
-//
-// A set rather than a flag, because one backend can serve several accounts and
-// one person opening the view is not a reason to capture anyone else's prompt.
+// Only the interceptor sees the whole prompt as sent. It is captured only while
+// an account has the Prompt view open, since it is large and private chat text;
+// a live request, not a saved setting. A set, so one account watching does not
+// capture another's.
 const promptWatchers = new Set<string>();
-// A snapshot is identified to the panel by when it was taken, which is how a
-// token count that arrives later is matched to the prompt it describes. Two
-// generations in the same millisecond would share that identity and the count
-// for one would be shown against the other, so it is nudged forward to stay
+// A snapshot's time is its id for matching the token count, so it is kept
 // strictly rising.
 let lastSnapshotAt = 0;
 const watcherKey = (userId?: string) => String(userId == null ? '' : userId);
-// Who a snapshot belongs to, or null for nobody. The exact key answers it
-// whenever both sides name the same person, and they do not always: the panel's
-// request arrives through onFrontendMessage, which is given a userId, while the
-// interceptor reads one off its own context, which not every Lumiverse build
-// fills in. The watcher then goes in under a name and every lookup arrives
-// without one, so the view stays empty for good and nothing anywhere says why.
-//
-// An empty key means the host did not say who this is. On a build that never
-// says, the only person it can be is the one watching. Two or more watchers is
-// a real multi-user instance, where a prompt nobody can attribute must not be
-// handed to whichever of them happens to be first, so it is dropped instead.
+// Which watcher a snapshot belongs to, or null. Not every build gives the
+// interceptor a userId; with an unnamed user and one watcher it is theirs, with
+// two or more it is dropped so no prompt reaches the wrong account.
 function promptWatcherFor(userId?: string): string | null {
   const k = watcherKey(userId);
   if (promptWatchers.has(k)) return k;
@@ -551,24 +428,18 @@ function promptWatcherFor(userId?: string): string | null {
   const only = promptWatchers.values().next().value as string;
   return k === '' || only === '' ? only : null;
 }
-// The whole prompt goes to the panel, every message and every character of it.
-// Truncating here would leave the view claiming a message is longer than what
-// it shows, which is the one thing a reader cannot work around. The cost is
-// kept down by only sending a prompt while the Prompt tab is open.
+// The whole prompt is sent, since truncating would misstate message lengths.
+// Sent only while the Prompt tab is open.
 
-// The tokenizer the host actually uses, when it will tell us. The panel's own
-// figure is characters divided by four, which is a serviceable guess and wrong
-// by enough to matter on a long chat. Needs no permission. Answers null on any
-// build or model where it does not resolve, and the panel says "roughly" again.
+// The host's tokenizer, with no permission needed. Null where it does not
+// resolve, and the panel shows an estimate.
 async function countTokens(text: string, context: any, userId?: string): Promise<number | null> {
   try {
     if (!text || !spindle.tokens || typeof spindle.tokens.countText !== 'function') return null;
     const model = context && (context.model || context.modelId);
     const res = await spindle.tokens.countText(text, { model: model, userId: userId });
-    // Lumiverse says when it had no tokenizer for the model and fell back to
-    // characters over four. Answered as no count at all, because that is the
-    // same guess the panel makes for itself and saying roughly over it is the
-    // difference between a figure and a figure that looks exact.
+    // approximate means Lumiverse fell back to characters over four, which is
+    // the panel's own guess, so give no count.
     if (res && res.approximate) return null;
     const n = res && Number(res.total_tokens);
     return Number.isFinite(n) && n > 0 ? n : null;
@@ -580,15 +451,9 @@ async function countTokens(text: string, context: any, userId?: string): Promise
 function snapshotPrompt(messages: any[], context: any, userId?: string, noteAt?: { from: number; count: number }): void {
   const watcher = promptWatcherFor(userId);
   if (watcher == null) {
-    // A prompt was read and there was somebody waiting for one, and the two
-    // could not be matched to the same person. The tab's own empty state calls
-    // that worth reporting, so it has to be able to say more than that it
-    // happened: without this the drop is silent and there is nothing to report.
-    //
-    // Counts and whether the host named anybody, never the names themselves.
-    // This goes to every panel on the instance, because the one thing known
-    // here is that nobody can be addressed. A prompt that named an account
-    // with nobody of its own watching is another person's, and nobody is told.
+    // A prompt could not be matched to a watcher, so every panel is told. Only
+    // counts, never names, and not when the prompt names an account with no
+    // watcher of its own.
     if (promptWatchers.size && watcherKey(userId) === '') {
       try {
         replyTo(undefined, {
@@ -608,24 +473,22 @@ function snapshotPrompt(messages: any[], context: any, userId?: string, noteAt?:
     return;
   }
   if (!Array.isArray(messages)) return;
-  // An empty key is a host that does not name its users, where a broadcast and
-  // a targeted send reach the same one person.
+  // An empty key is a host that names no users, where broadcasting reaches the
+  // one person.
   const to = watcher === '' ? undefined : watcher;
   try {
     const out: any[] = [];
     for (let i = 0; i < messages.length; i++) {
       const m = messages[i];
       if (!m) continue;
-      // The extension's own notes, marked so the panel can point at them. Where
-      // a note lands is the whole question someone opens this view to answer,
-      // and it is not something they can work out by reading the text.
+      // Marks the extension's own notes so the panel can show where they
+      // landed.
       const isNote =
         !!noteAt && i >= noteAt.from && i < noteAt.from + noteAt.count;
       out.push({
         role: String(m.role == null ? '' : m.role),
         content: String(m.content == null ? '' : m.content),
-        // Marks the messages that came from stored chat turns, which is what
-        // separates the conversation from everything wrapped around it.
+        // __isChatHistory marks messages from stored chat turns.
         history: !!m.__isChatHistory,
         note: isNote,
         noteIndex: isNote ? i - noteAt!.from + 1 : 0,
@@ -633,10 +496,8 @@ function snapshotPrompt(messages: any[], context: any, userId?: string, noteAt?:
     }
     const at = Math.max(Date.now(), lastSnapshotAt + 1);
     lastSnapshotAt = at;
-    // The chat this belongs to, so the panel can tell whether the prompt it is
-    // holding is for the chat you are actually looking at. Snapshots are
-    // addressed to a person, not to a window, so somebody with two chats open
-    // in two tabs has both of them receiving every prompt either one produces.
+    // Includes the chat id, since every tab of an account receives every
+    // prompt.
     replyTo(to, {
       type: 'prompt_snapshot',
       at: at,
@@ -645,8 +506,7 @@ function snapshotPrompt(messages: any[], context: any, userId?: string, noteAt?:
       total: messages.length,
       notes: noteAt ? noteAt.count : 0,
     });
-    // Sent as a second message so a slow tokenizer never delays the view. The
-    // panel shows its own estimate until this lands, and replaces it if it does.
+    // A second message, so a slow tokenizer never delays the view.
     countTokens(messages.map((m: any) => String((m && m.content) || '')).join('\n'), context, to)
       .then((tokens) => {
         if (tokens == null) return;
@@ -657,16 +517,9 @@ function snapshotPrompt(messages: any[], context: any, userId?: string, noteAt?:
 }
 
 // ---- how a reply ended ----
-// A tab can miss the event that ends a reply. A phone's connection drops it or
-// delivers it late, and a tab in the background is not sent it at all. The
-// panel then waits for an ending that already happened, and when the wait runs
-// out it would call the reply stuck or stalled, whatever really ended it.
-//
-// The events here come from Lumiverse's server and never cross the browser's
-// connection, so this side knows how each reply ended. The panel asks before
-// it acts on a wait that ran out. Kept in memory only, for the last
-// ENDINGS_MAX replies: the reply's id, the account, whether it ended or was
-// stopped, the error's words, and whether it had text. No reply text is kept.
+// A dropped or background tab can miss a reply's ending. These events come from
+// the server, so the panel asks here before calling a reply stuck or stalled.
+// Memory only, the last ENDINGS_MAX, with no reply text.
 interface Ending { who: string; how: string; error: string; hasText: boolean; at: number; }
 const endings = new Map<string, Ending>();
 const ENDINGS_MAX = 60;
@@ -687,9 +540,8 @@ function noteEnding(p: any, userId: string | undefined, how: string): void {
   } catch (_) { /* a note of an ending must never cost anyone their reply */ }
 }
 
-// What the panel is told. An ending heard for another account is not handed
-// over. Where either side names no account, as on a Lumiverse with one, the
-// reply's id is enough.
+// Another account's ending is not handed over. Where either side names no
+// account, the reply id is enough.
 function endingFor(generationId: string, userId?: string): { known: boolean; how: string; error: string; hasText: boolean } {
   const e = endings.get(generationId);
   const who = watcherKey(userId);
@@ -707,73 +559,46 @@ try {
     } catch (_) {}
   });
 } catch (_) {
-  // Without the generation permission nothing is heard, the panel is told the
-  // ending is not known, and it acts as it would have with nobody to ask.
 }
 
 // ---- several tries at once ----
-// With "Several tries at once" on, a retry from the second try on sends the
-// prompt the failed reply went out with several times at the same moment,
-// through generate.quiet, and the panel keeps the first reply that passes its
-// checks. Lumiverse runs one reply per chat at a time, so pressing its button
-// cannot do this. The calls have to come from here.
-//
-// The prompt is the one the interceptor saw for the last reply in the chat,
-// taken before the refusal note goes in, so a note is only ever in it when the
-// panel arms one for this try. It is kept only for people who have the setting
-// on, in memory, one per chat, for a limited time, and it is dropped the moment
-// the setting goes off. Where there is none, Lumiverse is asked to build the
-// prompt with generate.dryRun. That one skips the council, which is why the
-// kept one comes first.
-//
-// A kept prompt is only used for the message it answers. Lumiverse calls
-// interceptors after it has staged the empty reply, so a turn that fails
-// while the prompt is still being built never reaches the interceptor, and
-// what is kept is the prompt for the turn before. Sent again, it would answer
-// the wrong message.
+// Lumiverse runs one reply per chat at a time, so the tries go through
+// generate.quiet with the prompt the interceptor saw, or one from
+// generate.dryRun. A kept prompt is used only for the message it answers, since
+// a turn that fails while the prompt is built never reaches the interceptor.
 const atOnceUsers = new Set<string>();
-// answers is the id of the last chat message in the prompt, or '' on a
-// Lumiverse that does not say which message a prompt line came from.
-// connectionId is the connection Lumiverse picked for that reply.
+// answers is the id of the last chat message in the prompt, or '' where
+// Lumiverse does not say. connectionId is the connection picked for that reply.
 interface KeptPrompt { messages: any[]; at: number; answers: string; connectionId: string; }
 const keptPrompts = new Map<string, KeptPrompt>();
-// Enough for someone moving between a handful of chats. The oldest goes first.
+// The oldest goes first.
 const KEPT_MAX = 12;
-// A retry that comes later than this is not part of the same run of tries,
-// and the chat may have moved on, so the prompt is built again instead.
+// Older than this and the chat may have moved on, so the prompt is rebuilt.
 const KEPT_MAX_AGE_MS = 30 * 60 * 1000;
-// The panel offers up to this many at once. A hand-edited request cannot
-// go past it.
+// Matches the panel's maximum, against a hand-edited request.
 const MAX_AT_ONCE = 5;
-// The calls in flight, by the request that started them, so Stop can end
-// them. Each records who started it, so one account cannot stop another's.
+// Calls in flight by request, with who started each, so one account cannot stop
+// another's.
 const atOnceRuns = new Map<string, { controller: any; who: string; release: () => void }>();
-// Stop can arrive while the prompt is still being built, before there is a
-// run to stop. Those requests are remembered here so their calls never go out.
+// Requests stopped while the prompt was still being built, so their calls never
+// go out.
 const stoppedEarly = new Map<string, string>();
 const STOPPED_EARLY_MAX = 50;
-// One run of tries per chat at a time, by account and chat. Two tabs open on
-// one chat both see the reply that failed, and each would send its own tries
-// and pay for them. The first request holds the chat until its calls are
-// back or stopped. A hold older than this belongs to a run that went wrong,
-// and gives way.
+// One run per chat at a time, by account and chat, so two tabs do not both pay
+// for tries. An old hold gives way.
 const atOnceHolds = new Map<string, { requestId: string; at: number }>();
 const AT_ONCE_HOLD_MS = 10 * 60 * 1000;
 
 const keptKey = (who: string, chatId: string) => who + '\n' + chatId;
 
-// The dry run tries at once asks for, by chat. The interceptor fills it in
-// with the prompt as Lumiverse built it, which a dry run hands back only as a
-// copy made for showing on screen, and with the connection Lumiverse picked
-// for the chat. A real swipe leaves the reply it replaces out of its prompt,
-// and a dry run cannot be told which reply that is, so for a reroll the
-// interceptor takes that reply out by id (leave).
-// type is the kind of generation the prompt was asked for, swipe or normal.
+// The dry run for tries at once, filled in by the interceptor with the prompt
+// as built (a dry run returns only a display copy) and the connection picked.
+// leave is the reply to remove by id for a reroll. type is swipe or normal.
 interface OwnDry { leave: string; messages: any[] | null; connectionId: string; type: string; }
 const ownDry = new Map<string, OwnDry>();
 
-// Same matching as the prompt viewer: the interceptor's context does not name
-// the user on every build, and on a server with one such user that is who it is.
+// Matched like the prompt viewer, since not every build gives the interceptor a
+// userId.
 function atOnceUserFor(userId?: string): string | null {
   const k = watcherKey(userId);
   if (atOnceUsers.has(k)) return k;
@@ -793,10 +618,9 @@ function setAtOnce(userId: string | undefined, on: boolean): void {
     if (key.indexOf(k + '\n') === 0) keptPrompts.delete(key);
 }
 
-// Only the parts a model reads. The host's own markers stay out of a request
-// that does not go through prompt assembly. An assistant prefill is a last
-// message marked partial, with any thinking prefill beside it, and keeps both
-// so the provider still treats it as the start of the reply.
+// Only what a model reads, without host markers. An assistant prefill keeps its
+// partial mark and thinking prefill, so the provider treats it as the start of
+// the reply.
 function plainMessages(messages: any[]): any[] {
   const out: any[] = [];
   for (const m of messages) {
@@ -810,8 +634,8 @@ function plainMessages(messages: any[]): any[] {
   return out;
 }
 
-// The prefill a prompt ends on, if any. Lumiverse puts it at the start of the
-// reply it saves, so a reply from a quiet call gets it put back the same way.
+// Lumiverse saves a prefill at the start of the reply, so a quiet call's reply
+// gets it put back.
 function prefillOf(messages: any[]): { text: string; thinking: string } {
   const end = messages.length ? messages[messages.length - 1] : null;
   if (!end || end.role !== 'assistant' || end.partial !== true) return { text: '', thinking: '' };
@@ -828,9 +652,8 @@ function keepPrompt(messages: any[], context: any, userId?: string): void {
     const chatId = context && context.chatId ? String(context.chatId) : '';
     if (who == null || !chatId) return;
     const type = String((context && context.generationType) || '').toLowerCase();
-    // An impersonation writes your turn and a continue adds to the reply on
-    // screen. Neither prompt is the one a new reply would be sent with, so the
-    // kept one is dropped and the next try builds its own.
+    // An impersonate or continue prompt is not a new reply's, so the kept one
+    // is dropped.
     if (type === 'impersonate' || type === 'continue') {
       keptPrompts.delete(keptKey(who, chatId));
       return;
@@ -846,16 +669,14 @@ function keepPrompt(messages: any[], context: any, userId?: string): void {
   } catch (_) { /* keeping a copy must never cost anyone their generation */ }
 }
 
-// Lumiverse installs an extension as Personal, for the account that
-// installed it, or as Operator, for every account. A Personal one is refused
-// for every other account, with one of these messages. Auto Refine and Auto
-// Foley say the same.
+// A Personal install refuses every other account with one of these messages.
+// Auto Refine and Auto Foley match the same.
 const PERSONAL_INSTALL = /user-scoped|cannot access this user context|Extension owner is not set/i;
 const PERSONAL_WORDS =
   'Auto Retry is installed as Personal, so Lumiverse lets only the account that installed it use it. Ask whoever runs Lumiverse to install it as Operator, under Extensions, so every account can use it';
 
-// What went wrong, in words a user can act on. A host error can be a string,
-// an Error, or an object with the message further in.
+// A host error can be a string, an Error, or an object with the message deeper
+// in.
 function sayError(e: any): string {
   if (!e) return 'no reason was given';
   const m = typeof e === 'string' ? e : e.message || (e.error && (e.error.message || e.error)) || '';
@@ -863,14 +684,10 @@ function sayError(e: any): string {
   return m ? String(m) : 'no reason was given';
 }
 
-// What a try is for, read off the last message in the chat.
-//
-// A reply that failed its check gets the reply that passes as a new reroll.
-// A message of the user's with no reply after it is a turn that failed before
-// any text came back, such as an error before the first word, so Lumiverse
-// saved no reply. The reply that passes is added after it as a new reply.
-// Anything else means the chat has moved on. answers is the message the new
-// reply answers: the one before the failed reply, or your message itself.
+// What a try is for, from the chat's last message: a failed reply gets a new
+// reroll; your message with no reply (the turn saved none) gets a new reply;
+// anything else means the chat moved on. answers is the message the new reply
+// answers.
 type AtOnceTarget =
   | { kind: 'reroll'; id: string; swipes: string[]; answers: string; text: string }
   | { kind: 'reply'; id: string; answers: string };
@@ -897,8 +714,7 @@ async function whereToAdd(chatId: string): Promise<AtOnceTarget | { why: string 
   return { kind: 'reroll', id: String(last.id), swipes, answers, text };
 }
 
-// The chat's own settings, which need the chats permission. why says what
-// went wrong when they could not be read.
+// Needs the chats permission. why says why the settings could not be read.
 async function chatMeta(chatId: string, userId?: string): Promise<{ meta: any; why: string }> {
   if (!spindle.chats || typeof spindle.chats.get !== 'function')
     return { meta: null, why: 'this Lumiverse cannot say whether this is a group chat' };
@@ -910,10 +726,8 @@ async function chatMeta(chatId: string, userId?: string): Promise<{ meta: any; w
   }
 }
 
-// A reply an extension adds carries no character, so in a group chat it
-// cannot say which character wrote it. Lumiverse marks a group chat with
-// metadata.group. A chat that cannot be read is treated the same way, since
-// the answer is not known.
+// An added reply carries no character, so it cannot be used in a group chat
+// (metadata.group). An unreadable chat is treated as one.
 function groupChatWhy(read: { meta: any; why: string }): string {
   if (read.why) return read.why;
   if (read.meta && read.meta.group === true)
@@ -938,28 +752,22 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
     const now = atOnceHolds.get(holdKey);
     if (now && now.requestId === requestId) atOnceHolds.delete(holdKey);
   };
-  // Every way out before the calls go releases the hold.
   const fail = (why: string) => {
     release();
     return say({ stage: 'failed', why: why });
   };
-  // Without a way to send a reply for an extension, every try would come back
-  // as the same error, and the panel would send them again. Said now, so the
-  // panel presses the retry button instead.
+  // Fail now, so the panel presses the retry button instead of resending.
   if (!spindle.generate || typeof spindle.generate.quiet !== 'function')
     return fail('this Lumiverse cannot send a reply for an extension');
   const target = await whereToAdd(chatId);
   if ('why' in target) return fail(target.why);
-  // Read once, for the group check and for the connection the chat is set to.
   const read = await chatMeta(chatId, userId);
   if (target.kind === 'reply') {
     const why = groupChatWhy(read);
     if (why) return fail(why);
   }
-  // A quiet call that names no connection goes to the default one, which is
-  // not always the one the chat's replies use. The tries go to the same
-  // connection as a reply in this chat: the one Lumiverse picked for the
-  // prompt, or the one the chat is set to.
+  // A quiet call naming no connection uses the default, so name the one
+  // Lumiverse picked for the prompt or the chat's own.
   const meta = read.meta || {};
   const bound = typeof meta.connection_profile_id === 'string' ? meta.connection_profile_id.trim() : '';
   let connectionId = '';
@@ -974,17 +782,13 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
     from = 'built';
     if (!spindle.generate || typeof spindle.generate.dryRun !== 'function')
       return fail('this Lumiverse cannot build a prompt for an extension');
-    // Lumiverse builds a prompt for an extension as the chat's own card, with
-    // no way to name another. In a group chat the tries would be written as
-    // that card, whoever wrote the reply. A kept prompt is the reply's own.
-    // A chat that cannot be read might be a group chat, so it is treated as
-    // one here too, as groupChatWhy does, and a normal retry is used.
+    // Lumiverse builds an extension's prompt as the chat's own card, wrong for
+    // group chats; a kept prompt is the reply's own. An unreadable chat is
+    // treated as a group chat.
     if (read.why) return fail(read.why);
     if (read.meta && read.meta.group === true)
       return fail('this is a group chat, and Lumiverse builds a prompt for an extension as the chat\'s first character, so the tries could be written as the wrong one');
     try {
-      // A reroll is built the way a swipe is. A new reply is built the way a
-      // normal turn is, from the chat as it stands, ending on your message.
       const generationType = target.kind === 'reroll' ? 'swipe' : 'normal';
       const own: OwnDry = { leave: target.kind === 'reroll' ? target.id : '', messages: null, connectionId: '', type: generationType };
       ownDry.set(chatId, own);
@@ -996,9 +800,8 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
       }
       if (own.messages) messages = plainMessages(own.messages);
       else {
-        // Without the interceptor permission, only the copy made for showing
-        // is there, and the reply being replaced was not taken out above. It
-        // is then the last message, word for word, and comes off here.
+        // Without the interceptor permission the replaced reply was not
+        // removed, so it comes off the end here.
         messages = dry && Array.isArray(dry.messages) ? plainMessages(dry.messages) : null;
         if (target.kind === 'reroll' && messages && messages.length) {
           const end = messages[messages.length - 1];
@@ -1006,9 +809,7 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
         }
       }
       connectionId = own.connectionId;
-      // The model and samplers Lumiverse would send with this prompt. Only
-      // with the connection they belong to, since a model name means nothing
-      // on another one.
+      // The model and samplers only go with the connection they belong to.
       if (connectionId && dry && dry.parameters && typeof dry.parameters === 'object') {
         parameters = Object.assign({}, dry.parameters);
         if (typeof dry.model === 'string' && dry.model) parameters.model = dry.model;
@@ -1019,20 +820,18 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
   }
   if (!messages || !messages.length) return fail('there was no prompt to send');
   if (!connectionId) connectionId = bound;
-  // A chat set to its own connection can also be set to its own model on it.
+  // A chat can set its own model on its connection.
   if (!parameters && connectionId && connectionId === bound && typeof meta.connection_model === 'string' && meta.connection_model.trim())
     parameters = { model: meta.connection_model.trim() };
 
-  // Checked before the note is taken. The panel stops tries that are slow to
-  // go out and presses the retry button instead, and arms the note again for
-  // that press.
+  // Checked before the note is taken: the panel stops slow tries and arms the
+  // note again for a button retry.
   if (stoppedEarly.get(requestId) === who) {
     stoppedEarly.delete(requestId);
     return fail('you stopped it');
   }
 
-  // The refusal note armed for this try, placed the same way the interceptor
-  // places it, and used up the same way.
+  // The note is placed and used up as the interceptor does it.
   let notes = 0;
   const armed = refusalNotes.get(chatId);
   if (armed) {
@@ -1042,7 +841,6 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
       messages = placeNotes(messages, built, armed.placement).list;
       notes = built.length;
     } else {
-      // Said, the same as when the interceptor leaves an old note out.
       replyTo(userId, { type: 'note_skipped', reason: 'it was set up too long ago, so it was not sent with this retry' });
     }
   }
@@ -1058,8 +856,8 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
       ? "the one the chat is set to"
       : 'the one the chat\'s replies use';
   const connection = said + (parameters && Object.keys(parameters).some((k) => k !== 'model') ? ', with its samplers' : '');
-  // Every tab of the account hears this, and the chat id lets a tab standing
-  // by in that chat see that another tab is retrying.
+  // Every tab hears this; the chat id lets another tab in that chat see the
+  // retry.
   say({ stage: 'sent', chatId: chatId, count: count, from: from, notes: notes, kind: target.kind, messageId: target.id, swipeCount: swipeCount, connection: connection });
   let left = count;
   for (let i = 0; i < count; i++) {
@@ -1069,7 +867,7 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
     if (userId) req.userId = userId;
     if (controller) req.signal = controller.signal;
     let call: Promise<any>;
-    // When it was sent, so the panel can tell how fast the reply came back.
+    // For the panel to tell how fast the reply came.
     const sentAt = Date.now();
     try {
       call = Promise.resolve(spindle.generate.quiet(req));
@@ -1115,12 +913,9 @@ function stopAtOnce(requestId: string, userId?: string): void {
   try { if (run.controller) run.controller.abort(); } catch (_) {}
 }
 
-// The reply that passed goes on the failed reply as a new reroll, or after
-// your message as a new reply when the turn saved none, and is shown. The
-// chat is read again first: if a message was sent or the reply deleted while
-// the tries were out, the reply is not put on the wrong message. The message
-// it landed on is handed back, so Auto Refine and Auto Foley can be told
-// which one it is.
+// Adds the passing reply as a new reroll, or after your message as a new reply.
+// The chat is read again first, so it cannot land on the wrong message.
+// messageId is returned so Auto Refine and Auto Foley can be told.
 async function addReroll(payload: any): Promise<{ ok: boolean; why?: string; changed?: boolean; messageId?: string; swipe?: number; thinkingLost?: string }> {
   const chatId = payload.chatId ? String(payload.chatId) : '';
   const text = String(payload.text == null ? '' : payload.text);
@@ -1155,8 +950,8 @@ async function addReroll(payload: any): Promise<{ ok: boolean; why?: string; cha
     }
   }
   const reasoning = String(payload.reasoning == null ? '' : payload.reasoning);
-  // The reply is in, so a failure here does not undo it. It is said, since
-  // the thinking that came with it is missing from the chat.
+  // The reply is in, so a failure here is only reported: its thinking is
+  // missing.
   let thinkingLost = '';
   if (reasoning.trim() && messageId) {
     try {
@@ -1169,21 +964,16 @@ async function addReroll(payload: any): Promise<{ ok: boolean; why?: string; cha
   return { ok: true, messageId: messageId, swipe: swipe, thinkingLost: thinkingLost };
 }
 
-// Where the note sits relative to the conversation. __isChatHistory marks the
-// messages that came from stored chat turns, so "after the last message" means
-// after the last real one rather than after whatever the host appended behind
-// it. With nothing marked, the ends of the array are the best guess available.
+// __isChatHistory marks stored chat turns, so "after the last message" means
+// the last real one; with none marked, the array ends are used.
 function placeNotes(messages: any[], notes: any[], placement: string): { list: any[]; from: number } {
   const list = messages.slice();
   if (placement === 'start') {
     list.unshift.apply(list, notes);
     return { list: list, from: 0 };
   }
-  // Past everything, the host's own trailing messages included. "After the last
-  // message" stops at the end of the conversation, and some builds append their
-  // own instructions behind it; this is the only placement that puts a note
-  // after those, which is where a note has to be to answer one of them. An
-  // assistant prefill stays last, since it is the start of the reply.
+  // 'end' goes after the host's trailing messages too, so a note can answer
+  // one, but before an assistant prefill.
   if (placement === 'end') {
     const tail = list.length ? list[list.length - 1] : null;
     const from = tail && tail.role === 'assistant' && tail.partial === true ? list.length - 1 : list.length;
@@ -1194,8 +984,7 @@ function placeNotes(messages: any[], notes: any[], placement: string): { list: a
   for (let i = 0; i < list.length; i++) if (list[i] && list[i].__isChatHistory) last = i;
   if (last < 0) last = list.length - 1;
   const at = placement === 'before' ? Math.max(0, last) : last + 1;
-  // Inserted in one go so they stay in the order they were written, which is
-  // what lets a note answer the one before it.
+  // Inserted together to keep their order.
   list.splice.apply(list, ([at, 0] as any[]).concat(notes));
   return { list: list, from: at };
 }
@@ -1219,30 +1008,21 @@ function placeNotes(messages: any[], notes: any[], placement: string): { list: a
 
 
 
-// Load persisted settings on startup. There is no userId here, so this only
-// resolves on a user-scoped install where userStorage can infer the owner.
-// Everywhere else it finds nothing and the state stays at its defaults until a
-// panel loads or saves, which is why load_settings applies what it reads rather
-// than only handing it back. One rule set per process either way, so on a
-// multi-account install it belongs to whoever loaded or saved last.
+// Startup load has no userId, so it works only on a user-scoped install;
+// otherwise defaults stand until a panel loads or saves, which is why
+// load_settings applies what it reads. One rule set per process.
 (async () => {
   try {
     await readUserJson(SETTINGS_FILE);
   } catch (_) { /* no account settings yet */ }
 })();
 
-// One of Lumiverse's own notifications. Lumiverse takes them only from an
-// extension's server side, so the panel sends its words here to be shown. The
-// kind sets the color. It is sent to the account that asked: on a shared
-// server, a notification with no account named goes to everybody. Lumiverse
-// shows the extension's name as the title, so none is added. It also shows at
-// most five in ten seconds from one extension and drops the rest.
+// Lumiverse accepts notifications only from the backend. Name the account, or a
+// shared server notifies everyone. Lumiverse adds the extension's name as the
+// title and drops all past five in ten seconds.
 const NOTIFY_KINDS = ['success', 'info', 'warning', 'error'];
-// Lumiverse shows at most 500 characters of a notification and cuts the
-// rest. A longer one ends at the last whole sentence that fits. One the panel
-// sent is in its Log in full, and says so. Each one stays up long enough to
-// read: at least Lumiverse's own time for its kind, and about 70 ms a
-// character, up to the 30 seconds Lumiverse allows.
+// Lumiverse cuts a notification past 500 characters and allows at most 30
+// seconds on screen.
 const TOAST_MAX = 500;
 const TOAST_IN_LOG = ' The Log has the whole message.';
 const TOAST_MS: Record<string, number> = { success: 4000, info: 5000, warning: 6000, error: 8000 };
@@ -1269,23 +1049,15 @@ function notify(kind: any, text: any, userId?: string, inLog = false) {
   }
 }
 
-// Settings bridge with the UI: save the whole settings object to per-user
-// account storage and send it back on request.
-// tab is the id of the browser tab that sent the message. A Lumiverse that
-// does not pass one leaves it undefined.
-// On a server shared by several accounts, Lumiverse reads and writes any chat
-// by its id, whoever asks. So a chat named by the panel is first looked up
-// under the account that sent it, which finds only that account's own chats,
-// and a chat that is not there is not read, written, or given a retry note. A
-// chat found is remembered for a few minutes. The same check as Auto Refine's.
-//
-// When the lookup cannot be made at all, because the chats permission is
-// refused or Lumiverse is too old to have it, the panel's chat is used as
-// before, since retrying still works without that permission.
+// Settings bridge with the panel. tab is the sending browser tab, where
+// Lumiverse passes one. On a shared server Lumiverse reads and writes any chat
+// by id, so a chat the panel names is first checked against the sender's
+// account (as Auto Refine does) and cached; if the lookup cannot be made at
+// all, it is trusted, since retrying works without that permission.
 const OWN_CHAT_MS = 5 * 60 * 1000;
 const ownChats = new Map<string, number>();
-// Empty when the chat is the sender's, or cannot be checked, and otherwise
-// why it is not used, in words for the panel.
+// '' when the chat is the sender's or cannot be checked, else why it is not
+// used.
 async function chatIsTheirs(chatId: string, userId?: string): Promise<string> {
   if (!userId || !spindle.chats || typeof spindle.chats.get !== 'function') return '';
   const k = userKey(userId) + '\u0000' + chatId;
@@ -1325,18 +1097,15 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
     }
     if (payload.type === 'save_settings' && payload.settings && typeof payload.settings === 'object') {
       setAtOnce(userId, payload.settings.tryAtOnce === true);
-      // This write is the account copy, the one that carries settings between
-      // devices. It is caught here rather than falling to the catch at the
-      // bottom, which logs on the server where the affected user cannot see it
-      // while the panel claims the save worked.
+      // Caught here so the user is told; the catch at the bottom only logs on
+      // the server.
       await inTurn(settingsWrites, userId, async () => {
         try {
           await writeUserJson(SETTINGS_FILE, payload.settings, userId);
           savedTo(userId, 'settings', payload.saveId);
         } catch (e: any) {
           try { spindle.log.warn('auto-retry: could not save settings to the account'); } catch (__) {}
-          // The id goes back with the failure, so the panel stops sending
-          // this save again.
+          // The id lets the panel stop resending this save.
           replyTo(userId, { type: 'account_save_failed', what: 'settings', saveId: payload.saveId, why: failWhy(e) });
         }
       });
@@ -1344,8 +1113,8 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
     }
     if (payload.type === 'load_settings') {
       let settings: any = null;
-      // failed: the account could not be read, which is not the same as
-      // nothing saved there. The panel then keeps its copy and writes nothing.
+      // failed: the read failed, which is not the same as nothing saved. The
+      // panel then writes nothing.
       let failed = false;
       let why = '';
       try { settings = await readUserJson(SETTINGS_FILE, userId); } catch (e: any) {
@@ -1354,53 +1123,39 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
         why = failWhy(e);
         try { spindle.log.warn('auto-retry: ' + ((e && e.message) || 'the account could not be read')); } catch (__) {}
       }
-      // A panel on a new device has none of this person's settings yet and
-      // tells this side nothing until it saves, so the switch is read from the
-      // account copy here.
+      // A new device has no settings yet, so the switch is read from the
+      // account copy.
       if (settings && typeof settings === 'object') setAtOnce(userId, settings.tryAtOnce === true);
-      // This runs on every page load and it is the only path that arrives with
-      // a userId, so it is the one that can resolve per-user storage. The
-      // startup read above cannot: it has no user to read for.
+      // The only load path with a userId, so the one that can read per-user
+      // storage.
       replyTo(userId, { type: 'loaded_settings', requestId: payload.requestId, settings: settings, failed: failed, why: why, who: whoMark(userId) });
       return;
     }
-    // Which chat the user is looking at. The frontend cannot ask for this
-    // itself: chats is a backend permission, and there is no frontend event
-    // that reports the current chat without something happening in it first.
-    // Answers null rather than failing when the permission is not granted, so
-    // the panel falls back to waiting to be told, exactly as it did before.
+    // The frontend cannot ask which chat is open (chats is a backend
+    // permission). Answers null without the permission.
     if (payload.type === 'get_active_chat') {
       let chatId: string | null = payload.chatId ? String(payload.chatId) : null;
       let character: string | null = null;
-      // Whether the host could actually be asked which chat is open. Without
-      // this a null chatId means two different things, "no chat is open" and
-      // "I could not look", and the frontend has to tell them apart: the first
-      // is worth saying out loud and the second is worth waiting through.
+      // Tells "no chat is open" apart from "could not look" when chatId is
+      // null.
       let resolved = false;
       let hasCharacter = false;
       try {
         let chat: any = null;
         if (chatId && spindle.chats && typeof spindle.chats.get === 'function') {
           chat = await spindle.chats.get(chatId, userId);
-          // Asked about a named chat and told, whether or not it has a card on
-          // it. The frontend caches "this chat has no name" off this flag, so
-          // a lookup that threw before getting here must not look like one.
+          // The frontend caches "no name" off this flag, so a lookup that threw
+          // must not set it.
           resolved = true;
         } else if (spindle.chats && typeof spindle.chats.getActive === 'function') {
           chat = await spindle.chats.getActive(userId);
           chatId = (chat && chat.id) || null;
-          // Answered, whether or not it named a chat.
           resolved = true;
         }
-        // A chat can hold several cards, with character_id naming the one it
-        // belongs to. The primary is the useful answer here: the panel wants a
-        // word for which chat this is, not a cast list.
+        // The primary card of a chat that may hold several.
         const cardId = chat && chat.character_id;
-        // Whether the chat has a card at all, which is not the same question as
-        // what it is called. The name needs the characters permission and the
-        // lookup below can come back empty for want of it, so a missing name
-        // cannot tell a chat with no card from one nobody was allowed to name.
-        // This reads the chat itself and so answers whenever the chat did.
+        // Whether the chat has a card, which a missing name cannot tell: naming
+        // needs the characters permission.
         const cards = chat && chat.metadata && chat.metadata.character_ids;
         hasCharacter = !!cardId || (Array.isArray(cards) && cards.length > 0);
         if (cardId && spindle.characters && typeof spindle.characters.get === 'function') {
@@ -1420,19 +1175,11 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       return;
     }
     if (payload.type === 'set_settings' && payload.settings && typeof payload.settings === 'object') {
-      // The panel handing back what this module knew before it restarted.
       setAtOnce(userId, payload.settings.tryAtOnce === true);
       return;
     }
-    // Which build this half is on. Asked on every panel load rather than only
-    // announced at startup: this module comes up once and stays up, so a panel
-    // opened at any point after that missed the announcement.
-    // Whose message is newest in a chat, for a retry in a group chat: its
-    // role, and the character that wrote it when it is a reply.
-    // How many tokens a piece of a reply is, by the tokenizer Lumiverse uses
-    // for the chat's model (see chatModel). The panel turns the characters it
-    // timed into tokens with it, for the speed check. The text stays on the
-    // server.
+    // Asked on every panel load, since a panel opened later misses the startup
+    // announcement.
     if (payload.type === 'count_tokens') {
       const say = (m: any) => replyTo(userId, { type: 'tokens_counted', requestId: payload.requestId, ...m });
       if (!spindle.tokens || typeof spindle.tokens.countText !== 'function')
@@ -1454,14 +1201,13 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       if (!spindle.chat || typeof spindle.chat.getMessages !== 'function')
         return say({ ok: false, why: 'this version of Lumiverse does not let an extension read a chat' });
       try {
-        // Only the newest message is wanted, so a long chat is not read whole.
-        // A Lumiverse without the option sends every message, and the newest
-        // is still the last.
+        // Only the newest message is wanted; a Lumiverse without tail sends
+        // all, newest last.
         const list = await (spindle.chat.getMessages as any)(String(payload.chatId || ''), { tail: 1 });
         const last = Array.isArray(list) && list.length ? list[list.length - 1] : null;
         const extra = last && last.extra && typeof last.extra === 'object' ? last.extra : {};
-        // The character's own name, which the group member bar shows. The
-        // name a reply starts with can be the character's alternate name.
+        // The character's own name, not the alternate name a reply may start
+        // with.
         let name = '';
         const wanted = String(payload.characterId || '');
         if (wanted && spindle.characters && typeof spindle.characters.get === 'function') {
@@ -1481,7 +1227,6 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
         return say({ ok: false, why: 'Auto Retry could not read the chat. Check that the chat_mutation permission is granted (' + sayError(e) + ')' });
       }
     }
-    // How a reply ended, for a panel whose wait for the ending ran out.
     if (payload.type === 'how_ended') {
       const found = endingFor(String(payload.generationId || ''), userId);
       replyTo(userId, { type: 'ended_how', requestId: payload.requestId, known: found.known, how: found.how, error: found.error, hasText: found.hasText });
@@ -1492,10 +1237,8 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       return;
     }
     if (payload.type === 'get_permissions') {
-      // getGranted is a roundtrip to the host and is the authoritative answer,
-      // where has() reads a cache. This is the one place worth paying for it: a
-      // panel opening is rare, and this is the answer somebody acts on. A build
-      // without it falls back to the cache.
+      // getGranted asks the host, where has() reads a cache; worth it here
+      // since the answer is acted on. Falls back to the cache.
       let granted: Record<string, boolean | null> | null = null;
       try {
         const perms: any = (spindle as any).permissions;
@@ -1523,14 +1266,12 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       const raw = Array.isArray(payload.notes) ? payload.notes : [];
       const notes: Array<{ text: string; role: string }> = [];
       for (const n of raw.slice(0, MAX_NOTES)) {
-        // Trimmed to decide whether it is empty, and not otherwise. What goes
-        // into the prompt is what was typed, spacing and all.
+        // Trimmed only to test for empty; the prompt gets the text as typed.
         const text = String(n && n.text != null ? n.text : '');
         if (!text.trim()) continue;
         notes.push({ text: text, role: NOTE_ROLES.indexOf(String(n && n.role)) >= 0 ? String(n.role) : 'system' });
       }
-      // Arming with nothing is how the panel takes a note back, so an empty
-      // arm clears that chat's note and leaves every other chat's alone.
+      // An empty arm clears that chat's note only.
       const forChat = payload.chatId ? String(payload.chatId) : '';
       if (forChat && notes.length)
         refusalNotes.set(forChat, {
@@ -1542,28 +1283,23 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
           tab: typeof tab === 'string' ? tab : '',
         });
       else if (forChat) refusalNotes.delete(forChat);
-      // Acknowledged so the frontend can hold the retry click until the note is
-      // actually in place. The arm travels this bridge while the click travels
-      // the DOM to the host to the server, and those are independent: the click
-      // could otherwise reach prompt assembly first and the note would be
-      // left out of that generation with no message.
+      // Acknowledged so the frontend holds the retry click until the note is in
+      // place; the click could otherwise reach prompt assembly first.
       replyTo(userId, { type: 'note_armed', requestId: payload.requestId, armed: !!forChat && refusalNotes.has(forChat) });
       return;
     }
     if (payload.type === 'try_at_once') {
-      // Not awaited: the replies come back one at a time as they finish, and
-      // this handler should not hold the bridge for the length of a reply.
+      // Not awaited, so the handler does not hold the bridge for a whole reply.
       tryAtOnce(payload, userId).catch((e) => {
         replyTo(userId, { type: 'at_once', requestId: String(payload.requestId || ''), stage: 'failed', why: sayError(e) });
       });
       return;
     }
-    // Retrying in a chat was stopped in one tab. Every tab of the account is
-    // told, so a tab standing by for that chat does not retry it.
+    // Every tab of the account is told, so one standing by for that chat does
+    // not retry it.
     if (payload.type === 'stood_down') {
       const forChat = payload.chatId ? String(payload.chatId) : '';
-      // why is "gave_up" when that tab used every try, and empty when you
-      // stopped it. Nothing else is passed on.
+      // "gave_up" when that tab used every try, empty when you stopped it.
       const why = payload.why === 'gave_up' ? 'gave_up' : '';
       if (forChat) replyTo(userId, { type: 'stood_down', chatId: forChat, why: why });
       return;
@@ -1579,7 +1315,6 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       } catch (e) {
         done = { ok: false, why: sayError(e) };
       }
-      // Every tab of the account hears this too, with the chat it was for.
       replyTo(userId, {
         type: 'reroll_added',
         requestId: payload.requestId,
@@ -1610,7 +1345,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       const had = marksBy.get(k);
       let pairs = had ? had.pairs : [];
       if (!had || Date.now() - had.at >= MARKS_FRESH_MS) {
-        // With no generation permission the list is empty, and the built-in
+        // Without the generation permission the list is empty and the built-in
         // formats still apply.
         pairs = marksFrom(await connectionList(userId));
         marksBy.set(k, { at: Date.now(), pairs: pairs });
@@ -1618,8 +1353,8 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       replyTo(userId, { type: 'think_marks', pairs: pairs });
       return;
     }
-    // The connection the reply in this chat is written by, as far as it can be
-    // known before the interceptor names it (see waitFitFor).
+    // The reply's connection as far as it is known before the interceptor names
+    // it (see waitFitFor).
     if (payload.type === 'get_wait_fit') {
       const chatId = payload.chatId ? String(payload.chatId) : '';
       const fit = await waitFitFor(userId, chatId, '');
@@ -1634,18 +1369,17 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       while (list.length > REPLACED_PER_USER) list.shift();
       replacedKept.set(userKey(userId), list);
       const kept = await saveReplaced(userId, payload.save === true, false, payload.saveId);
-      // Answered once it is kept, so the panel can stop sending it.
+      // Acknowledged once kept, so the panel stops sending it.
       if (kept && typeof payload.saveId === 'string' && payload.saveId) replyTo(userId, { type: 'keep_done', saveId: payload.saveId });
       return;
     }
     if (payload.type === 'forget_replaced') {
-      // One chat, or several from the panel's list of clears not yet answered.
       const chats: string[] = Array.isArray(payload.chats)
         ? payload.chats.slice(0, 200).map(String)
         : payload.chatId != null ? [String(payload.chatId)] : [];
       const all = payload.all === true || !chats.length;
-      // Marked first, so a read of the saved copy that has not happened yet
-      // does not bring the cleared replies back.
+      // Marked first, so a later read of the saved copy does not restore
+      // cleared replies.
       const gone = goneOf(userId);
       if (all) gone.allAt = Date.now();
       else {
@@ -1653,10 +1387,10 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
         while (gone.chats.size > 400) gone.chats.delete(gone.chats.values().next().value as string);
       }
       replacedKept.set(userKey(userId), all ? [] : replacedFor(userId).filter((x) => chats.indexOf(x.chatId) < 0));
-      // Everything forgotten with saving off is the switch being turned off,
-      // so the saved copy is emptied too.
+      // all with saving off means the switch was turned off, so the saved copy
+      // is emptied too.
       const kept = await saveReplaced(userId, payload.save === true, payload.all === true, payload.saveId);
-      // Answered once it is kept, so the panel can stop sending it.
+      // Acknowledged once kept, so the panel stops sending it.
       if (kept && typeof payload.saveId === 'string' && payload.saveId) replyTo(userId, { type: 'forget_done', saveId: payload.saveId });
       return;
     }
@@ -1669,8 +1403,8 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       replyTo(userId, { type: 'replaced_list', requestId: payload.requestId, items: replacedFor(userId).slice() });
       return;
     }
-    // The chats switched off and the notices already read, which follow the
-    // account apart from the settings. One write at a time, in order.
+    // Chats switched off and notices read, synced apart from settings, one
+    // write at a time.
     if (payload.type === 'save_state' && payload.state && typeof payload.state === 'object') {
       await inTurn(stateWrites, userId, async () => {
         try {
@@ -1684,7 +1418,6 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       return;
     }
 
-    // The server's branch, for the notice shown on a Lumiverse on main.
     if (payload.type === 'lumiverse_branch') {
       replyTo(userId, { type: 'lumiverse_branch', requestId: payload.requestId, branch: await lumiverseBranch() });
       return;
@@ -1712,26 +1445,19 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
   }
 });
 
-// Runs after the prompt is assembled and before it reaches the model. Priority
-// 150 rather than the default 100 so the note lands after anything another
-// extension adds, which is what "closest to the model" has to mean to be worth
-// choosing.
+// Priority 150 rather than the default 100, so the note lands after other
+// extensions' additions, closest to the model.
 const promptInterceptor = async (messages: any[], context: any) => {
   try {
-    // A quiet generation is a background call, such as another extension's
-    // rewrite or one of this extension's own tries at once. A dry run builds a
-    // prompt that is never sent, such as Lumiverse's prompt preview or the
-    // prompt built for tries at once. Neither is a reply in the chat, so
-    // neither takes the refusal note, replaces the kept prompt, or takes the
-    // Prompt tab's place. The one change made to a dry run is taking out the
-    // reply a reroll replaces, for tries at once (see ownDry).
+    // Quiet calls and dry runs are not chat replies, so they leave the note,
+    // kept prompt and Prompt tab alone. The one change to a dry run removes the
+    // reply a reroll replaces (see ownDry).
     if (String((context && context.generationType) || '').toLowerCase() === 'quiet') return messages;
     if (context && context.dryRun === true) {
       const own = context.chatId ? ownDry.get(String(context.chatId)) : undefined;
       if (!own || !Array.isArray(messages)) return messages;
-      // Another extension can build a prompt for the same chat at the same
-      // time, such as a preview with a preset of its own. Only the first one
-      // of the kind asked for is taken, and theirs is left as it is.
+      // Another extension may build a prompt for the chat at the same time;
+      // only the first of the kind asked for is taken.
       if (own.messages || String(context.generationType || '').toLowerCase() !== own.type) return messages;
       const kept = own.leave
         ? messages.filter((m: any) => !(m && m.__isChatHistory && String(m.sourceMessageId) === own.leave))
@@ -1743,13 +1469,11 @@ const promptInterceptor = async (messages: any[], context: any) => {
     const who = context && context.userId;
     const chatId = context && context.chatId ? String(context.chatId) : '';
     if (context && context.connectionId) nameConnection(who, chatId, String(context.connectionId));
-    // Before the note goes in, so a later try only carries a note when one is
-    // armed for it.
+    // Kept before the note goes in, so a later try carries a note only when
+    // armed.
     keepPrompt(messages, context, who);
-    // A note armed in one chat is not for a generation in another, and it
-    // stays armed so the retry it was meant for can still collect it. A
-    // generation that names no chat takes the one note there is, and none
-    // when there are several, since it cannot say which is its own.
+    // A note stays armed for its own chat. A generation naming no chat takes
+    // the only note there is, and none when there are several.
     const refusalNote = chatId
       ? refusalNotes.get(chatId) || null
       : refusalNotes.size === 1
@@ -1760,16 +1484,10 @@ const promptInterceptor = async (messages: any[], context: any) => {
       return messages;
     }
     const type = String((context && context.generationType) || '');
-    // Only when the user asked for it. Left on by default it would reject every
-    // generation on a build that reports "normal", and the note would then
-    // never appear at all.
     if (refusalNote.strictType && type && RETRY_TYPES.indexOf(type.toLowerCase()) < 0) {
       snapshotPrompt(messages, context, who);
-      // Named rather than hidden. A note that never appears looks the same
-      // whether it was never armed or the host called this generation
-      // something else, and only one of those is fixable by the user. The
-      // note stays armed: with the strict check on, the point is to wait for
-      // a generation the host does call a retry.
+      // Said, so the user can tell why the note is missing. It stays armed for
+      // a generation the host calls a retry.
       try { replyTo(who, { type: 'note_skipped', reason: 'Only send them on a regenerate or a swipe is on, and Lumiverse called this reply "' + type + '"' }, refusalNote.tab); } catch (__) {}
       return messages;
     }
@@ -1783,19 +1501,14 @@ const promptInterceptor = async (messages: any[], context: any) => {
     if (!Array.isArray(messages)) return messages;
     const built = armed.notes.map((n) => ({ role: n.role, content: n.text }));
     const placed = placeNotes(messages, built, armed.placement);
-    // Named in the Prompt Breakdown so each note is inspectable rather than
-    // something that happened to the prompt with no record.
+    // Names each note in the Prompt Breakdown.
     const breakdown = built.map((_, i) => ({
       messageIndex: placed.from + i,
       name: built.length > 1 ? 'Auto Retry refusal note ' + (i + 1) : 'Auto Retry refusal note',
     }));
-    // Said out loud, so "did my note go?" has an answer in the live log
-    // instead of being something the user has to infer from the reply. Sent
-    // to the tab that armed the note, which is the tab retrying, and not to
-    // every open tab.
+    // Sent only to the tab that armed the note.
     try { replyTo(who, { type: 'note_sent', count: built.length, generationType: type }, armed.tab); } catch (__) {}
-    // After the note is in, so the panel shows what actually went rather than
-    // what would have gone without it.
+    // After the note is in, so the panel shows what was sent.
     snapshotPrompt(placed.list, context, who, { from: placed.from, count: built.length });
     return { messages: placed.list, breakdown: breakdown };
   } catch (_) {
@@ -1803,21 +1516,11 @@ const promptInterceptor = async (messages: any[], context: any) => {
   }
 };
 
-// Registering an interceptor without the permission does not throw. It is a
-// silent no-op, and the host notifies instead. Registering once as this module
-// loaded was therefore a bet that the grant was already in the local cache at
-// that moment, and a grant can be given or taken away while the extension runs
-// with nothing restarting. Lose that bet and the interceptor never exists: no
-// refusal note is ever added and no prompt ever reaches the Prompt tab, with
-// nothing anywhere saying why. The documented shape is this one, try at
-// startup, try again on the grant, and keep a flag so a second grant does not
-// register twice.
-// Every permission this extension asks for, and what stops working without it.
-// A missing permission is the one failure that raises nothing to catch: a gated
-// event never fires and a fire-and-forget registration does nothing and
-// says nothing, so an extension with the wrong grants stays installed and looks
-// like it is working. The panel asks for this and says which are missing.
-// onlyFor names the setting a permission is for, when only one setting uses it.
+// Registering an interceptor without the permission is a silent no-op, and
+// grants can change while running, so register at startup and again on the
+// grant, once.
+// PERMISSIONS: a missing permission raises nothing, so the panel asks for this
+// list and says which are missing. onlyFor names the one setting that uses it.
 const PERMISSIONS: Array<{ name: string; costs: string; onlyFor?: string }> = [
   { name: 'generation', costs: 'Everything. Retries run off the generation events, and without this none of them arrive, so nothing is ever retried.' },
   { name: 'interceptor', costs: 'The refusal note, and the Prompt tab. With Several tries at once on, the tries go to your default connection unless the chat is set to its own, and a reply that failed is found in a prompt Lumiverse builds by its words only.' },
@@ -1826,21 +1529,12 @@ const PERMISSIONS: Array<{ name: string; costs: string; onlyFor?: string }> = [
   { name: 'ui_panels', costs: 'The floating button. The on-screen panel falls back to its own window.' },
   { name: 'chat_mutation', costs: 'Several tries at once, which adds the reply that passes as a new reroll or a new reply. Everything else works without it.', onlyFor: 'tryAtOnce' },
 ];
-// null where the host is too old to say, which is not the same as denied and is
-// not worth showing as one.
-//
-// Given the event from onChanged, that event is believed over has(). has()
-// reads a local cache the host keeps in step, and inside the very callback
-// announcing a change it can still hold the answer from before it: asking it
-// there reported a permission as refused at the moment it was granted, and the
-// panel put the note back up on the grant that should have taken it down.
+// null where the host cannot say, which is not denied. The onChanged event is
+// believed over has(), whose cache can still be stale inside that callback.
 function grantedMap(e?: any): Record<string, boolean | null> {
   const all = e && e.allGranted;
-  // allGranted is the full list of what is granted after the change, as an
-  // array of names. Anything else arriving in that field is not a list this can
-  // read, so it backs off to the cache rather than guessing: read wrongly it
-  // answers no to every permission, which is a panel full of refusals that are
-  // not real. An empty list is a real answer and means nothing is granted.
+  // allGranted lists every granted name after the change; anything else falls
+  // back to the cache. An empty list means nothing is granted.
   const usable = Array.isArray(all) && all.every((x: any) => typeof x === 'string');
   const fromAll = (name: string): boolean | null =>
     usable ? all.indexOf(name) >= 0 : null;
@@ -1853,7 +1547,6 @@ function grantedMap(e?: any): Record<string, boolean | null> {
         if (perms && typeof perms.has === 'function') v = !!perms.has(p.name);
       } catch (_) {}
     }
-    // The one the event is actually about, straight from the event.
     if (e && e.permission === p.name && typeof e.granted === 'boolean') v = e.granted;
     out[p.name] = v;
   }
@@ -1865,8 +1558,7 @@ function tryRegisterInterceptor(): void {
   if (interceptorOn) return;
   try {
     const perms: any = (spindle as any).permissions;
-    // A build without permissions.has cannot be asked, so register and let the
-    // host decide.
+    // Without permissions.has, register and let the host decide.
     if (perms && typeof perms.has === 'function' && !perms.has('interceptor')) return;
   } catch (_) {}
   try {
@@ -1880,15 +1572,11 @@ tryRegisterInterceptor();
 try {
   (spindle as any).permissions.onChanged((e: any) => {
     if (e && e.permission === 'interceptor' && e.granted) tryRegisterInterceptor();
-    // Grants change while the extension runs and nothing restarts, so a panel
-    // that is open is told rather than left showing what was true when it
-    // opened.
+    // Grants change without a restart, so an open panel is told.
     try { replyTo(undefined, { type: 'permissions', list: PERMISSIONS, granted: grantedMap(e) }); } catch (__) {}
   });
 } catch (_) {}
-// The only way to find out a fire-and-forget registration was refused. Said in
-// the log rather than hidden, since the two features it takes out both look
-// like nothing happening.
+// The only way to learn a fire-and-forget registration was refused.
 try {
   (spindle as any).permissions.onDenied((e: any) => {
     if (e && e.permission === 'interceptor')
@@ -1896,12 +1584,9 @@ try {
   });
 } catch (_) {}
 
-// Said out loud once this module is listening. A panel that asked to be sent
-// prompts has no way to know the backend was not up yet, or has restarted since
-// and forgotten, and its request is a one-off. Hearing this, it asks again.
+// A panel's request for prompts is lost if the backend was not up or has
+// restarted, so this makes it ask again.
 try { replyTo(undefined, { type: 'backend_ready' }); } catch (_) {}
-// Sent unprompted as well as on request, so a panel that was already open when
-// this module restarted hears about a build change without asking again.
 try { replyTo(undefined, { type: 'backend_version', version: VERSION }); } catch (_) {}
 
 try { spindle.log.info('Auto Retry ' + VERSION + ' backend loaded.'); } catch (_) {}

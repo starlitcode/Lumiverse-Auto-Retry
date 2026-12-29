@@ -1,14 +1,5 @@
-// Replies that open with a status header.
-//
-// A common card format: every reply starts with a bracketed line carrying the
-// time, date, place and weather, then the prose. It is written by the card's
-// own instructions, so it is on every single reply, and a check that reads one
-// of its characters wrongly does not misfire once, it misfires for good.
-//
-// What is on trial here is the cut-off check, which is the one that counts
-// brackets, quotes, braces and asterisks. Every reply below is finished writing
-// and must be left alone. The last block is the other half: a header on a reply
-// that really did stop partway is still a reply that stopped partway.
+// Status-header replies must not read as cut off, but a header on a cut reply
+// still does.
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";
 

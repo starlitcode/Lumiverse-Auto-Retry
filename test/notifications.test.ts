@@ -1,12 +1,5 @@
-// Messages shown as Lumiverse's own notifications, driven through the file
-// Lumiverse loads.
-//
-// Lumiverse takes notifications only from an extension's server side, so the
-// panel sends its words to the backend, and the backend shows them. On a shared
-// server a notification with no account named goes to everybody, so the
-// account that asked is named.
-//
-// Run with: bun test
+// Lumiverse takes notifications only from the server side, so the backend shows
+// them and names the account, or a shared server shows them to everyone.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";

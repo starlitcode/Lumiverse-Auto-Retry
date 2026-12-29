@@ -1,9 +1,4 @@
-// Nothing personal goes on a public page.
-//
-// GitHub keeps every old version of a file, so a detail pushed once stays
-// readable after it is taken out. scripts/personal.ts holds the shapes, the
-// hooks in .githooks stop a commit, and this reads the whole repository. Every
-// sample below is made up.
+// Every sample here is made up.
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

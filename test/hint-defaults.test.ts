@@ -1,17 +1,4 @@
-// Hints that quote a default have to quote the real one.
-//
-// Five hints spelled their default out by hand, and every one went stale the
-// moment the timings were retuned: the panel said the longest wait was 30
-// seconds while the extension waited 60, and that a stalled reply got 90
-// seconds when it got three minutes. A wrong number in a hint is worse than no
-// number, because it is the one thing in the row someone will trust over the
-// box beside it, and nothing failed when it drifted.
-//
-// The hints are built from the defaults block now, and this is what keeps them
-// that way. It reads the real form, not the source text, so it holds whatever
-// the panel would actually show a person.
-//
-// Run with: bun test
+// Hints are built from the defaults block; checked against the real form.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
@@ -157,17 +144,7 @@ describe("the settings table matches what runs", () => {
   }
 });
 
-// The same fault one file further out: a default written into the docs by hand.
-//
-// The docs name a default in prose several times, "(on by default)" and the
-// like, and nothing tied those to the settings they describe. A retune moves
-// the value and the page goes on stating the old one, which is worse than
-// stating none, because a page is where somebody checks what they cannot see in
-// the panel.
-//
-// Reads the real defaults block rather than the source text, and matches a
-// claim to a setting by the label the panel shows, so it holds whatever a
-// reader is actually told.
+// Defaults named in the docs, matched by panel label, must equal the real ones.
 describe("defaults quoted in the docs", () => {
   const scalars: Record<string, string> = {};
   {
@@ -220,14 +197,7 @@ describe("defaults quoted in the docs", () => {
   });
 });
 
-// Everything the extension does that a reader might reasonably want to change
-// has to be in the panel. A setting that exists in the defaults block but never
-// gets a row is one the reader cannot reach: it still changes what the
-// extension does, it still rides along in an export, and the only way to find
-// it is to read the source.
-//
-// The other direction matters too. A row for a key with no default has nothing
-// to fall back to when a saved copy does not carry it.
+// Every default has a panel row and every row a default.
 describe("every setting is one the reader can reach", () => {
   const rows = new Set<string>();
   for (const g of SCHEMA) for (const f of g.fields) rows.add(f.key);

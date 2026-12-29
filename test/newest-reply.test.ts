@@ -1,13 +1,6 @@
-// Whose message is newest in a chat, as the backend tells the panel, driven
-// through the file Lumiverse loads.
-//
-// In a group chat, a retry after a reply Lumiverse deleted presses the
-// failed reply's character in the member bar, and only when the newest
-// message is not a reply by that character. The promises worth holding
-// down: the role and the character are told, only the newest message is
-// asked for, and a chat that cannot be read is said to be unknown.
-//
-// Run with: bun test
+// The backend tells the newest message's role and character, used for group
+// retries from the member bar. Only the newest is asked for, and an unreadable
+// chat is unknown.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";

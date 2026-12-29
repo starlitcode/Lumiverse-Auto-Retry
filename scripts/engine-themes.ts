@@ -1,12 +1,7 @@
-// Writes test/lumiverse-themes.json: the colors Lumiverse's own theme engine
-// gives a purple theme, dark and light. The browser checks read every panel on
-// both, because a hand-written test theme sets every color to suit itself and
-// the engine does not.
-//
-//   bun scripts/engine-themes.ts [path to a Lumiverse clone]
-//
-// The clone defaults to $LUMIVERSE_SRC, then ~/lumiverse-src, which setup.sh
-// makes. Run this again after a Lumiverse update that changes its theme engine.
+// Writes test/lumiverse-themes.json: dark and light themes as Lumiverse's own
+// theme engine makes them.
+// bun scripts/engine-themes.ts [Lumiverse clone, else $LUMIVERSE_SRC or
+// ~/lumiverse-src]
 
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

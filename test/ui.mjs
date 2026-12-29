@@ -1,22 +1,8 @@
-// Panel checks that need a real browser.
-//
-// The settings panel is the part of this extension most easily broken by a
-// well-meaning change: colors come from the user's theme, the list is a scroll
-// container, and a hint that expands in the wrong place pushes half the options
-// off a phone screen. All three have gone wrong at least once. These drive the
-// built dist/frontend.js in headless Chromium against a stub of the host.
-//
-//   bun run test:ui
-//
-// Playwright is not a dependency of this project and should not become one: it
-// pulls a few hundred megabytes of browsers, and the install path here is
-// "Lumiverse clones the repo". If it is not present this skips and exits
-// cleanly. To run it:
-//
-//   bun add -d playwright && bunx playwright install chromium
-//
-// The pure logic (refusal detection, cut-off detection, contrast math, the
-// word-swap engine) is covered by `bun test`, which needs nothing extra.
+// Panel checks in headless Chromium against a stub host, run with `bun run
+// test:ui` on the built dist/frontend.js. Playwright is deliberately not a
+// dependency (large browser download); without it this skips. To run: `bun add
+// -d playwright && bunx playwright install chromium`. Pure logic is covered by
+// `bun test`.
 
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -71,12 +57,9 @@ function longestHintKey() {
   return best;
 }
 
-// Lumiverse's stock theme variables. A custom theme overrides these, which is
-// exactly why the contrast check below exists.
-// Lumiverse's own page-wide rules, from its reset.css and global.css. Every
-// part of the extension sits under these in Lumiverse, so every check does
-// too. A rule here can outrank one of the extension's: its slider rules beat a
-// selector of one class, and phones get a 16px floor on every text box.
+// Lumiverse's stock theme variables and page-wide rules (reset.css,
+// global.css). Its rules can outrank the extension's, such as slider rules and
+// a 16px text box floor on phones.
 const HOST_CSS = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 img,picture,video,canvas,svg{display:block;max-width:100%;-webkit-user-select:none;user-select:none}
@@ -438,12 +421,8 @@ const check = (name, ok, detail) => {
 };
 
 
-// Where Chromium actually is.
-//
-// Left to itself Playwright looks under its own download directory for a build
-// named the way it would have downloaded it, and an image that carries a browser
-// under any other name sends it to a path that does not exist. So the
-// environment's own copy is looked for first, and CHROMIUM_PATH still wins.
+// Looks for the environment's own Chromium first, since Playwright only finds
+// builds named as it downloads them. CHROMIUM_PATH still wins.
 function findChromium() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH;
@@ -491,9 +470,8 @@ try {
 // the theme checks below and by the one that swaps the theme underneath a panel
 // that is already drawn.
 const CONTRAST_PROBE = () => {
-  // The channels of a computed color, 0 to 255, then alpha. A color made with
-  // color-mix() is reported as color(srgb r g b / a), with each channel from
-  // 0 to 1, and read as 0 to 1 it would measure as nearly black.
+  // A computed color's channels (0 to 255) and alpha. color-mix() reports
+  // color(srgb ...) with channels 0 to 1.
   const nums = (c) => {
     const n = (String(c).match(/[\d.]+/g) || []).map(Number);
     if (/^\s*color\(\s*srgb/i.test(String(c))) return [n[0] * 255, n[1] * 255, n[2] * 255].concat(n.slice(3));
@@ -624,12 +602,8 @@ for (const [label, css] of [
   ["raised text scale", ":root{--lumiverse-font-scale:1.5;--lumiverse-ui-scale:1.5}"],
   // The whole panel on a light theme, held to exactly the same floor as dark.
   ["light theme", LIGHT],
-  // A light theme pack that overrides the common variables and not all 92,
-  // which is what a hand-written theme actually looks like. Every fallback in
-  // the source is a dark color, so anything reaching for a variable this
-  // leaves unset is measured against the wrong surface: a hint popover painted
-  // near-white over an unset card-bg-solid measures as the dark fallback
-  // underneath, and its text would be repainted white to match.
+  // A light theme that sets only some variables, so unset ones fall back to
+  // dark colors.
   ["partial light theme", PARTIAL_LIGHT],
   // The harshest one: a light page with every theme variable left at its dark
   // value. Nothing here can be got right by reading a variable, so anything
@@ -652,12 +626,7 @@ for (const [label, css] of [
 }
 
 // ---- the theme swapped under a panel that is already open ----
-// Every check above opens the panel on a theme and measures it. This opens it on
-// one theme and then changes the theme, which is what happens when somebody
-// moves their phone from dark to light with the panel up. The repairs the panel
-// made are only right for the theme they measured, and nothing rebuilds the
-// panel on a theme change, so without a watch they stay: text repainted white to
-// survive a dark card, still white once that card is white.
+// Contrast repairs made for one theme must be redone when the theme changes.
 
 console.log("\na theme's own custom CSS");
 // A theme's own custom CSS, written the way Lumiverse themes are written. Its
@@ -1420,12 +1389,8 @@ console.log("\na press is drawn on a busy page");
       check("a second tap " + gap + " ms after the first: the key stays down under the finger", up === 0, up + " frames up: " + seq.map(([y, u]) => (u ? "*" : "") + y.toFixed(1)).join(" "));
     });
   }
-  // On a phone, Chrome can draw :active late for a short tap, or not at
-  // all, and a page busy as the finger lands, such as just after an update
-  // or a long idle, holds the tap back further. The key still goes down:
-  // some frame shows the tab or button pressed, and it comes back up. Read
-  // on every frame. This page draws :active, so the check takes it away, to
-  // stand for that phone: only the extension's own mark presses a key.
+  // A phone can draw :active late or not at all, so the extension's own mark
+  // must show the press; the check disables :active.
   const noActive = "html [data-ar-btn]:active:not([data-ar-down]),html [data-ar-tab]:active:not([data-ar-down]){transform:none!important;transition:none!important}";
   for (const [what, sel] of [["a tab", '[data-ar-tab]:not([aria-selected="true"])'], ["a button", "#modal [data-ar-btn]:not(:disabled)"]]) {
     for (const busy of [false, true]) {
@@ -1707,13 +1672,8 @@ console.log("\nno pressed button is cut off");
 
 console.log("\nbuttons and the open tab are raised like keys");
 {
-  // A button has a raised edge along its bottom, read from what is drawn. Held
-  // down, it goes down 2 pixels with its edge as it is. Let go, it comes back. The
-  // press is let go off the button, so it changes nothing. The open tab in the
-  // Log has its own raised edge and the other tabs have none. With Reduce motion
-  // on, from the panel or the device, a held button stays where it is. Read on
-  // Lumiverse's own dark and light theme colors, at a phone width and a laptop
-  // width.
+  // Buttons and tabs have a raised bottom edge, go down 2px when held and stay
+  // still with Reduce motion, on dark and light, phone and laptop.
   const ENGINE = JSON.parse(readFileSync(join(root, "test", "lumiverse-themes.json"), "utf8"));
   const same = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) <= 6;
   // What its shadow draws, read from the page: the element is drawn once as it
@@ -1939,9 +1899,8 @@ console.log("\nthe prompt view");
 }
 
 // ---- the debug report ----
-// Easy to read for the person and for whoever fixes the bug: the reader's own
-// time with the zone, the settings that were changed with their defaults, and
-// the kind of each recent line.
+// Local time with zone, changed settings with defaults, and each recent line's
+// kind.
 console.log("\nthe debug report");
 {
   // Writing of the reader's own, which can name characters, shows as its
@@ -2411,10 +2370,7 @@ console.log("\nhints");
 }
 
 // ---- a hint must never cover the setting it explains ----
-// Measured against the row, not the "?" button. That button is 18px tall and
-// sits partway down a row that can be two lines high, so anchoring to it drops
-// the description on top of the setting being asked about. Reading the row also
-// holds at any scale the host applies, since it reads what was painted.
+// Measured against the row, not the "?" button.
 // ---- a note is not thrown away on one press ----
 {
   // A note holds writing somebody typed and there is no undo, so it goes the
@@ -2568,9 +2524,6 @@ console.log("\nhints");
 }
 
 // ---- the picker is taken down with the extension ----
-// It puts listeners on the document and switches text selection off page-wide,
-// so an extension switched off with the picker up would leave both behind on a
-// page it is no longer part of.
 console.log("\nthe picker and teardown");
 {
   const page = await browser.newPage();
@@ -3057,14 +3010,8 @@ for (const [label, css, viewport] of [
           }
           if (pr.left < -1 || pr.right > innerWidth + 1 || pr.top < -1 || pr.bottom > innerHeight + 1)
             offscreen++;
-          // No wider than the setting it describes, and inside the panel it
-          // opened from. Being on screen is not enough: the panel is narrower
-          // than the screen, so a description can clear the screen edge and
-          // still sit half off the panel.
-          //
-          // Only rows that are actually drawn. A row inside a shut section has
-          // no box at all, and there is nothing for a description to be sized
-          // to, which is also why the real thing falls back to the screen there.
+          // A description is no wider than its row and stays inside the panel.
+          // Only drawn rows are checked.
           const mr = modal.getBoundingClientRect();
           if (rr.width > 0) {
             if (pr.width > rr.width + 1) wider.push(Math.round(pr.width) + " over " + Math.round(rr.width));
@@ -3313,15 +3260,7 @@ console.log("\nthe panel in the drawer");
 }
 
 // ---- the live status keeps moving while the model thinks ----
-// Every other busy state carries a figure of its own: a reply arriving counts
-// characters, a retry counts down. Thinking and waiting said one fixed sentence
-// for as long as they lasted, so on a model that thinks for a minute the panel
-// was indistinguishable from one that had frozen.
-//
-// The second half matters more than the first. A token says what it is, builds
-// do not agree on the word, and a label this does not recognize is filed as
-// reply text: it lands in the buffer that stands in for the reply when the end
-// event carries none, and the panel calls the model's working-out a reply.
+// Thinking tokens under unknown labels must not be counted as reply text.
 console.log("\nthe live status moves while the model is thinking");
 {
   for (const label of ["reasoning", "thought", "cot"]) {
@@ -3364,12 +3303,8 @@ console.log("\nthe live status moves while the model is thinking");
 }
 
 // ---- the line says the right thing when streaming is off ----
-// With streaming on, tokens arrive and the count climbs. With it off, nothing
-// arrives until the reply is finished, so "waiting for the reply to start" is
-// wrong twice over: it has started, and nothing will turn up before it is done.
-// Nothing exposes the setting, so this is learned from what happens: a token
-// proves streaming is on, a reply that finished with text and never sent one
-// proves it is off, and until a whole generation has gone by neither is known.
+// A token proves streaming is on; a finished reply with text and no token
+// proves it is off.
 console.log("\nthe live line knows whether the build streams");
 {
   const run = (label, body) =>
@@ -3378,12 +3313,8 @@ console.log("\nthe live line knows whether the build streams");
   const { out: off, errors: offErrors } = await run("off", async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const read = () => (document.getElementById("__lvRetryStatus") || {}).textContent?.trim() || "";
-    // The line holds whatever the last repaint wrote, and the elapsed figure
-    // only joins it once a second has gone by, so reading at a fixed moment
-    // asks whether a tick happened to land in a particular window. On a loaded
-    // machine it does not, and the check fails for a reason that has nothing to
-    // do with what it is guarding. Waits for the figure instead, with a
-    // deadline: a line that never grows one still fails, which is the point.
+    // Waits for the elapsed figure with a deadline, so a loaded machine does
+    // not fail it.
     const until = async (re, ms) => {
       const stop = Date.now() + ms;
       let seen = read();
@@ -3433,12 +3364,7 @@ console.log("\nthe live line knows whether the build streams");
 }
 
 // ---- the panel survives everything that re-syncs it ----
-// Putting the panel in two possible homes gave each of them a teardown, and
-// both were run on every sync: the one being kept was told to take itself
-// down, then declined to rebuild because it was already up. It stayed on
-// screen with its tab strip, its body handle and its repaint function all
-// nulled, so the tabs stopped switching and Copy and Clear did nothing. Saving
-// the settings, closing them, loading a preset and switching chat all sync.
+// Saving, closing, loading a preset and switching chat all re-sync.
 console.log("\nthe panel survives a re-sync");
 {
   for (const home of ["float", "drawer"]) {
@@ -3890,7 +3816,7 @@ console.log("\nno drawer to put it in");
   await page.addScriptTag({ content: SOURCE, type: "module" });
   await page.waitForFunction(() => !!window.__setup);
   const out = await page.evaluate(async () => {
-    // No registerDrawerTab on this host at all, which is the older build.
+    // An older host with no registerDrawerTab.
     window.__setup(
       { events: { on: () => () => {} },
         ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
@@ -3952,11 +3878,7 @@ console.log("\nwhole-list note settings");
 }
 
 // ---- the one switch that is asked about before it is allowed on ----
-// Every other tick in this panel changes how a reply is judged. This one
-// decides whether a particular message reaches the person reading it, so it
-// stands behind a warning, and the warning is worth nothing if the tick can
-// slip past it: the box has to stay off through the question, through a no,
-// through Escape, and through the panel being shut on it.
+// The box stays off through the question, a no, Escape and the panel closing.
 console.log("\nthe crisis check asks first");
 {
   const { out, errors } = await inPanel(browser, {}, (page) =>
@@ -4042,12 +3964,7 @@ console.log("\nthe crisis check asks first");
 }
 
 // ---- the search field's clear button follows the theme ----
-// The browser draws that one itself and colors it from the page's color
-// scheme, so on a dark page it came out white while everything around it was
-// themed. It is styled through a pseudo-element, which getComputedStyle will
-// not report back, so this reads the pixels instead: it screenshots the right
-// hand end of the field and checks the brightest thing there is the muted theme
-// color rather than white.
+// It is a pseudo-element, so the check reads pixels.
 console.log("\nsearch clear button");
 {
   // The fallback in that rule is a dark-theme color, like every fallback in
@@ -4103,14 +4020,9 @@ console.log("\nsearch clear button");
   check(themeName + ": the panel stylesheet is injected", box.styled);
   check(themeName + ": the search field carries the id the rule targets",
     box.id === "__lvRetrySearch", box.id);
-  // The field is the color covering most of the sample and the cross is
-  // whatever stands out furthest from it, so this reads the same way round on
-  // either kind of theme. A cross that has taken the field's own color, which
-  // is what the leaked fallback amounts to, leaves nothing standing out.
-  //
-  // Note this cannot prove an unstyled button would be white: headless Chromium
-  // never paints the browser's own clear button, so that half is out of reach
-  // here and only a real phone can show it.
+  // The field is the most common color and the cross the one furthest from it.
+  // Headless Chromium does not paint the native clear button, so only a real
+  // phone shows an unstyled one.
   const seen = crossOnField(png);
   check(themeName + ": the clear button stands out from the field",
     !!seen && seen.ratio >= 3, seen);
@@ -4119,13 +4031,11 @@ console.log("\nsearch clear button");
 }
 
 // ---- the thing the extension is for ----
-// Retrying means clicking a real button in the host's DOM, so it cannot be
-// checked without one. This drives the generation events the way Lumiverse
-// would and counts the clicks that land on a stand-in regenerate button.
+// Generation events are driven and clicks on a stand-in regenerate button
+// counted.
 // ---- the settings button by the chat box ----
-// Lumiverse leaves a place in the chat box's row of icons, next to its attach
-// button. The stand-in row below copies that row's layout from Lumiverse's
-// InputArea styles, with class names that carry a hash the way a build does.
+// The stand-in row copies Lumiverse's InputArea layout, with hashed class
+// names.
 console.log("\nsettings button in the chat's row of controls");
 {
   // The row of controls above the text box, with the place Lumiverse leaves
@@ -4508,11 +4418,6 @@ console.log("\na reply that came in too fast");
 }
 
 // ---- continuing a cut-off reply ----
-// With When a reply is cut off set to Continue it, a reply cut off in its
-// text gets Lumiverse's own Continue, up to the limit in a row, and then a
-// retry. A reply cut off in its thinking, or with nothing after its thinking,
-// is retried, and the Log says why. Auto Refine is told the reply is being
-// continued, and Cancel calls a continue off like a retry.
 console.log("\ncontinuing a cut-off reply");
 {
   const BAR =
@@ -4632,17 +4537,9 @@ console.log("\ncontinuing a cut-off reply");
 }
 
 // ---- retry with a note ----
-// Retry with a note opens a dialog from the on-screen panel's button. It is in
-// neither the Extras menu nor the floating button's menu. The note typed in it
-// is put in place on the backend, then the retry button is pressed, and the
-// Log shows the note. The box is not focused by code on a touch screen.
-//
-// The dialog has two choices, Send your note as and Where your note goes.
-// Each is saved as soon as it is picked, without saving anything else the
-// settings window behind it holds unsaved, and the next note goes with them.
-// The place is its own: the refusal notes' place is set to something else
-// here, and the note still goes after the last message. Checked on a phone
-// and on a laptop.
+// The note is placed on the backend, then retry is pressed. The dialog's two
+// choices save on their own, and the note's place is separate from the refusal
+// notes'.
 console.log("\nretry with a note");
 {
   const NOTE = "Odile has not read the letter yet. Keep it folded in her coat pocket.";
@@ -5239,11 +5136,8 @@ console.log("\nretry with a note in a group chat");
 }
 
 // ---- a stop Lumiverse made, and a group chat's speaker ----
-// Lumiverse stops a reply itself after ten minutes with no new words, and
-// reports it as a stop. That is retried, while a stop you pressed is not. In
-// a group chat, a failed reply Lumiverse removed is tried again with that
-// character's button in the member bar, not Regenerate, which would write it
-// as the group's first character.
+// A removed group reply is retried with that character's member bar button,
+// since Regenerate would write it as the first character.
 console.log("\na stop Lumiverse made, and a group chat's speaker");
 {
   const page = await browser.newPage();
@@ -5437,11 +5331,7 @@ console.log("\na stop Lumiverse made, and a group chat's speaker");
 }
 
 // ---- the pop-up stays clear of the input area ----
-// The pop-up for a retry sits just above Lumiverse's input area: the box you
-// type in and the row of buttons over it. Pinned to the bottom of the screen,
-// it sat on the middle of the box, and a tap there landed on the pop-up. A box
-// inside another extension's part of the page is not Lumiverse's, and is not
-// used to place it.
+// An input inside another extension's UI is ignored.
 console.log("\nthe pop-up stays clear of the input area");
 {
   const AREA =
@@ -6272,12 +6162,9 @@ console.log("\nseveral tries at once, unloaded while the note is armed");
   check("no console errors", errors.length === 0, errors);
 }
 
-// Errors on the replies that come back. They follow the same settings as an
-// error on a reply that streamed: an error that will not fix itself stops the
-// run, every reply an error is retried only with Retry on errors on, and a
-// wait an error asks for, such as for a rate limit, is waited out before the
-// next tries. A reply that passed but could not be added is followed by a
-// press of the retry button, not by more tries at once.
+// Errors from tries at once follow the same settings as a streamed reply's
+// error. A passed reply that could not be added gets a retry press, not more
+// tries.
 console.log("\nseveral tries at once, when the replies fail with errors");
 {
   const page = await browser.newPage();
@@ -6413,12 +6300,8 @@ console.log("\nseveral tries at once, when the replies fail with errors");
 }
 
 // ---- reduce motion ----
-// With Reduce motion on, or the device set to reduce motion, nothing of ours
-// moves or fades: the pop-up, the floating button and the panel. Off, the
-// pop-up still fades in.
-// A reply passed, and the backend never said whether it was added. It may be
-// in the chat already, so no more tries are made: one more would be a reroll
-// paid for on a reply that passed.
+// Also: with no answer on whether a passed reply was added, no more tries are
+// made.
 console.log("\nseveral tries at once, when adding the reply that passed gets no answer");
 {
   const page = await browser.newPage();
@@ -6653,11 +6536,6 @@ console.log("\nreduce motion");
 }
 
 // ---- a pattern behind the panel ----
-// None by default. Chosen, it is drawn behind the on-screen panel and the
-// settings. The log, the line under the tabs and each section of the settings
-// sit on boxes over it: two layers of the theme's raised color, together as
-// solid as How solid the boxes are says. 60 by default, so the pattern shows
-// through.
 console.log("\na pattern behind the panel");
 {
   // What a box covers, read the way it is drawn: its color, and the one
@@ -6782,12 +6660,8 @@ console.log("\na pattern behind the panel");
     }, COVER);
   });
   check("the floating panel keeps its theme color under the pattern", r.out.layers >= 2, r.out);
-  // On a light theme with a pattern on, the panel's buttons keep dark text.
-  // The readability sweep cannot read a pattern layer and falls back to the
-  // panel's base color, which has to be the theme's own light color then.
-  // The theme is the one Lumiverse's own theme engine writes for a purple
-  // accent, kept in lumiverse-themes.json. A hand-written light theme tends to
-  // set every color light, which the engine does not do, and hides this.
+  // The sweep cannot read a pattern layer, so it uses the panel's base color.
+  // The theme is the one Lumiverse's theme engine writes for a purple accent.
   const ENGINE = JSON.parse(readFileSync(join(root, "test", "lumiverse-themes.json"), "utf8"));
   for (const panelHome of ["float", "drawer"]) {
     const lit = await inPanel(browser, { css: ENGINE.light + "body{background:var(--lumiverse-bg-deep)}", settings: { liveLog: true, panelHome, panelPattern: "diamonds" } }, async (page) => {
@@ -6923,15 +6797,8 @@ console.log("\nthe tries at once bar on a phone");
 }
 
 // ---- a chat the host does not name ----
-// Everything in the extension is keyed by chat, so a reply arriving with no
-// chatId has to be handled rather than dropped: no retry, no watchdog and
-// nothing in the log is a silent failure, which is the kind that reaches users
-// unnoticed. The host names the chat on every build seen so far, so this guards
-// a case nobody has met.
-//
-// Each case gets its own page. Sharing one would share the retry budget, and
-// the later cases would read as failures for a reason that has nothing to do
-// with what they are checking.
+// A reply with no chatId is still handled. Each case gets its own page, so they
+// do not share the retry budget.
 console.log("\nchats with no id of their own");
 {
   const errors = [];
@@ -7006,14 +6873,8 @@ console.log("\nchats with no id of their own");
 }
 
 // ---- a reply that is streaming is not stuck ----
-// The watchdog that waits for a reply to start is armed against the chat the
-// start event named, and only text arriving calls it off. A build whose token
-// events carry a different chat id than the start, or none at all, would leave
-// that watchdog armed on a chat nothing reaches, so it fires mid-stream and
-// re-rolls a reply that is writing itself out fine.
-//
-// The three token shapes are the point of this section. A version that reads
-// the token's own chat id passes the first and fails the other two.
+// Token events with a different chat id, or none, must still call off the start
+// watchdog.
 console.log("\na reply that is streaming is not stuck");
 {
   const errors = [];
@@ -7241,14 +7102,9 @@ console.log("\nfit the wait to the model");
 
 console.log("\na reply with streaming off is not stopped as stuck");
 {
-  // With streaming off no word arrives before the reply is done. Once one
-  // reply this tab watched, in the chat it is showing, has come back whole,
-  // the wait for the first words stops nothing until an hour has gone by.
-  //
-  // Lumiverse sends the words of a reply only to the tab showing its chat,
-  // and the ending to every tab. So a reply in another chat, an
-  // impersonation, and a reply whose chat was left before its first word all
-  // end with text and no words, and none of them says streaming is off.
+  // With streaming off, one whole reply watched in the shown chat suspends the
+  // first-word wait for an hour. Other chats, impersonations and left chats
+  // prove nothing, since words reach only the showing tab.
   const errors = [];
   const run = async (script) => {
     const page = await browser.newPage();
@@ -7410,15 +7266,8 @@ console.log("\na council at work is not a stuck reply");
 }
 
 // ---- switching off a chat that will not exist tomorrow ----
-// A temporary chat has no character card and is discarded on the way out, and
-// the next one carries a different id. Remembering an exclusion against it
-// would put a line in storage that can never match anything again, so the
-// switch works for as long as the chat is open and is not written down.
-//
-// The stub answers get_active_chat by echoing the requestId it was sent, and
-// holds its backend listeners in a list. A single slot drops all but the newest
-// and an unmatched requestId is ignored, either of which makes this read as a
-// product failure when the fault is in the harness.
+// A temporary chat's switch is not stored. The stub echoes requestId and keeps
+// a list of listeners.
 console.log("\nswitching off a temporary chat");
 {
   const page = await browser.newPage();
@@ -7921,13 +7770,8 @@ console.log("\nfloat button menu");
     const move = (_el, x, y) => document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: x, clientY: y }));
     const up = (el) => el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
 
-    // The mark on the button, measured against what is actually behind it. The
-    // contrast sweep walks text, and this button has none: its mark is an SVG
-    // drawn in currentColor. So the one part of this extension that sits over
-    // somebody else's chat, in their theme, was never measured at all, and the
-    // pair of colors it used measured 2.49 against a floor of 3 on a light
-    // theme in Auto Refine. Held to 3, which is what a graphic is asked for
-    // rather than the 4.5 asked of body text.
+    // The button's SVG mark is not covered by the text contrast sweep, so it is
+    // measured against 3, the graphics floor.
     const inkRatio = (el) => {
       const parse = (str) => {
         const m = /rgba?\(([^)]+)\)/.exec(str || "");
@@ -8061,10 +7905,8 @@ console.log("\nfloat button menu");
     // the same time.
     host.style.left = "300px";
     host.style.top = "260px";
-    // Let the settle read record it. Moving the element is not something the
-    // extension can see, and no longer something it goes looking for: reading
-    // the position back on every rebuild is what let a size change feed its own
-    // error in again. A drag says where the button ended up, and this is that.
+    // Moving the element alone is not noticed; a drag reports where the button
+    // ended up.
     up(btn());
     await wait(500);
     const askedBefore = asked.length;
@@ -8170,13 +8012,8 @@ console.log("\nfloat button menu");
   check("dragging is not a hold", !out.afterDrag);
   check("resizing rebuilds it too", out.resize.rebuilt, out.resize);
   check("at the new size", out.resize.size === 72, out.resize);
-  // The whole point: the rebuild is handed where the button already was, not
-  // the corner a fresh one starts in. Worked out from the middle, because the
-  // position a host is given is a top-left: carrying that across unchanged
-  // pins the corner and lets the button grow away from it, down and to the
-  // right, which on an edge is a jump to somewhere it was never put. The old
-  // button sits at 300,260 at 44 across, so its middle is 322,282, and a 72
-  // across button around that middle starts at 286,246.
+  // The host is given a top-left, so a resize must keep the middle: the 44px
+  // button at 300,260 has its middle at 322,282, and at 72px starts at 286,246.
   check("and keeps the middle of the button where it was, rather than its corner",
     !!out.resize.at && out.resize.at.x === 286 && out.resize.at.y === 246, out.resize);
   // The button on the chat is the preview. A second one beside the box would
@@ -8229,12 +8066,8 @@ console.log("\nlive countdown");
     // the pop-up to appear rather than assuming it has.
     for (let i = 0; i < 60 && !words(); i++)
       await new Promise((r) => setTimeout(r, 50));
-    // What it says the moment it opens, before any tick has had a chance to
-    // fix it up. The countdown is assembled while the timer that fires the
-    // retry is still being created, so reading the wrong one of those left the
-    // pop-up opening on a bare "Retrying" and only growing its countdown a
-    // quarter of a second later. Polling until the countdown appeared hid
-    // exactly that, so this does not poll for it.
+    // Read once at open, without polling, so a countdown missing from the first
+    // paint fails.
     const opened = words();
     const first = opened;
     const statusFirst = status();
@@ -8554,12 +8387,8 @@ console.log("\nstatus after a stop");
 }
 
 // ---- Copy takes the whole tab ----
-// Both text builders are written out separately from the views they describe,
-// so they drift: the Stats copy was missing the note counts, the retry rate,
-// the paused notice and the "nothing has needed a retry yet" line, and the
-// Prompt copy was missing the summary, where the notes landed, and the marking
-// on the messages that carried them. Rather than trust the two to stay in step,
-// this reads what is on screen and asks whether the clipboard has it.
+// The text builders are separate from the views, so the clipboard is checked
+// against the screen.
 console.log("\ncopy takes everything");
 {
   const page = await browser.newPage();
@@ -8697,18 +8526,8 @@ console.log("\ncopy takes everything");
 }
 
 // ---- a dropdown is not marked for having been clicked ----
-// The focus tint told you which field was active, which is worth saying for a
-// box you are about to type in and worth nothing for a dropdown: clicking one
-// opens its menu with the choice already in front of you, and the tint then sat
-// there after the choosing was done until something else was clicked.
-//
-// So a dropdown takes nothing at all now, reached any way: no ring, no focus
-// tint, and no hover lift, since there is no cursor to put in one. Auto Refine
-// does the same, so a dropdown behaves the same in both.
-//
-// Driven with a real pointer and real keys rather than dispatched events,
-// because :focus-visible is decided by how the focus arrived and a synthetic
-// click does not carry that.
+// No ring, tint or hover lift, however reached. Driven with real input, since
+// :focus-visible depends on how focus arrived.
 console.log("\ndropdown focus");
 {
   const SELECT = '[data-ar-row="refusalNotePlacement"] select';
@@ -8743,12 +8562,8 @@ console.log("\ndropdown focus");
       const focused = await page.evaluate(
         (x) => document.activeElement === document.querySelector(x), SELECT);
 
-      // Reached with the keyboard instead, which is when the mark earns itself.
-      // Tabbed to rather than focused by script, so the focus arrives the way a
-      // person's would.
-      // Focused without a pointer, which is what tabbing to it amounts to. Tab
-      // itself does not reach this row: the panel scrolls and the row sits a
-      // long way down it, so pressing Tab sixty times still had not arrived.
+      // Focus without a pointer, as tabbing would; Tab itself does not reach
+      // this row.
       await page.evaluate((x) => document.querySelector(x).blur(), SELECT);
       await page.focus(SELECT);
       await page.waitForTimeout(320);
@@ -8784,12 +8599,7 @@ console.log("\ndropdown focus");
   );
   check("the dropdown is there to test", out.selectRest !== null, out);
   check("clicking it still focuses it", out.focused === true, out);
-  // A menu you pick from takes no mark at all. The list opening in front of you
-  // is the whole of the feedback, and anything drawn behind it is decoration
-  // over the top of the thing it would be pointing at. That holds however the
-  // dropdown was reached, so neither the pointer nor the keyboard moves it off
-  // its resting border, and it never lifts to the hover color either: there is
-  // no cursor to put in one, so the lift would be saying something untrue of it.
+  // A dropdown keeps its resting border under pointer and keyboard.
   check("clicking it marks nothing", out.selectClicked === out.selectRest, out);
   check("and it is not the focus color either", out.selectClicked !== out.selectFocusColor, out);
   check("nor does it lift to the hover color", out.selectClicked !== out.selectHoverColor, out);
@@ -8802,15 +8612,8 @@ console.log("\ndropdown focus");
 }
 
 // ---- the retry pop-up goes away when the retry does ----
-// It is sticky, so nothing removes it on its own, and it carries the Cancel
-// button. Two ways it got stuck: it stopped counting only once the chat had
-// nothing to say at all, and a retry that fired successfully has plenty to say,
-// so the box stayed up narrating the reply that followed. And standing down
-// hid it only when something was still pending, which after a successful retry
-// is nothing, so pressing Cancel left it exactly where it was.
-// Auto Refine listens in the page for a retry being set and for one being
-// called off, so it leaves a reply that is about to be replaced and refines it
-// after all when the retry is called off.
+// Also: the page is told when a retry is set and called off, which Auto Refine
+// listens for.
 console.log("\nthe page is told when a retry is set and called off");
 {
   const page = await browser.newPage();
@@ -9001,11 +8804,6 @@ console.log("\npop-up goes away");
 }
 
 // ---- the countdown must not move its own Cancel button ----
-// The box is fitted to the message it is holding, and a countdown rewrites that
-// message four times a second. Losing a digit on the way down makes the message
-// shorter, and a box that shrinks with it takes the Cancel button sideways under
-// a thumb already on its way there. So a message being rewritten in place may
-// widen and may not narrow.
 console.log("\nan old tab catches up with the account");
 {
   // Save writes every setting, so a tab left open on a phone must not show or
@@ -9139,12 +8937,8 @@ console.log("\npop-ups come up and go down");
   check("and it still fades out", q.leaving.opacity === "0" && q.leaving.transform === "none", q.leaving);
   check("no console errors", moving.errors.length + still.errors.length === 0, moving.errors.concat(still.errors));
 
-  // The picker's message, "Press and hold your stop button", goes up in the
-  // same click that closes the settings window. It has no way in: it is there
-  // at once. It goes the way a card does, fading and sliding a little, and the
-  // settings window comes back only once it has faded out, so the window's
-  // slow frame does not take the fade. With less motion asked for, it goes
-  // at once too.
+  // The picker's message appears at once and fades out, and the settings window
+  // returns only after the fade. With reduced motion it goes at once.
   for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
     for (const reducedMotion of ["no-preference", "reduce"]) {
       const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch, reducedMotion });
@@ -9367,11 +9161,7 @@ console.log("\na countdown does not move its Cancel button");
 }
 
 // ---- the reply it checks when the end event carries no text ----
-// Not every build puts the finished text on the end event. When it is missing,
-// what actually streamed stands in for it, so the checks still have something
-// real to read. That copy is held only while the reply is in flight: it is
-// dropped the moment the reply ends, rather than surviving until the next one
-// starts, so a stray end event cannot be judged on the reply before it.
+// The streamed copy stands in and is dropped when the reply ends.
 console.log("\nwhat streamed stands in for the reply");
 {
   const page = await browser.newPage();
@@ -9539,13 +9329,8 @@ console.log("\nstats clock");
     const onStats = live.size;
     await new Promise((r) => setTimeout(r, 1300));
     const later = watched();
-    // Switching away has to take its clock with it, or every tab visited in a
-    // session leaves one running against elements that are gone. All of them
-    // share one interval, so a leak does not show up as a second interval; what
-    // it would show up as is the count creeping past what was already running.
-    // Counted against onStats rather than against one, since the extension owns
-    // other timers of its own and this is asking about the view's. Switched back
-    // and forth enough times that a per-view interval could not hide.
+    // Switching tabs stops its clock; the live count, taken against onStats
+    // since other timers exist, must not creep up.
     let peak = live.size;
     for (let i = 0; i < 5; i++) {
       const log = tab("Log");
@@ -9684,14 +9469,8 @@ console.log("\nunits");
 // every floating surface at once rather than one at a time.
 console.log("\nfloating surfaces");
 {
-  // Run on light as well as dark. Every fallback color in the source is a dark
-  // one, so a surface that reached for a variable the host does not set would
-  // show up here as a dark box on a light panel.
-  // wantsDark says what the theme itself asked for, which is not the same as
-  // what the page behind it looks like. On a light page whose variables are all
-  // still dark, a dark surface is the theme being followed, not a fallback
-  // leaking, so that theme is checked for being solid and readable and not for
-  // being light.
+  // On light and dark, to catch dark fallbacks. wantsDark is what the theme's
+  // variables ask for, which can differ from the page.
   for (const [themeName, themeCss, wantsDark] of [
     ["dark", "", true],
     ["light", LIGHT, false],
@@ -9858,11 +9637,7 @@ console.log("\npreset controls");
 }
 
 // ---- what a preset is allowed to touch ----
-// The docs promise that loading a preset cannot switch swapping on for you, or
-// take away the confirmation step, or move buttons around in your Extras menu.
-// This drives a real save and a real load to prove it, which was not possible
-// until these checks had working storage.
-// The note preset bar saves into its own store and holds only its own keys.
+// The note preset bar saves into its own store with only its own keys.
 console.log("\none preset bar, holding only its own keys");
 {
   const { out, errors } = await inPanel(browser, {}, async (page) =>
@@ -9914,12 +9689,8 @@ console.log("\none preset bar, holding only its own keys");
 }
 
 // ---- walking out to the home screen ----
-// Nothing announces that reliably. CHAT_SWITCHED carries a null id for it, but
-// a build that emits only CHAT_CHANGED says nothing, and the backend answers
-// with the account's most recent chat, which on the home screen is the chat
-// just left. So the per-chat row went on naming that chat and offering to
-// switch Auto Retry off in it, until the user walked back in or reloaded.
-// The address bar is what tells them apart, and this drives a real one.
+// A build may emit only CHAT_CHANGED and the backend answers with the last
+// chat, so the address bar is what tells.
 console.log("\nleaving a chat for the home screen");
 {
   const CHAT = "b7c41e02-9a3d-4f18-8e55-0d216ac9f730";
@@ -10019,11 +9790,7 @@ console.log("\nan address that never names the chat");
 }
 
 // ---- a preset bar with nothing to save ----
-// The note boxes are hidden while the switch that sends notes is off. The bar
-// that saves those boxes was not, so it sat under a heading with nothing to act
-// on, and loading a set there would have written wording nobody could see. Both
-// headings are checked here too: two bars that look the same need names that
-// say which settings each one carries.
+// The note preset bar hides with the notes switch.
 console.log("\nthe note preset bar follows the notes switch");
 {
   const { out, errors } = await inPanel(browser, { settings: { retryOnRefusal: true } }, async (page) =>
@@ -10077,10 +9844,8 @@ console.log("\nthe note preset bar follows the notes switch");
 // reads or writes them goes through the whole object.
 console.log("\npicking a preset loads it, so a save cannot land on the wrong one");
 {
-  // The bug: picking only grayed the buttons in and out and left the settings
-  // alone, so the panel held one preset's settings while the picker named
-  // another. Update selected then wrote what was set over the preset just
-  // picked, and the preset it overwrote was gone with no way back.
+  // Picking a preset must load it, or Update selected overwrites the picked
+  // preset with other settings.
   const { out, errors } = await inPanel(
     browser,
     { settings: { retryOnRefusal: true, refusalNote: true } },
@@ -10348,8 +10113,7 @@ console.log("\nnote presets from the account and the reset");
     return out;
   };
 
-  // The account's note presets arrive in this browser, and a slot this
-  // extension no longer has is not kept.
+  // A preset slot the extension does not have is not kept.
   const sync = await fresh(async (account) => {
     const KEY = "lv-auto-retry:presets:v1";
     localStorage.setItem(KEY, JSON.stringify({ swap: [{ name: "old", values: {} }], notes: [] }));
@@ -10528,8 +10292,8 @@ console.log("\nnote presets from the account and the reset");
   check("a row added later is told", later.line.indexOf(LATER.label) >= 0, later);
   check("and the row already answered is not", later.line.indexOf(ROW.label) < 0, later);
 
-  // The real rows for the selector lists, which moved after 5.24.0. A list
-  // saved with different spacing around its commas is still the old list.
+  // Selector rows whose defaults moved after 5.24.0. Spacing around commas does
+  // not matter.
   const OLD_SWIPE =
     '[aria-label="Next swipe"],[data-action="swipe-right"], [data-testid="swipe-right"], ' +
     'button[aria-label*="next swipe" i], button[aria-label*="swipe right" i], ' +
@@ -10557,9 +10321,8 @@ console.log("\nnote presets from the account and the reset");
   check("Take it puts in the list that finds the swipe box",
     /^\[data-component="SwipeControls"\] button:last-of-type/.test(taken) && taken.indexOf("swipe-right") < 0, taken);
 
-  // The rows for the defaults that moved in 5.28.0: three tries, and the
-  // three thinking-only checks off. A switch saved on its old value of true
-  // is told about, and one saved off is not.
+  // Rows for defaults that moved in 5.28.0 (three tries, three thinking-only
+  // checks off). Only a switch saved on the old true is told about.
   const onOldThinking = await movedPage(
     { [STORE]: JSON.stringify({ maxRetries: 4, retryOnSpamThinking: true, retryOnGarbledThinking: false, retryOnLoopThinking: true }) }, null, []);
   check("somebody on 4 tries and the thinking checks on is told, by name",
@@ -10817,11 +10580,8 @@ console.log("\nbackup round trip");
 }
 
 // ---- and a backup has to load back in ----
-// Export was covered above. Import is the half that can overwrite a working
-// setup with a bad file, so it gets the harder cases: junk, a file from another
-// app, unknown keys, out-of-range numbers, and the promise that nothing sticks
-// until Save is pressed. Files are fed through the real file input, so the
-// reader and the handler run exactly as they do for a person.
+// Junk, another app's file, unknown keys and out-of-range numbers, fed through
+// the real file input. Nothing sticks without Save.
 console.log("\nbackup restore");
 {
   const page = await browser.newPage();
@@ -10991,17 +10751,8 @@ console.log("\nbackup restore");
 }
 
 // ---- a saved setting has to come back ----
-// The backup checks above cover the file. Nothing covered the ordinary path:
-// press Save, come back later, and find the panel showing what you set. It did
-// not for every kind of setting. "Where the note goes" was read back through a
-// check against the values it is allowed to hold, that check was handed the
-// value without the field it belongs to, so the list of allowed values was
-// empty, nothing matched, and it fell back to the first option. Whatever you
-// picked, every reload put it back to "After the last message", silently.
-//
-// Written against every row rather than that one setting, because the fault was
-// in the shared coercion rather than in the setting, and any field type added
-// later goes through the same door.
+// Every row is saved and reloaded, since the coercion is shared by all field
+// types.
 console.log("\nsaved settings come back");
 {
   const page = await browser.newPage();
@@ -11203,16 +10954,10 @@ console.log("\nrefusal note");
       // Trimming is only how an empty note is told from a filled one.
       padded: (await drive({
         refusalNotes: [{ text: "  keep\n  my spacing\n", role: "system", fromTry: 1 }] }, REFUSED))[0],
-      // A note is armed just before the click, because some builds start the
-      // generation off the click itself. When there is no control to click
-      // there is no generation to attach one to, so nothing is armed at all.
-      // Arming and then taking it back is also correct, but it spends the whole
-      // acknowledgment wait getting there, and for that long the backend holds
-      // a note for a generation that never comes. Runs last, since it takes the
-      // button off the page.
-      // Each note carries its own first try, so a list can escalate: a gentle
-      // note on the first retry and a firmer one only if that did not work.
-      // Three rounds are driven, so the second note is due on the last of them.
+      // A note is armed just before the click, since some builds start the
+      // generation from it; with no button, nothing is armed. This runs last,
+      // since it removes the button. Each note has its own first try; three
+      // rounds make the second due on the last.
       escalate: (await drive({
         refusalNotes: [
           { text: "Gentle.", role: "system", fromTry: 1 },
@@ -11727,15 +11472,10 @@ console.log("\ntwo menus, one press");
 }
 
 // ---- the quick toggle syncs like every other change ----
-// Saving the panel sends the settings to the account and to the backend. The
-// floating button and the Extras entry flip the same switch, so they have to do
-// the same, or the setting people change most often stays in one browser. Word
-// swapping reads that switch from the backend, so it would not hear about the
-// extension being switched off either.
+// The floating button and Extras entry send to account and backend like Save.
 // ---- a settings read that fails ----
-// A read of the account that fails is not the same as nothing saved there.
-// The panel keeps this browser's copy, writes nothing to the account, says so
-// once, and asks again in 10 seconds.
+// The browser copy is kept, nothing is written to the account, and it asks
+// again in 10 seconds.
 console.log("\na settings read that fails keeps this browser's copy");
 {
   const page = await browser.newPage();
@@ -12036,11 +11776,8 @@ console.log("\na question to the server with no answer is said and dropped");
 }
 
 // ---- a save the account never got ----
-// Lumiverse drops a message to the backend while the page has lost its
-// connection or the backend restarts for an update. A change sent then is in
-// this browser and not on the account. At the next load the account's copy is
-// the one this browser last saw there, so the change goes up rather than
-// being replaced. A copy another device saved since wins.
+// A change sent while disconnected goes up at the next load, unless another
+// device saved since.
 console.log("\na save the account never got is sent up at the next load");
 {
   const save = (n) =>
@@ -12534,7 +12271,6 @@ console.log("\nthe quick toggle syncs");
     const after = saves();
     const res = {
       sentOne: after.length > before,
-      // And it carries the new value, not the old one.
       value: after.length ? after[after.length - 1].settings.enabled : null,
     };
     teardown();
@@ -12851,14 +12587,8 @@ async function page2NoChat(browser, REPLY, errors) {
 }
 
 // ---- the swipe default reaches people who already had settings ----
-// Saving writes every setting whether or not it was touched, so a saved copy
-// can hold "off" for a reader who never chose it. Left alone, they would go on
-// regenerating, which is the retry that can take a good reply away.
-//
-// Turned on once, and once only: turning it back off afterward has to stick.
-// Read off which button a retry actually clicks, because the switch is applied
-// to the settings in memory and the stored copy only changes when Save is
-// pressed, so reading storage back would prove nothing either way.
+// Saved settings can hold "off" nobody chose, so swipe is turned on once. Read
+// from the clicked button, since storage changes only on Save.
 console.log("\nturning swiping on for people who already had settings");
 {
   const errors = [];
@@ -13015,16 +12745,8 @@ console.log("\nkeeping a reply that was fine");
 }
 
 // ---- a retry never clicks the extension's own panel ----
-// The button selectors are patterns, not addresses, and the extension's own
-// settings are called things like "Retry by adding a new reroll", so its own
-// description button for that row matches a broad swipe selector someone
-// could type, such as `button[aria-label*="reroll" i]`.
-// With the panel open a retry opened a description instead of retrying, and
-// the reader watching the log saw the extension do nothing at all.
-//
-// Three guards were written for this already, all keyed on an id nothing ever
-// set, so all three were doing nothing. The panel is opened here and left
-// open, which is what somebody watching the log does.
+// A broad selector such as `button[aria-label*="reroll" i]` can match the
+// panel's own buttons.
 console.log("\na retry never clicks the extension's own panel");
 {
   const page = await browser.newPage();
@@ -13118,11 +12840,8 @@ console.log("\nturning it off and on from the settings sends no notification");
 }
 
 // ---- another extension's buttons, and a refusal sent as an error ----
-// Another extension can draw its own chat with its own Regenerate button,
-// later on the page than the host's. A retry presses the host's. And a
-// provider that refuses with an error, such as "prohibited_content", or with
-// one of your own refusal phrases, gets a refusal retry, which is what
-// Several tries at once takes.
+// A retry presses the host's Regenerate, and an error such as
+// "prohibited_content" gets a refusal retry.
 console.log("\nanother extension's buttons, and a refusal sent as an error");
 {
   const page = await browser.newPage();
@@ -13205,11 +12924,8 @@ console.log("\nanother extension's buttons, and a refusal sent as an error");
 }
 
 // ---- finding the button to press ----
-// A saved list is a copy of the defaults as they were when it was saved, so it
-// can match nothing on a newer Lumiverse while the button sits on screen. The
-// built-in list stands behind it. And the host swaps its stop button back for
-// its own controls on its own schedule, so a retry that looked once, at the
-// wrong instant, called a button missing that appeared a moment later.
+// A stale saved selector list falls back to the built-in one, and a button that
+// reappears a moment later is still found.
 console.log("\nfinding the button to press");
 {
   const run = async (markup, settings, later) => {
@@ -13346,11 +13062,8 @@ console.log("\nfinding the button to press");
 }
 
 // ---- an impersonation is not a reply ----
-// Impersonate writes your own turn into the input box. Judged as a reply, a turn
-// that stopped where you would stop read as cut off and was retried over the
-// top of what it had just written. Lumiverse names the kind of generation on
-// its start event, and that marks it. On a Lumiverse that names none, the
-// press on its Impersonate button does.
+// Marked by the start event's generation type, or by the Impersonate press on a
+// host that names none.
 console.log("\nan impersonation is not a reply");
 {
   const run = async (pressFirst, kind) => {
@@ -13403,11 +13116,6 @@ console.log("\nan impersonation is not a reply");
 }
 
 // ---- an impersonation that goes wrong is tried again ----
-// With Check an impersonation too on, an impersonation started with the
-// Impersonate button in this tab is judged without cut off or very short.
-// One that errors or is refused is tried again: what was typed is put back in
-// the input box and Impersonate is pressed again. A box typed in since is left
-// alone, and so is an impersonation this tab did not see started.
 console.log("\nan impersonation that goes wrong is tried again");
 {
   const REFUSAL = "I'm sorry, but I can't create that content.";
@@ -13549,17 +13257,8 @@ console.log("\nan impersonation that goes wrong is tried again");
 }
 
 // ---- a reply that stopped partway is a cut-off reply ----
-// Two different things look like "words were appearing and then stopped", and
-// only one of them belongs to the watchdog that watches for it.
-//
-// Nothing readable arrived: the generation died on its way out, there is
-// nothing to lose, and re-rolling it is the whole point of the watchdog.
-//
-// Real text arrived and then stopped: what the reader has is a reply cut off
-// partway, and whether to re-roll one of those is already a setting. Aborting
-// regardless went over that setting's head and threw away writing that was
-// really there, which is what a reader hit after switching off the one option
-// that named what they were seeing.
+// With no readable text it is re-rolled; with text it follows the cut-off
+// setting.
 console.log("\na reply that stopped partway with text in it");
 {
   const errors = [];
@@ -13630,14 +13329,8 @@ console.log("\na reply that stopped partway with text in it");
 }
 
 // ---- telling the backend again after it restarts ----
-// The backend keeps the on and off switch and the list of chats the reader
-// turned Auto Retry off in. Both arrive over the bridge
-// and none of them survives the backend coming back, which happens on its own:
-// a tab closed and opened again is enough. It cannot look them up either, since
-// its own read runs before it knows whose settings to read.
-//
-// It says backend_ready when it comes up, and this is the panel answering
-// that, so a chat switched off stays off.
+// The backend loses the on/off switch and the chats turned off, and the panel
+// resends them on backend_ready.
 console.log("\ntelling the backend again after it restarts");
 {
   const page = await browser.newPage();
@@ -13766,12 +13459,7 @@ console.log("\na restart while the panel has unsaved edits");
 }
 
 // ---- the sub-headings on a small phone ----
-// The headings that break the long sections up are 11px uppercase with letter
-// spacing, which is the widest way to set a short line. On a narrow screen a
-// heading that wraps to two lines reads as two headings, and one that runs off
-// the side takes the panel's scrollbar sideways with it. Measured at 320px,
-// which is the narrowest phone still in use, with every section opened so the
-// ones inside a shut section are measured too.
+// No wrapping or overflow at 320px, with every section open.
 console.log("\nthe sub-headings on a small phone");
 {
   const HEADINGS = [
@@ -13860,14 +13548,8 @@ console.log("\nthe sub-headings on a small phone");
 }
 
 // ---- a reply that arrived with none of its events ----
-// Everything the extension knows about a generation comes over Lumiverse's
-// socket, and a tab in the background can miss those outright. They are not
-// held and redelivered, they are gone. A real report: the generation started,
-// nothing else ever arrived, and 180 seconds later it was re-rolled as stuck
-// while the finished reply sat on the page.
-//
-// So the page is checked before a watchdog acts. Staged the way it happened:
-// a start event, then silence, while the reply appears in the chat behind it.
+// A background tab can miss events for good, so the page is checked before a
+// watchdog acts.
 console.log("\na reply that arrived with none of its events");
 {
   const errors = [];
@@ -13957,16 +13639,8 @@ console.log("\na reply that arrived with none of its events");
 }
 
 // ---- a reply that finished while the tab was asleep ----
-// A watchdog measures a silence, and it can only do that while the page is
-// running. A background tab has its timers held back, and a tab the browser
-// freezes runs nothing at all and then delivers everything at once when the
-// reader comes back. The watchdog then comes due on a generation whose ending
-// is still queued behind it, halts a reply that had finished, and re-rolls it.
-// Leaving the tab and coming back was enough to lose one.
-//
-// A frozen tab cannot be staged here, but what it looks like from inside the
-// page can: the clock jumps forward while a timer is pending, so the timer
-// comes back long after it asked to. That is the whole signal the guard reads.
+// A frozen tab is staged as the clock jumping while a timer is pending, which
+// is what the guard reads.
 console.log("\na reply that finished while the tab was asleep");
 {
   const errors = [];
@@ -14046,16 +13720,8 @@ console.log("\na reply that finished while the tab was asleep");
 }
 
 // ---- walking out of a chat without the host saying so ----
-// The id the row shows is learned from things happening in a chat: a reply, a
-// message rendering, a switch event. Going to the home screen is none of those,
-// and on a build that says nothing when you leave, the row went on naming the
-// chat you had walked away from and offering to switch Auto Retry off in it.
-//
-// Opening the panel asks outright now, so the answer is what the row shows.
-// The stub answers from __cur, which is what the host would be asked, and
-// resolved stays true throughout: a backend that could look and found no chat
-// open is a different answer from one that could not look, and only the first
-// may clear anything.
+// Opening the panel asks. Only a backend that could look and found no chat
+// (resolved true) may clear the row.
 console.log("\nleaving a chat with nothing said about it");
 {
   const page = await browser.newPage();
@@ -14173,11 +13839,8 @@ console.log("\nleaving a chat with nothing said about it");
 }
 
 // ---- an answer that lands after you have moved on ----
-// Asking which chat is open and asking who a named chat is with are the same
-// question over the bridge, told apart by what was asked for. Acting on both
-// as if they said "you are here" walked the panel back into a chat the user had
-// already left, and the answer to a question nobody answers has to stop
-// listening at some point or every switch leaves a handler behind.
+// A late answer must not walk the panel back, and unanswered listeners must be
+// dropped.
 console.log("\nan answer that lands after a chat event");
 {
   // The panel asks which chat is open, and the answer is held back. Before it
@@ -14415,13 +14078,8 @@ console.log("\nthe search box stays quiet");
 }
 
 // ---- the browser's spinner is off our number boxes, and only ours ----
-// The arrows a browser draws on a number box are its own, not the theme's, so
-// on a dark panel they arrive as gray chevrons belonging to no design here. The
-// value is typed and a focused box still steps with the arrow keys.
-//
-// The rule lives in a stylesheet on the host's page, so the half that matters
-// is that it is scoped to an attribute of ours and cannot reach a number box
-// belonging to Lumiverse.
+// The rule is scoped to our attribute, since the stylesheet is on the host's
+// page.
 console.log("\nthe number box spinner");
 {
   const { out, errors } = await inPanel(browser, {}, async (page) => {
@@ -14575,12 +14233,8 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 860 }, t
 }
 
 // ---- what the floating button takes over ----
-// The floating button's own menu holds the ways into the extension, and the
-// Extras menu keeps them only when there is no floating button.
-//
-// Three cases. The middle one is the one that catches mistakes: a Lumiverse
-// with no showContextMenu has a button with no menu, so nothing may hide for
-// it.
+// Extras keeps the entries only without a floating button; a host with no
+// showContextMenu has a button with no menu, so nothing may hide.
 console.log("\nwhere the ways into the extension live");
 {
   // The buttons the floating button's menu takes over. The settings one is
@@ -14714,13 +14368,8 @@ console.log("\nwhere the ways into the extension live");
 }
 
 // ---- the "?" is bigger where a thumb has to hit it ----
-// 18px is comfortable under a mouse and small under a thumb. On a screen that
-// is touched it is 32px, the smallest tap target the panel uses, and a
-// computer keeps the smaller one so the panel stays as dense as it was.
-//
-// The button grows rather than an invisible hit area being laid over it: each
-// "?" sits at the end of a row that is one large label, so a hit area reaching
-// past the button would take taps meant for the setting.
+// 32px on touch, 18px with a mouse. The button grows rather than getting a
+// larger hit area, which would take taps meant for the row.
 console.log("\nthe description button is sized for what is pointing at it");
 {
   for (const [name, opts, want, rowFloor] of [
@@ -14850,13 +14499,7 @@ console.log("\nthe tick boxes are one size");
 }
 
 // ---- the row says who the chat is with, however you got there ----
-// The name was only ever asked for where a chat id arrived through noteChat,
-// which is a message rendering. Switching chats and starting a generation both
-// make a chat current without going near it, so the two most ordinary ways of
-// ending up in a chat left the row reading "This chat" with no name on it.
-//
-// Asked once per chat, from every path plus the row itself, so a host that
-// never names a chat is not asked again on every repaint.
+// Chat switches and generation starts must ask for the name too, once per chat.
 console.log("\nthe chat row names the character");
 {
   const WAYS = [
@@ -14930,11 +14573,7 @@ console.log("\nthe chat row names the character");
 }
 
 // ---- an answer that names nobody is not always the same answer ----
-// A backend that looked and found no card has answered: that chat has no name,
-// caching it stops the question repeating. A backend that could not look has
-// not answered, and caching that would leave the row nameless for the rest of
-// the page over a lookup that would have worked a second later. That is what
-// the missing name was: a backend still loading when the first ask went out.
+// "No card" is cached; "could not look" is not.
 console.log("\nno name and could not look are different answers");
 {
   // [name, how the backend answers a named ask, asked once only, ends up named]
@@ -15094,21 +14733,8 @@ console.log("\na finished reply is not re-rolled, a stalled one still is");
 }
 
 // ---- the toast may use the whole width it is allowed ----
-// "No reply found to swap in this chat." wrapped onto two lines on a phone and
-// left "chat." alone on the second, on a message that fits on one line easily.
-//
-// The cause was the centering. A fixed box with only a left edge set has a
-// containing block running from that edge to the right of the screen, so
-// left:50% left it half a viewport to work with: max-width was 379px on a
-// 412px phone and the box stopped dead at 206px. It is centered by pinning both
-// edges and sharing the remainder between the margins now, so the cap it was
-// given is the cap it gets.
-//
-// The cap is not the size it should end up, though. Reaching for it on every
-// message that wraps made the box nearly the width of the screen on a phone and
-// stranded the last line well short of the right edge. The lines are evened out
-// and the box is pinned to the widest of them, so what is checked here is that
-// it takes the room it needs and stops.
+// Centered by both edges, not left:50% (which halves the available width), with
+// lines evened and the box pinned to them.
 console.log("\none-off messages are Lumiverse notifications, and the box is the size of its words");
 {
   // A message that only says something went to Lumiverse, as one of its own
@@ -15198,12 +14824,8 @@ console.log("\none-off messages are Lumiverse notifications, and the box is the 
 
 console.log("\nthe countdown box holds still while it counts down");
 {
-  // The countdown before a retry is rewritten four times a second. As the
-  // time runs down the words get shorter, from minutes and seconds to one
-  // digit. The box sits on the bottom edge, so a line less would drop its top
-  // and take Cancel with it, and a narrower line would move it sideways. The
-  // reason is on a line of its own, and the box keeps its size until the
-  // message goes. Checked at phone and laptop widths, at three UI Scale steps.
+  // The countdown rewrites four times a second and the box must keep its size,
+  // so Cancel does not move. Phone and laptop, three UI Scale steps.
   for (const [label, vw, touch] of [["phone at 360", 360, true], ["phone at 412", 412, true], ["laptop", 1280, false]]) {
     for (const zoom of [1, 1.25, 0.85]) {
       const say = label + ", zoom " + zoom + ": ";
@@ -15671,16 +15293,10 @@ console.log("\ntapping a button in the panel");
   check("no console errors", errors.length === 0, errors);
 }
 
-// ---- a button is marked when it was reached by keyboard, and not otherwise ----
-// Whether a button should show its focus is the browser's own question, asked
-// as :focus-visible. Tracking pointer presses by hand answered it wrongly the
-// moment a dialog moved focus itself: the reset picker's second step focuses Go
-// back so a keyboard can act on it, and by hand that looked exactly like
-// tabbing to it, so the dialog opened with a ring around a button nobody had
-// touched.
-//
-// Driven with real input, because a dispatched press is untrusted and the
-// browser does not count it when deciding.
+// ---- a button is marked when it was reached by keyboard, and not otherwise
+// ----
+// Driven with real input, since a dispatched press is untrusted and does not
+// count for :focus-visible.
 console.log("\nwhen a button shows its focus");
 {
   const { out, errors } = await inPanel(browser, {}, async (page) => {
@@ -15936,15 +15552,8 @@ console.log("\na missing permission is said out loud");
 }
 
 // ---- the Prompt tab only blames the permission when it can ----
-// A prompt is assembled at the start of a generation, which is when the
-// interceptor runs and the only chance there is to capture it. Arming the tab
-// after that cannot produce one for that generation however long it runs.
-//
-// The tab took that silence for a missing interceptor permission and said so.
-// Sending a reply with the panel shut, or on the Log tab, and opening the
-// Prompt tab while it ran was enough to be told the extension lacked a
-// permission it had. It named the one thing the reader could not check and was
-// wrong about it.
+// Capture armed after a generation starts cannot get its prompt, which is not a
+// missing permission.
 console.log("\nthe Prompt tab only blames the permission when it can");
 {
   const blames = /needs the interceptor permission/;
@@ -16028,13 +15637,8 @@ console.log("\nthe Prompt tab only blames the permission when it can");
 }
 
 // ---- a prompt is only shown for the chat you are in ----
-// Snapshots are addressed to a person rather than to a window, so two chats
-// open in two tabs both receive every prompt either one produces. The tab
-// showing chat B drew chat A's prompt without a word about it.
-//
-// The prompt is held either way and only its drawing is gated, because the
-// snapshot and the events that say which chat you are in are not ordered
-// against each other. A chat id that arrives late has to cost nothing.
+// Every window gets every prompt, so drawing is gated by chat. The prompt is
+// held, since its snapshot and the chat events are unordered.
 console.log("\na prompt is only shown for the chat you are in");
 {
   const page = await browser.newPage();
@@ -16223,13 +15827,6 @@ console.log("\nthe Prompt tab has a rendered and a raw view");
 }
 
 // ---- the panel asks for prompts again when the backend comes back ----
-// Asking the backend to capture prompts is a live request, and the two sides
-// have separate lifetimes. Sending it only when the answer changes leaves a
-// backend that was not listening yet, or that restarted, knowing nothing while
-// the panel is certain it has asked, and the Prompt tab stays empty until the
-// view is toggled off and on.
-//
-// The backend says when it has started, and this is the panel hearing it.
 console.log("\nthe Prompt tab re-arms when the backend restarts");
 {
   const page = await browser.newPage();
@@ -16260,8 +15857,7 @@ console.log("\nthe Prompt tab re-arms when the backend restarts");
     tab.click();
     await wait(30);
     const askedOnce = arms();
-    // Pressing it again is not a change, so it stays at one. This is the
-    // behavior being kept, not the bug.
+    // Pressing it again is not a change, so it stays at one.
     tab.click();
     await wait(30);
     const afterSameTab = arms();
@@ -16277,19 +15873,8 @@ console.log("\nthe Prompt tab re-arms when the backend restarts");
 }
 
 // ---- resizing the button leaves it where it is ----
-// The arithmetic check above holds one resize. This holds a run of them, which
-// is what the report was: a button that walked up the screen as the size was
-// dragged and stopped only when it ran out of screen.
-//
-// The mechanism was a feedback loop. A size change rebuilds the widget, and the
-// position for the rebuild was read back off the screen, so any disagreement
-// between what was measured and where the button really was got fed in again on
-// the next change and added up. Each host below is run through fourteen size
-// changes in a row: a position that holds for fourteen is not accumulating.
-//
-// The second host is the one that matters. Its root does not carry the widget's
-// own box, which a measurement of the middle cannot tell apart from a button
-// sitting higher up, and it is why measuring is gone from this path.
+// Fourteen size changes in a row must not move it. The second host's root does
+// not carry the widget's own box, so no measuring can be relied on.
 console.log("\nresizing the floating button does not walk it up the screen");
 {
   const trails = {};
@@ -16358,14 +15943,8 @@ console.log("\nresizing the floating button does not walk it up the screen");
 }
 
 // ---- every indicator says the same thing about the chat you are in ----
-// Three things show whether Auto Retry is on: the row in the panel, the
-// floating button, and the Extras entry. The first two are repainted, and the
-// third has to be registered again to change its label, which is why it was the
-// one that went on saying "on" in a chat that had just been switched off.
-//
-// The last two are never on screen together: the Extras button is hidden while
-// the floating button is on, because the floating button is that same switch.
-// So this runs twice, once with each of them, and reads whichever is there.
+// The panel row, the floating button and the Extras entry (registered again to
+// change its label). The last two are never shown together, so it runs twice.
 console.log("\nthe per-chat switch reaches every indicator");
 for (const withButton of [true, false]) {
   const page = await browser.newPage();
@@ -16513,11 +16092,6 @@ console.log("\nreopening the panel after asking for a prompt");
 }
 
 // ---- the prompt viewer ----
-// Lumiverse's own Prompt Breakdown lists what a chat is built from, which is a
-// different question from what actually went to the model after every extension
-// has had its turn. The interceptor is the one place that sees the second one,
-// so the panel shows it. Off unless asked for: a whole prompt crosses the
-// bridge on every reply, and it is the text of someone's chat.
 console.log("\nprompt viewer");
 {
   const page = await browser.newPage();
@@ -16707,9 +16281,7 @@ console.log("\nprompt viewer");
 }
 
 // ---- no price rows, and a reply is never sent for counting ----
-// The two price boxes are gone. A price saved by an older version is dropped,
-// and no reply goes to the backend to be counted, with the Prompt tab open or
-// not.
+// A price saved by an older version is dropped.
 {
   // The rows were shown with the on-screen panel on, so it is on here.
   const { out: rows, errors: rowErrors } = await inPanel(browser, { settings: { liveLog: true } }, (page) =>
@@ -16772,11 +16344,6 @@ console.log("\nprompt viewer");
 }
 
 // ---- taking a note back is scoped to the chat it was armed for ----
-// Taking a note back was first written as a single flag, which said a note was
-// waiting but not which chat it was waiting on. Canceling a retry in one chat
-// then took back a note armed for a different one, and that chat's next retry
-// went out bare with nothing to say why. Two chats in flight at once is the
-// only way to see it, so nothing else here would have caught it.
 console.log("\ntaking a note back");
 {
   const page = await browser.newPage();
@@ -16901,12 +16468,9 @@ console.log("\nbutton edges");
 }
 
 // ---- adding and removing notes ----
-// A note can answer the one before it, so the list needs a way to grow and
-// shrink. Ten is the ceiling and one is the floor: removing the last note would
-// leave nothing to type into.
+// One to ten notes.
 // ---- a description opens over the setting it describes ----
-// Every description opens above its row, the same as Auto Refine's. Only a row
-// near the top of the screen, with no room for it above, has it below instead.
+// It opens above its row, or below only with no room above.
 console.log("\nhint placement");
 {
   // A short viewport with a scrolling panel, so a row can be placed where its
@@ -16916,15 +16480,9 @@ console.log("\nhint placement");
   const want = longestHintKey();
   // The long one, on a viewport too short to fit it under the row.
   {
-    // A long description on a row of ordinary height. Naming the row here goes
-    // stale as soon as that row moves behind a switch or its description is
-    // shortened, so the longest one is worked out from the schema instead.
-    // Rows behind a switch are skipped, since they are not on screen by
-    // default.
-    //
-    // The row is moved to 100px from the top of a 200px screen. That leaves
-    // about 80px over it and less under it, which is less than any description
-    // of three lines or more needs, so it opens above and the cap fires.
+    // The longest description is found from the schema, skipping rows behind
+    // switches. The row is put 100px down a 200px screen, so it opens above and
+    // is capped.
     const { out, errors } = await inPanel(
       browser, { css: PANEL, viewport: { width: 393, height: 200 }, settings: { refusalNote: true } },
       async (page) => page.evaluate(async (want) => {
@@ -17406,12 +16964,8 @@ console.log("\ndependent rows");
       await frame();
       const hiddenAfterClearing = shown("refusalNotePlacement");
 
-      // A whole section can hang off a switch too. Turning off the accidental
-      // refusal option leaves nothing under refusal settings that does anything,
-      // so the heading goes with the rows.
-      //
-      // Measured by whether things are actually rendered rather than by their
-      // own display, because the section hides them from above.
+      // A section hanging off a switch loses its heading too, measured by what
+      // renders since the section hides rows from above.
       const rendered = (el) => !!el && el.getClientRects().length > 0;
       const tuningHead = () => [...document.querySelectorAll('[role="button"]')]
         .find((h) => /refusal settings/i.test(h.textContent || ""));
@@ -17545,11 +17099,7 @@ console.log("\nthe rows for a cut-off reply");
 }
 
 // ---- the lines that only appear once something happens ----
-// The panel-wide contrast sweep runs once, at build. Looking only at elements
-// painting text right then skips every status line in the panel, since they are
-// all empty at that moment and fill in later. On a light page whose theme
-// variables are all dark they come out white on white: the search count, the
-// reset note, and the line confirming a save.
+// Status lines empty at build are missed by the one-time contrast sweep.
 console.log("\nlines that fill in later");
 {
   for (const [themeName, themeCss] of [["dark", ""], ["light", LIGHT], ["dark variables on a light page", LIGHT_PAGE]]) {
@@ -17868,11 +17418,7 @@ console.log("\nmaster switch off");
 }
 
 // ---- hiding a row is only hiding it ----
-// Nothing about a switch being off may cost someone what they typed or what a
-// section had open. Hiding is meant to be about what is on screen and nothing
-// else. A backup needs no check here: buildExport reads the settings and never
-// the panel, and the round trip above already covers a hidden row, since
-// refusalNotes is hidden by default and still has to appear in the file.
+// Typed values and open sections are kept.
 console.log("\nhiding keeps everything");
 {
   const { out, errors } = await inPanel(browser, {}, async (page) =>
@@ -17993,11 +17539,7 @@ console.log("\nnote list");
 }
 
 // ---- adding a note does not raise the keyboard on a phone ----
-// Focusing the new note is what someone with a keyboard wants and what someone
-// on a phone does not: it raises the on-screen keyboard, which covers the panel
-// and the note just added. So it turns on what pressed the button rather than
-// on what kind of device it is, which is the only thing that gets a tablet with
-// a keyboard right.
+// It depends on what pressed the button, not the device type.
 console.log("\nadding a note");
 {
   const { out, errors } = await inPanel(browser, { settings: { refusalNote: true } }, async (page) =>
@@ -18061,11 +17603,8 @@ console.log("\nadding a note");
 }
 
 // ---- a surface is measured by what it paints ----
-// The floating panels build an opaque surface by painting a solid color and
-// laying the theme's tint over it as a gradient. background-color reports only
-// the color underneath. On a theme that leaves the solid one unset, the
-// popover painted near-white, measured as the dark fallback beneath, and had
-// its text repainted white to suit, which made it disappear.
+// A gradient tint over a solid color: background-color alone reports only what
+// is underneath.
 console.log("\npainted surfaces");
 {
   // Every surface below declares a dark background-color and lays the theme's
@@ -18165,12 +17704,8 @@ console.log("\npainted surfaces");
 }
 
 // ---- resetting one part leaves the others alone ----
-// The picker exists because all or nothing is the wrong shape: putting the
-// button selectors back is the case that comes up, and doing it should not cost
-// the refusal phrases. What is worth holding down is the promise
-// it makes on screen: what you do not tick is not touched.
-// The backend holds a copy of the replaced reply for the account, so a page
-// that was reloaded asks for it and shows it again.
+// Also: the replaced reply comes back after a reload, since the backend holds a
+// copy for the account.
 console.log("\nthe replaced reply comes back after a reload");
 for (const size of [
   { name: "phone", viewport: { width: 412, height: 860 }, touch: true },
@@ -18341,14 +17876,9 @@ for (const [label, viewport, touch, boxH] of [
   }
 }
 
-// Lumiverse works out its window's height from the screen height divided by
-// UI Scale, so the height can have a fraction in it. A height read as a whole
-// number can then be up to half a pixel taller than the space, and settings
-// fitted to that overflow the window by less than a pixel. That is still
-// enough for the window to scroll, with a long second scroll bar of its own,
-// and its scroll height and height still read as equal whole numbers. So the
-// check is whether the window can be scrolled at all. The window is built the
-// way Lumiverse builds it, under a zoomed body.
+// With UI Scale the window height has a fraction, and overflow under a pixel
+// still scrolls with equal whole-number heights, so check whether it can scroll
+// at all.
 console.log("\nthe host's window cannot scroll at any UI Scale");
 // Every step Lumiverse offers, 50% to 150%. Before the spare pixel, 115%,
 // 140%, 145% and 150% each scrolled on at least one of these screens.
@@ -18630,9 +18160,8 @@ for (const [label, viewport, touch] of [
 }
 
 console.log("\npicking a set never shows the line saying the notes changed");
-// The line says the notes no longer match the set the picker names. Picking
-// a set puts its notes in, so they match from the start, and the line must
-// not show, not even for a few frames while the set goes in.
+// Picking a set must not show the "no longer match" line, even for a few
+// frames.
 for (const [label, viewport, touch] of [["phone", { width: 390, height: 844 }, true], ["laptop", { width: 1280, height: 900 }, false]]) {
   const { out, errors } = await inPanel(browser, { viewport, touch, settings: { retryOnRefusal: true, refusalNote: true } }, (page) =>
     page.evaluate(async () => {
@@ -19181,14 +18710,9 @@ console.log("\nreset urgency");
 // ---- nothing is left behind ----
 console.log("\na section that hangs off a switch opens and closes smoothly");
 {
-  // Refusal settings is a whole section that hangs off It looks like an
-  // accidental refusal. The settings scroll in a box, which may shrink a flex
-  // item with its overflow hidden to nothing, so the section is measured by
-  // where the next section sits on every frame. With a pattern on, each
-  // section has its own padding and edge, which open and close with it.
-  // Measured at each zoom, since Lumiverse's UI Scale is a zoom.
-  // A tall window, so the pop-up has room to show the section where it
-  // opens. A part out of sight is not moved, since nobody sees it move.
+  // A whole section hangs off a switch and may be shrunk to nothing by the
+  // scroll box, so it is measured by the next section's position each frame, at
+  // each zoom. A tall window keeps it in sight.
   for (const [label, viewport, touch] of [["phone", { width: 390, height: 1400 }, true], ["laptop", { width: 1280, height: 1400 }, false]]) {
     for (const [pattern, zoom] of [["", 1], ["hearts", 1], ["hearts", 0.9], ["", 1.25], ["hearts", 0.85]]) {
       const { out, errors } = await inPanel(browser, { viewport, touch, css: zoom === 1 ? "" : "html{zoom:" + zoom + "}", settings: { panelPattern: pattern, retryOnRefusal: false } }, async (page) =>
@@ -19749,8 +19273,7 @@ console.log("\nan import that replaces the preset in use");
 }
 
 // ---- the Prompt tab has no cost line ----
-// The cost line is gone. A price saved by an older version draws nothing, and
-// the token count stays.
+// A price saved by an older version draws nothing.
 console.log("\nthe prompt tab has no cost line");
 {
   const { out, errors } = await inPanel(
@@ -19933,13 +19456,8 @@ console.log("\nteardown");
 
 
 // ---- the panel built again in place, which is what Update does ----
-// Updating the extension tears the panel down and sets it up again with no
-// reload, and the backend restarts under it. The panel comes back holding no
-// chat, and the two things it can ask both mislead it at that moment: the
-// backend answers "which chat is open" with the account's most recent chat,
-// which on the home screen is the one you were in before the update, and a
-// backend still starting up answers "nobody is in a chat" while you are plainly
-// sitting in one.
+// No chat is known, and the backend may answer with the last chat or, while
+// starting, with none.
 console.log("\nrebuilt in place");
 {
   const page = await browser.newPage();
@@ -20311,12 +19829,8 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 900 }, t
 
 console.log("\na note set that comes with it cannot be typed into");
 {
-  // The same rule Auto Refine keeps for its built-in prompts. A set that comes
-  // with the extension cannot be written over, so editing its notes would be
-  // typing into something the panel is about to refuse to save.
-  //
-  // A fresh install is not in this state: the picker starts on nothing, so
-  // somebody who has never opened the list can type into every note.
+  // A built-in set cannot be edited. A fresh install picks nothing, so every
+  // note can be typed in.
   const openNotes = (page) =>
     page.evaluate(async () => {
       for (const b of [...document.querySelectorAll("#modal [aria-expanded]")]) {
@@ -20386,12 +19900,8 @@ console.log("\na note set that comes with it cannot be typed into");
 
 console.log("\na note in a built-in note set does not light up when tapped");
 {
-  // A note in a set that comes with the extension cannot be typed into, so a
-  // tapped one takes no glow and no hover mark. A note of your own still
-  // does. Read from what is drawn, at a phone width and a laptop width.
-  // Pixels that visibly differ. Two shots of an unchanged box are not always
-  // the same bytes, and a text cursor is a few pixels, while a glow around
-  // the border changes hundreds.
+  // A built-in note takes no glow or hover mark. Compares visibly differing
+  // pixels, since a cursor is a few and a glow hundreds.
   const changed = (a, b) => {
     const x = decodePixels(a), y = decodePixels(b);
     if (!x || !y || x.length !== y.length) return Infinity;
@@ -20532,14 +20042,8 @@ console.log("\na note set that comes with it cannot be added to or taken from");
 
 console.log("\nwhen the notes stop matching the set named in the picker");
 {
-  // Loading a set puts its name in the picker and nothing cleared it, so
-  // changing a note afterward left the picker naming a set the panel no longer
-  // held.
-  //
-  // A set that comes with the extension cannot be typed in, but the notes
-  // can still change while its name is in the picker, such as by an import.
-  // The check changes one by script to stand for that. The panel has to say
-  // the notes no longer match the set it names.
+  // Notes changed while a set is named, such as by an import (staged by
+  // script), must show that they no longer match.
   const openNotes = (page) =>
     page.evaluate(async () => {
       for (const b of [...document.querySelectorAll("#modal [aria-expanded]")]) {
@@ -20979,13 +20483,8 @@ for (const viewport of [{ width: 390, height: 780 }, { width: 1280, height: 800 
   check(where + ": no console errors", errors.length === 0, errors);
 }
 
-// A busy phone. Chrome moves an opacity on a drawing thread of its own,
-// which goes on while the page is busy, and a height only while the page is
-// free. A fade left to Chrome ran ahead of the height: the words were gone
-// while the box stood full height, and the box then shut in a rush. Read from
-// the frames Chrome draws, with the page held busy for 300ms just after the
-// press: the words must not be mostly faded while the space has hardly moved.
-// An open needs no check, since the box clips its words while it opens.
+// Chrome animates opacity off the main thread but height on it, so on a busy
+// page (held 300ms) the fade must not run ahead of the height.
 console.log("\nthe words fade with the height, even on a busy page");
 {
   const css = "[data-probe-in] *{background:#ff00ff!important;color:#ff00ff!important;border-color:#ff00ff!important}" +
@@ -21377,15 +20876,9 @@ console.log("\nthe settings on a phone and under a mouse");
   check("no console errors", phone.errors.length + mouse.errors.length === 0, phone.errors.concat(mouse.errors));
 }
 
-// Picking a pattern puts each section of the settings on a box with padding
-// and an edge, and None takes them off. That changes the height of every
-// section, so it moves over several frames, the same as a row that opens,
-// and it lands with no step at the end.
-//
-// The padding also changes the width the text has, so lines can unwrap
-// partway through, and on a narrow screen several do so in the same frame.
-// That is part of the movement. What is checked is how it lands: the last
-// change is small, or no bigger than the ones just before it.
+// Picking a pattern or None moves section heights over several frames. Lines
+// may unwrap partway, so only the landing is checked: the last change is no
+// bigger than those before.
 console.log("\nthe boxes under a pattern grow and shrink with no step");
 {
   const landingStep = (tops) => {
@@ -21486,12 +20979,7 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 900 }, t
   check(label + ": no console errors", run.errors.length === 0, run.errors);
 }
 
-// A tab can miss the event that ends a reply. The wait for the reply then runs
-// out, and before the reply is called stuck or stalled the backend is asked
-// how it ended. An error is retried as an error, one that will not fix itself
-// is not retried, and a reply that was stopped or that finished is left
-// alone. With no answer, or an ending the backend did not hear, it is stuck
-// as before.
+// A missed ending is asked for before a reply is called stuck or stalled.
 console.log("\nan ending this tab did not hear is asked for before a reply is called stuck");
 {
   const errors = [];
@@ -21668,15 +21156,9 @@ console.log("\na reply you stopped is not retried as an error");
   check("no console errors", errors.length === 0, errors);
 }
 
-// A description sits next to the row its "?" belongs to, found as the
-// nearest [data-ar-row]. A row built inside another row's element would make
-// the "?" find the outer row, and the description would open above that whole
-// block, far from the button. So every "?" in the settings finds a row that
-// holds no other "?". Rows under a switch are built either way, so they are
-// in the tree with the switch off.
-// Lumiverse takes a notification down after a few seconds, whether or not
-// anybody saw it. One that comes while the page is in the background waits
-// until the page is back.
+// Every "?" must have a nearest [data-ar-row] holding no other "?", or its
+// description opens over the wrong block.
+// Also: a notification that comes while the page is away waits for it.
 console.log("\na notification that comes while the page is away waits for it");
 {
   const page = await browser.newPage();
@@ -21867,12 +21349,8 @@ console.log("\nevery description belongs to its own row");
 }
 
 // ---- glass effects ----
-// Lumiverse puts data-glass on the page's root while its Glass effects switch
-// is on, and data-liquid-glass as well with Liquid glass. Its own pop-ups then
-// stay solid with a larger shadow and a blurred shade (Glass effects), or turn
-// see-through with a blur (Liquid glass). Ours follow, read from what is drawn
-// over a page of one strong color: a spot in the padding of the settings
-// window Lumiverse builds, the "?" description and the reset picker.
+// With data-glass (and data-liquid-glass) on the root, our pop-ups follow
+// Lumiverse's: solid with a shade, or see-through with blur.
 console.log("\nwith glass effects on, pop-ups follow how Lumiverse draws its own");
 {
   const PAGE = [20, 110, 230];

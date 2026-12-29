@@ -1,10 +1,6 @@
-// With When a reply is cut off set to Continue it, a reply cut off in its text
-// is continued, and one cut off in its thinking, or with no reply text after
-// its thinking, is retried from the start. A continue of the thinking would
-// only add to the thinking.
-//
-// These drive the same path the end of a reply takes: replyProblem says what
-// is wrong, and continueVerdict says what a cut-off reply gets.
+// With Continue it, a reply cut off in its text is continued; one cut off in
+// its thinking, or with no text after it, is retried. Drives replyProblem and
+// continueVerdict.
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { __testing } from "../src/frontend";

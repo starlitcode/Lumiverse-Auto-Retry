@@ -1,9 +1,5 @@
-// The two modules talk over a message bridge of plain strings, which nothing
-// type-checks. A handler for a message nobody sends compiles, passes every
-// test, and sits there forever looking load-bearing: that is exactly what
-// `set_replace_rules` was, and it dragged a storage file and a startup read
-// along with it. A message sent to nobody is the worse half of the same fault,
-// because it silently does nothing at runtime.
+// The message bridge is untyped strings, so check for handlers nobody sends to
+// and messages nobody handles.
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 
@@ -14,13 +10,7 @@ const uniq = (a: string[]) => [...new Set(a)].sort();
 const matches = (src: string, re: RegExp) =>
   uniq([...src.matchAll(re)].map((m) => m[1]));
 
-// What each side sends, and what each side answers to.
-//
-// Most sends call sendToBackend with the message written out on the spot. The
-// swap requests go through sendSwapRequest instead, which wraps the same call
-// so it can arm a timeout, so that name is read here too. A wrapper this does
-// not know about would hide whatever it sends, which the last test in this
-// block is there to catch.
+// Sends use sendToBackend or sendSwapRequest, so both names are read.
 const frontSends = matches(FRONT, /(?:sendToBackend|sendSwapRequest)\(\{\s*type:\s*"([a-z_]+)"/g);
 const backHandles = matches(BACK, /payload\.type === '([a-z_]+)'/g);
 const backSends = matches(BACK, /replyTo\([^,]+,\s*\{\s*type:\s*'([a-z_]+)'/g);

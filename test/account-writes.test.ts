@@ -1,10 +1,5 @@
-// The order saves reach the account in, driven through the file Lumiverse loads.
-//
-// Two saves close together, written at once, can finish the older one last.
-// That older copy is then the one every browser loads. Each account's saves
-// are written one after another, in the order they were sent.
-//
-// Run with: bun test
+// An account's saves are written one after another, so an older save cannot
+// finish last.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";

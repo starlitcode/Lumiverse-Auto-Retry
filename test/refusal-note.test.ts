@@ -1,12 +1,5 @@
-// The note sent with a refusal retry, driven through the file Lumiverse loads.
-//
-// This is the only thing in the extension that changes what the model is asked.
-// Everything else re-sends a request exactly as it was, so the guarantees here
-// are worth holding down: it goes out on a retry and never on something the
-// user typed, it goes to one chat, it is used once, and a fault in it costs
-// nobody their generation.
-//
-// Run with: bun test
+// The refusal note goes on a retry only, never on typed input, to one chat,
+// once, and a fault in it loses no generation.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -87,12 +80,9 @@ describe("when the note goes out", () => {
     expect(roles(out).join("|")).toContain("system:This was refused by mistake.");
   });
 
-  // The bug this holds down: most builds report every generation as "normal",
-  // regenerates included. Requiring the host to call it a regenerate meant the
-  // note was armed, the retry ran without it, and the only trace was a line in
-  // the log. What keeps the note off a message the user typed is the arm being
-  // scoped to one chat, used once, expired, and taken back by the frontend when
-  // the retry click it was armed for never started anything.
+  // Most builds report regenerates as "normal", so the note must not require
+  // "regenerate". Scoping, single use, expiry and take-back keep it off typed
+  // messages.
   test("a build that calls every generation \"normal\" still gets the note", async () => {
     const h = boot();
     await h.arm();

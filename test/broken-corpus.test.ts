@@ -1,13 +1,5 @@
-// Broken replies of the kinds a model writes when it falls apart, against
-// replies a character writes on purpose that look close to them.
-//
-// Each check has a list it must catch and a list it must leave alone. A reply
-// re-rolled by mistake costs the reader the reply they were reading, so the
-// second list matters as much as the first.
-//
-// Every example is made up for this file.
-//
-// Run with: bun test
+// Broken replies a model writes, against deliberate replies that look close.
+// Each check has a must-catch and a must-leave list, all made up.
 
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";

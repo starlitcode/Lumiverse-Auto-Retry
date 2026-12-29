@@ -51,9 +51,13 @@ shown in Lumiverse.
 
 ## Comments and hints
 
-- Comments describe the code as it is and why. They are not change notes.
-- No announcements in comments. A comment never says what is new or what
-  something used to do.
+- Most code needs no comment. Write one only for what the code cannot show: why
+  a number or an order is what it is, a browser or Lumiverse quirk, a trap in a
+  pattern, or what saved data from an older version needs.
+- One sentence, two at most. A header or a data format gets six lines at most.
+- Never the story behind it: what changed, what it did before, who reported it.
+  Git and the changelog hold that. `test/comments.test.ts` checks this and
+  that no file holds an em dash.
 - A hint under a field is one line, two at most. Detail goes in `docs/`.
 - Keep the panel and GitHub pages organized: short sections with headings, and
   detail in `docs/` rather than in the README.

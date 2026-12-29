@@ -1,10 +1,5 @@
-// Some settings do nothing while a switch is off, and the panel hides those
-// rows so what is on screen is what is in use. The wiring is a key written out
-// as a string, which nothing else checks: a typo, or a rename of the switch it
-// points at, would leave a row hidden forever with no error anywhere.
-//
-// These read the source rather than the built panel, because the fault they
-// are looking for is a name that does not match, not a behavior.
+// Rows hidden by a switch are wired by key strings, so check the source for
+// names that do not match.
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 
@@ -143,15 +138,8 @@ describe("a row that hangs off a switch", () => {
   });
 
   test("a row hanging off a hidden switch names that switch's switches too", () => {
-    // A chain is only safe when the child cannot outlive its parent. If a row
-    // hangs off a switch that is itself hidden, and the row does not also
-    // require whatever hides that switch, there is a state where the row is on
-    // screen describing a switch that is not: how long to wait, with nothing
-    // above it saying what is being waited for.
-    //
-    // Requiring the parent's switches as well closes that, which is what
-    // needsAll is for. Banning chains outright would too, and would also ban
-    // the honest ones.
+    // A row under a switch that can itself be hidden must also require what
+    // hides it (needsAll).
     const required = new Map<string, Set<string>>();
     for (const d of deps) {
       const s = required.get(d.key) || new Set<string>();
@@ -213,13 +201,8 @@ describe("settings saved before a switch existed keep working", () => {
   });
 });
 
-// A number box is not an off switch.
-//
-// Several of these settings would stop the extension doing its job if they
-// could reach zero, and doing it that way is silent: the master switch and the
-// per-chat switch both put a line on screen saying they are the reason, and a
-// number set to zero says nothing at all. The extension would sit there
-// lit up and watching, and never retry anything.
+// A number setting must not be able to reach a value that silently disables the
+// extension.
 describe("a setting cannot be used as a hidden off switch", () => {
   const fields = () => {
     const out: Array<{ key: string; min: string | null }> = [];

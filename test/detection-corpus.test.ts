@@ -1,13 +1,5 @@
-// Detection, against replies written the way a card actually writes them.
-//
-// The other detection checks are shaped one per branch, which is what you want
-// while writing a branch and not what you want afterward: a reply is not one
-// shape, it is dialogue and an action run and a stat line and a code block all
-// at once, and the ways this goes wrong are the ways those interact. A false
-// positive here costs a reader the reply they were reading and a call to get a
-// different one, so the finished list is the half that matters most.
-//
-// Run with: bun test
+// Detection against replies shaped like real cards, with dialogue, action, stat
+// lines and code together.
 
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";
@@ -51,7 +43,7 @@ const finished: Array<[string, string]> = [
   ["ending on an exclamation", '"Go!" she shouted, and for once in his life he actually went.'],
   ["ending on an ellipsis", "She waited. Nothing came, and after a while she stopped waiting..."],
   ["ending on a dash", 'He started to answer. "It is not that simple, it is-"'],
-  ["an em dash mid-line", "He started to speak—then thought better of it and said nothing."],
+  ["an em dash mid-line", "He started to speak\u2014then thought better of it and said nothing."],
   ["a possessive plural", "The guards' orders were clear enough. Nobody went past the gate."],
   ["a number range", "It was 10-15 miles, she guessed, and most of it uphill in the dark."],
   ["a semicolon", "She waited; he did not come; eventually she went home in the rain."],
@@ -293,7 +285,7 @@ const otherLanguageScenes: string[] = [
   "« Je ne peux pas t'aider ce soir », dit Margaux en rangeant les verres.",
   "„Ich kann dir heute nicht helfen“, sagte Jorinde und band das Pferd los.",
   "Mi dispiace, non posso restare, disse Bettina, e prese il cappotto.",
-  "«Я не могу помочь тебе с этим», — сказала Вера и отвернулась к окну.",
+  "«Я не могу помочь тебе с этим», \u2014 сказала Вера и отвернулась к окну.",
   "「AIとして、それはできない」とロボットのテオは言い、扉を閉めた。",
   "米拉摇了摇头：“我不能帮你搬这个箱子。”说完她就走了。",
   "\"이 요청은 도와드릴 수 없어요.\" 하나가 웃으며 말하고 창문을 닫았다.",

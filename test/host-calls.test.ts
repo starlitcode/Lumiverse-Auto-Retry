@@ -1,11 +1,5 @@
-// Every call into Lumiverse, and whether it survives Lumiverse being different.
-//
-// Nothing here runs against the real host. The checks drive a stub, and a stub
-// is a copy of what the host was understood to do at the time it was written.
-// So the thing worth holding the code to is not "the stub matches" but "an
-// unguarded call does not exist": a Lumiverse that renames a method, drops one,
-// or hands back a shape nobody expected should cost one feature rather than
-// taking the extension down with it.
+// Every call into Lumiverse must be guarded, so a renamed or changed method
+// costs one feature, not the extension.
 import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

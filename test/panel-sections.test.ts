@@ -1,9 +1,5 @@
-// How the settings panel is divided up. A section's heading, whether it starts
-// shut, and anything hand-built underneath it are three separate fields rather
-// than one thing derived from the title text. Deriving them means the word
-// "Advanced" in a heading decides whether a section collapses, and a rename can
-// stop the refusal tester or the preset bar being built at all. Separate fields
-// can drift apart instead, so these read the schema and check they agree.
+// A section's heading, collapsed state and hand-built content are separate
+// fields, so check they agree.
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 
@@ -53,13 +49,7 @@ describe("the sections of the settings panel", () => {
   });
 
   test("no section is a wall of rows with nothing breaking it up", () => {
-    // A long unbroken list is the thing that makes a settings panel read as
-    // messy: everything looks equally important and nothing says which rows
-    // belong together. The runs mechanism is the answer and it is already used,
-    // so this is only here to stop a section drifting back past the point where
-    // it needed one. Counted as rows in a row without a heading between them,
-    // since a section can be long and still be easy to read once it is
-    // grouped. Eight is the longest stretch anything has now.
+    // The longest run of rows without a heading.
     const MOST = 8;
     const bad: string[] = [];
     const seen: number[] = [];
@@ -92,17 +82,9 @@ describe("the sections of the settings panel", () => {
   });
 
   test("the sections that start shut are named, not guessed at", () => {
-    // A flag rather than a title starting with "Advanced", which would make the
-    // name decide the behavior and label things that are not advanced. Saving
-    // settings to a file and building a bug report are ordinary. They start
-    // shut because nothing in them is needed to use the extension, which is a
-    // different claim, and the caret is the one making it. Listed here so
-    // adding a section to that set has to be decided, not drifted into.
-    //
-    // "How it retries" is a long section of timing nobody usually changes, so
-    // it looks like the next candidate. It is not one: the choice between a
-    // reroll and a regenerate lives in it, that choice decides whether a retry
-    // keeps the reply it replaces, and the check below holds it on screen.
+    // Which sections start shut is listed here so adding one is deliberate.
+    // "How it retries" must stay open, since the reroll or regenerate choice
+    // lives in it.
     const shut = secs.filter((s) => /\n\s*collapsed: true,/.test(s.body)).map((s) => s.title);
     expect(shut).toEqual([
       "Refusal settings",

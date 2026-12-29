@@ -1,13 +1,5 @@
-// The names on the import, export and reset tick boxes.
-//
-// Each one is a promise about what moves when it is ticked, and the settings
-// behind it are a list that grows. A label that stops matching its list is not
-// a wording problem: it is somebody ticking a part to back up one thing and
-// carrying another without knowing, or leaving a part unticked because its name
-// did not sound like it covered what they wanted.
-//
-// So these are written the same way round every time: if a part carries this
-// kind of setting, its name has to say so.
+// A part's name on the import, export and reset boxes must cover every kind of
+// setting it carries.
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 

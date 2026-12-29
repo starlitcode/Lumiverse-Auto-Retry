@@ -1,14 +1,6 @@
-// Several tries at once, driven through the file Lumiverse actually loads.
-//
-// The backend half sends the prompt several times and adds the reply the panel
-// picks as a new reroll, or as a new reply when the failed turn saved none.
-// The promises worth holding down: a prompt is only kept for somebody who
-// switched the setting on, and only theirs; the refusal note goes in only when
-// one is armed for the try; a reply never lands on a message that changed
-// while the tries were out; a group chat gets no reply it cannot name the
-// writer of; and Stop stops every call.
-//
-// Run with: bun test
+// Several tries at once through the built file: the prompt is kept only for who
+// switched it on, the note goes only when armed, a reply never lands on a
+// changed message, group replies need a writer, and Stop stops every call.
 
 import { expect, test, describe } from "bun:test";
 import { readFileSync } from "node:fs";

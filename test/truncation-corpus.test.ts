@@ -1,16 +1,6 @@
-// Two corpora of whole replies, run through the real cut-off check.
-//
-// One is finished replies, which it must never call cut off. One is replies
-// that really were cut, which it must still catch. They share one file for a
-// reason: every fix on the first side loosens a check, and the cost of
-// loosening one too far is a cut reply passing as complete, which is the whole
-// point of the second side.
-//
-// Reported as a reply that looked complete being thrown away, with no copy of
-// the reply kept. There was nothing to reproduce from, so the check was turned
-// on the shapes a model actually writes instead, and four of them were being
-// read as cut: a height written 6'2", a measurement in inches, multiplication
-// written 2*3, and a reply that ends on a bullet list.
+// Finished replies must never read as cut and cut ones must be caught,
+// together, since each loosening risks the other. Includes 6'2", inches, 2*3
+// and a closing bullet list.
 import { expect, test, describe } from "bun:test";
 import { __testing } from "../src/frontend";
 const { looksTruncated } = __testing as any;
@@ -129,7 +119,7 @@ const FINISHED: Array<[string, string]> = [
   // A letter or a note, ending on a sign-off with no punctuation of its own.
   ["letter signed with love", "I will be home before the frost comes, and I will bring the seeds you asked for.\n\nLove,\nTamsin"],
   ["letter signed yours always", "Keep the lamp lit on the east window so I can find the house.\n\nYours always,\nOdo"],
-  ["note signed with a dash", "The key is under the blue pot. Do not let the goat in.\n— Ruth"],
+  ["note signed with a dash", "The key is under the blue pot. Do not let the goat in.\n\u2014 Ruth"],
   ["note signed with a rank and name", "Report to the lower dock at first bell. Bring the charts.\n- Captain Ferro"],
   ["note ending on xoxo", "See you at the fair tomorrow, and wear the green scarf!\n\nxoxo"],
   // A tracker in a tag a preset made up, closed, with one quote mark or
@@ -202,9 +192,9 @@ const CUT: Array<[string, string]> = [
   // Close to a sign-off, and still cut off.
   ["sign-off after a cut sentence", "I will be home before the frost comes, and I will bring the\n\nLove,\nTamsin"],
   ["a short line after a comma line that is not a closing", "He paused,\nthen"],
-  ["a dash line that is dialogue", "She turned at the door.\n— Where are you"],
+  ["a dash line that is dialogue", "She turned at the door.\n\u2014 Where are you"],
   ["a closing with too many words after it", "Keep the lamp lit.\n\nYours always,\nOdo and the rest of the crew who"],
-  ["a dash name after a cut sentence", "The key is under the blue pot and the\n— Ruth"],
+  ["a dash name after a cut sentence", "The key is under the blue pot and the\n\u2014 Ruth"],
   // Close to a closed tracker, and still cut: the open quote is in the story.
   ["dialogue left open before a closed tracker", 'Ivo shut the ledger. "Tomorrow we take the\n\n<ledger>\nMood: tired\n</ledger>'],
 ];
