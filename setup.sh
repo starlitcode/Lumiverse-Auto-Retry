@@ -94,7 +94,15 @@ if [ ! -d "$lumi/.git" ]; then
     warn "could not clone the Lumiverse source to $lumi; checks against the host's code will need it cloned by hand"
   fi
 else
-  git -C "$lumi" pull -q --ff-only 2>/dev/null && note "Lumiverse source: updated in $lumi" || note "Lumiverse source: $lumi (not updated)"
+  # A clone made by something else can be on main. --detach moves no branch in it.
+  depth=""
+  git -C "$lumi" rev-parse -q --verify refs/remotes/origin/staging >/dev/null || depth="--depth=1"
+  if git -C "$lumi" fetch -q $depth origin +refs/heads/staging:refs/remotes/origin/staging 2>/dev/null &&
+     git -C "$lumi" checkout -q --detach origin/staging 2>/dev/null; then
+    note "Lumiverse source: staging, updated in $lumi"
+  else
+    warn "$lumi could not be moved to the newest staging, so it may be old or on another branch"
+  fi
 fi
 
 # The hooks stop a commit that holds something personal.
