@@ -15,6 +15,7 @@ Read this when asked to double check, and before a push to `stable`.
 - A double check covers more than the code just changed. It also covers the
   places that are easy to miss:
   - `setup.sh` and the workflow in `.github`.
+  - `bun scripts/personal.ts --all`, and a read of the change for private names.
   - `SECURITY.md` and `docs/privacy.md`, against the permissions in
     `spindle.json`.
   - Every link and anchor in the docs.

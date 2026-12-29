@@ -5,6 +5,10 @@ node_modules/
 .env
 .env.*
 
+# private notes for Claude Code, which stay on this machine
+CLAUDE.local.md
+.claude/settings.local.json
+
 # logs and caches
 *.log
 .cache/

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stops a commit that holds something personal. setup.sh turns this on.
+exec bun scripts/personal.ts --staged

@@ -125,6 +125,12 @@ else
   git -C "$lumi" pull -q --ff-only 2>/dev/null && note "Lumiverse source: updated in $lumi" || note "Lumiverse source: $lumi (not updated)"
 fi
 
+# The hooks in .githooks stop a commit that holds something personal, since
+# this repository is public and GitHub keeps every old version.
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  git config core.hooksPath .githooks && note "Privacy check: runs before every commit"
+fi
+
 # Work happens on testing. A session can start on a branch of its own, and
 # the rules in CLAUDE.md say not to work there.
 if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then

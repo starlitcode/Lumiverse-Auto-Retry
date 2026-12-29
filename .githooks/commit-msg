@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# A commit message is public too, and it stays.
+exec bun scripts/personal.ts --message "$1"

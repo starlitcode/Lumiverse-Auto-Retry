@@ -48,8 +48,9 @@ in the skill. This file stays under 200 lines.
   owner asks for one. This holds even when a session names a branch to work
   on.
 - After a release, bring `stable` into `testing` with a merge. Never reset or
-  force-push `testing`. People install from it, and Lumiverse cannot update a
-  copy whose branch history was replaced.
+  force-push either branch unless the owner asks for it. Lumiverse updates an
+  installed copy with a fetch and a hard reset, so an install follows a
+  replaced history, but forks and open pull requests do not.
 - A release is dated the day the owner releases it to the public, which is the
   day the owner says it is announced. It is not dated by the day it goes to
   `stable`. Until the owner says it is announced, its date is the day it went
@@ -115,10 +116,17 @@ in the skill. This file stays under 200 lines.
 - Never add a filter, block or limit on what people can write about unless the
   owner asks for it. Say plainly when a change affects what is allowed, in the
   reply and in the docs. Code never does it out of sight.
-- Never reveal anything personal the owner shares: email addresses, locations,
-  IP addresses, chat conversations, persona names or character names. Not in
-  code, tests, docs, the changelog, commit messages, pull requests or replies,
-  and never say that any of these belong to the owner.
+- Never reveal anything personal the owner shares: health, a disability, age,
+  family, email addresses, locations, IP addresses, chat conversations, persona
+  names or character names. Not in code, tests, docs, the changelog, commit
+  messages, pull requests or replies, and never say that any of these belong to
+  the owner.
+- This repository is public, this file and `.claude/rules/` included, and GitHub
+  keeps every old version. A rule here says what to do, never why a person
+  needs it. Private notes go in `CLAUDE.local.md`, which is never committed.
+- `scripts/personal.ts` stops a commit that holds something personal. When it
+  stops one, take the detail out. Never go around it with `--no-verify`. It
+  cannot know a private name when it sees one, so read the whole change too.
 - Never mention anyone else's extension, in code, docs or anywhere else,
   unless the owner asks for it, as in the README credits. Never say that
   something was taken from another extension.
