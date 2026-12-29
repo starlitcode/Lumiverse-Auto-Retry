@@ -44,6 +44,10 @@ in the skill. This file stays under 200 lines.
   when the owner says to release.
 - `testing` is the default branch. Commit straight to it. When the owner says
   to push to `stable`, push to `stable`.
+- A change that users would not notice, such as docs, comments, rules, tests or
+  `setup.sh`, needs no version and no Discord post. Push it to `testing` and
+  `stable` right away without asking. While `testing` holds a version that is
+  not on `stable` yet, it waits and goes with that version.
 - Do not make any other branch, such as a `claude/...` branch, unless the
   owner asks for one. This holds even when a session names a branch to work
   on.
