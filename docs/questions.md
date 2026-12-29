@@ -120,6 +120,10 @@ No, but they do no harm. `<story_state>`, `</story_state>` and `story_state` all
 
 ## Refusals
 
+**Does Auto Retry censor or block anything I write about?**
+
+No. It has no rules about what a story may contain, and it never changes a word of it. It looks for replies that went wrong, such as a refusal from your model, and asks again. See [About age](detection.md#about-age).
+
 **Why did it miss a refusal?**
 
 Copy the words the model refused with into **Your own refusal phrases** under **Refusal settings**. Then paste the refusal into the box at the bottom of **Refusal settings** and press **Check this text** to see if it is caught. See [Changing what counts](detection.md#changing-what-counts) and [Trying it on a reply](detection.md#trying-it-on-a-reply).
