@@ -62,10 +62,10 @@ function longestHintKey() {
 // a 16px text box floor on phones.
 const HOST_CSS = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-img,picture,video,canvas,svg{display:block;max-width:100%;-webkit-user-select:none;user-select:none}
+img,picture,video,canvas,svg{display:block;max-width:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 input,button,textarea,select{font:inherit;color:inherit}
 @media screen and (max-width:600px){input,textarea,select{font-size:max(16px,1em)!important}}
-button,a,[role="button"]{-webkit-user-select:none;user-select:none}
+button,a,[role="button"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{cursor:pointer;border:none;background:none}
 a{color:inherit;text-decoration:none}
 ul,ol{list-style:none}
@@ -8851,6 +8851,306 @@ console.log("\npop-up goes away");
 }
 
 // ---- the countdown must not move its own Cancel button ----
+console.log("\nedits in the settings window stay when the account answers");
+{
+  const NOTES = JSON.stringify({ notes: [{ name: "Harbor set", values: { refusalNotePlacement: "after", refusalNotes: [{ text: "Keep going.", role: "user", fromTry: 1 }] } }] });
+  const { out, errors } = await inPanel(browser, {
+    settings: { toast: false },
+    seed: { "lv-auto-retry:presets:v1": NOTES, "lv-auto-retry:layout:v1": JSON.stringify({ tab: "replaced" }) },
+  }, (page) =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const real = Date.now.bind(Date);
+      let ahead = 0;
+      Date.now = () => real() + ahead;
+      const last = (type) => window.__sent.filter((m) => m.type === type).pop();
+      const answer = (settings) =>
+        window.__fromBackend({ type: "loaded_settings", requestId: last("load_settings").requestId, settings, failed: false });
+      // The tab comes back after a while, so it asks its account again.
+      const comeBack = () => {
+        ahead += 31000;
+        for (const state of ["hidden", "visible"]) {
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }
+      };
+      const box = (key) => document.querySelector('#modal [data-ar-row="' + key + '"] input');
+      const type = (key, v) => {
+        const b = box(key);
+        b.value = v;
+        for (const t of ["input", "change"]) b.dispatchEvent(new Event(t, { bubbles: true }));
+      };
+      const save = () => [...document.querySelectorAll("#modal button")].find((b) => b.textContent.trim() === "Save").click();
+
+      // The presets were deleted on another device.
+      window.__fromBackend({ type: "loaded_presets", requestId: last("load_presets").requestId, presets: { notes: [] } });
+      const sentBack = window.__sent.filter((m) => m.type === "save_presets").length;
+      const presetsHere = JSON.parse(localStorage.getItem("lv-auto-retry:presets:v1")).notes.length;
+
+      answer({ maxRetries: 4, minChars: 12 });
+      await wait(30);
+      type("maxRetries", "7");
+      comeBack();
+      answer({ maxRetries: 4, minChars: 12 });
+      await wait(30);
+      const same = box("maxRetries").value;
+      comeBack();
+      answer({ maxRetries: 4, minChars: 31 });
+      await wait(30);
+      const other = { mine: box("maxRetries").value, theirs: box("minChars").value };
+      save();
+      await wait(30);
+      const saved = (last("save_settings") || { settings: {} }).settings;
+      return { sentBack, presetsHere, same, other, saved: { maxRetries: saved.maxRetries, minChars: saved.minChars } };
+    }),
+  );
+  check("presets deleted on another device are not sent back up", out.sentBack === 0 && out.presetsHere === 0, out);
+  check("a number typed and not saved stays when the account answers the same", out.same === "7", out);
+  check("and stays when another setting changed on the account, which is shown", out.other.mine === "7" && out.other.theirs === "31", out);
+  check("Save then keeps both", out.saved.maxRetries === 7 && out.saved.minChars === 31, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+console.log("\nTake it is kept when the settings window is closed without Save");
+{
+  const { out, errors } = await inPanel(browser, { settings: { toast: false } }, (page) =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const last = (type) => window.__sent.filter((m) => m.type === type).pop();
+      window.__fromBackend({ type: "loaded_settings", requestId: last("load_settings").requestId, settings: { maxRetries: 4 }, failed: false });
+      await wait(60);
+      const take = document.querySelector('[data-ar-moveddefault="take"]');
+      if (!take) return { take: false };
+      take.click();
+      await wait(60);
+      window.__dismiss();
+      window.__acts["auto-retry-settings"].cb();
+      await wait(60);
+      return {
+        take: true,
+        saved: last("save_settings").settings.maxRetries,
+        reopened: document.querySelector('#modal [data-ar-row="maxRetries"] input').value,
+      };
+    }),
+  );
+  check("the new default is saved and still there", out.take && out.saved === 3 && out.reopened === "3", out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+console.log("\nthe panel opens on the tab it was left on");
+for (const tab of ["Stats", "Replaced"]) {
+  const { out, errors } = await inPanel(browser, {
+    settings: { liveLog: true, toast: false },
+    seed: { "lv-auto-retry:layout:v1": JSON.stringify({ tab: tab.toLowerCase() }) },
+  }, (page) =>
+    page.evaluate(() => [...document.querySelectorAll('#__lvRetryLog [role="tab"][aria-selected="true"]')].map((b) => b.textContent.trim())),
+  );
+  check("left on " + tab + ", it opens on " + tab, out.join() === tab, out);
+  check("no console errors", errors.length === 0, errors);
+}
+
+console.log("\nretries that are set, out or over");
+{
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stage(page, '<div id=modal></div><button title="Regenerate" data-testid="regenerate">Regenerate</button><button aria-label="Next swipe" data-testid="swipe">Next</button>');
+  await page.addStyleTag({ content: THEME });
+  await page.addScriptTag({ content: SOURCE, type: "module" });
+  await page.waitForFunction(() => !!window.__setup);
+  const out = await page.evaluate(async () => {
+    const h = {};
+    const acts = {};
+    const sent = [];
+    let backs = [];
+    let clicks = 0;
+    // The wait for a start after a press, made short.
+    const realSetTimeout = window.setTimeout;
+    let grace = 0;
+    window.setTimeout = (fn, ms, ...rest) => realSetTimeout(fn, ms === 15000 && grace ? grace : ms, ...rest);
+    // With asks on, a press opens Lumiverse's Regeneration Feedback box.
+    let asksFirst = false;
+    const answered = [];
+    for (const b of document.querySelectorAll("[data-testid]"))
+      b.addEventListener("click", () => {
+        clicks++;
+        if (!asksFirst) return;
+        const box = document.createElement("div");
+        box.setAttribute("role", "dialog");
+        box.setAttribute("data-component", "RegenFeedbackModal");
+        for (const name of ["Cancel", "Skip"]) {
+          const c = document.createElement("button");
+          c.textContent = name;
+          c.addEventListener("click", () => { answered.push(name); box.remove(); });
+          box.appendChild(c);
+        }
+        document.body.appendChild(box);
+      });
+    const off = [];
+    window.addEventListener("auto-retry:retry-off", (e) => off.push(e.detail.chatId));
+    window.__setup(
+      {
+        events: { on: (n, fn) => { h[n] = fn; return () => {}; } },
+        sendToBackend: (m) => sent.push(m),
+        onBackendMessage: (fn) => { backs.push(fn); return () => { backs = backs.filter((f) => f !== fn); }; },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: (o) => { const a = { onClick: (cb) => { a.cb = cb; return () => {}; }, destroy: () => {} }; acts[o.id] = a; return a; } },
+      },
+      { retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 10, jitter: false, maxRetries: 3, rateLimitDelayMs: 10,
+        toast: true, stuckTimeoutMs: 0, idleTimeoutMs: 0, pauseWhenFailing: false, waitFit: false,
+        tryAtOnce: true, tryAtOnceMax: 3, keepReplaced: true, retryImpersonations: false,
+        refusalThinkTags: "ledger_state", showExtrasActions: true },
+    );
+    const wait = (ms) => new Promise((r) => realSetTimeout(r, ms));
+    const answer = (m) => { for (const f of backs.slice()) { try { f(m); } catch (_) {} } };
+    const asks = (chatId) => sent.filter((m) => m.type === "try_at_once" && m.chatId === chatId);
+    const REFUSAL = "I'm sorry, but I can't create that content.";
+    const GOOD = "The keeper climbed the stairs, wiped the glass, and lit the lamp again.";
+    const start = (chatId, n, more) => h.GENERATION_STARTED(Object.assign({ chatId, generationId: chatId + n }, more));
+    const end = (chatId, n, body) => h.GENERATION_ENDED(Object.assign({ chatId, generationId: chatId + n }, body));
+    const turn = async (chatId, n, body, more) => { start(chatId, n, more); end(chatId, n, body); await wait(80); };
+    const bar = () => {
+      const t = document.getElementById("__lvRetryToast");
+      return t && t.style.opacity === "1" ? t.textContent : "";
+    };
+    const open = async (chatId) => { h.CHAT_SWITCHED({ chatId }); await wait(30); };
+
+    // Tries out in one chat while a retry goes by in another.
+    await open("away");
+    await turn("away", 0, { content: REFUSAL });
+    await turn("away", 1, { content: REFUSAL });
+    const ask = asks("away")[0];
+    answer({ type: "at_once", requestId: ask.requestId, stage: "sent", count: 2, from: "kept", messageId: "m2", swipeCount: 2 });
+    await wait(30);
+    const barHere = bar();
+    await open("near");
+    await turn("near", 0, { content: REFUSAL });
+    await turn("near", 1, { content: GOOD });
+    await wait(400);
+    const barAway = bar();
+    await open("away");
+    await wait(100);
+    const barBack = bar();
+    // Another tab asks whether this one still has its tries out.
+    answer({ type: "at_once_holder", requestId: ask.requestId });
+    answer({ type: "at_once_holder", requestId: "someone-else" });
+    const here = sent.filter((m) => m.type === "at_once_here").map((m) => m.requestId);
+    const holder = here.length === 1 && here[0] === ask.requestId;
+
+    // This chat's tries are already out from another tab.
+    await open("busy");
+    await turn("busy", 0, { content: REFUSAL });
+    await turn("busy", 1, { content: REFUSAL });
+    off.length = 0;
+    answer({ type: "at_once", requestId: asks("busy")[0].requestId, stage: "failed", busy: true, why: "another tab has already sent tries at once for this chat" });
+    await wait(40);
+    const busyOff = off.slice();
+
+    // A server that cannot be reached: one more try, then it stops.
+    const DOWN = "connect ECONNREFUSED 127.0.0.1:8080";
+    await open("down");
+    await turn("down", 0, { error: DOWN });
+    await turn("down", 1, { content: REFUSAL });
+    for (let i = 0; i < 3; i++) {
+      const a = asks("down")[i];
+      if (!a) break;
+      answer({ type: "at_once", requestId: a.requestId, stage: "sent", count: 2, from: "kept", messageId: "m2", swipeCount: 2 });
+      answer({ type: "at_once", requestId: a.requestId, stage: "reply", index: 0, error: DOWN });
+      answer({ type: "at_once", requestId: a.requestId, stage: "reply", index: 1, error: DOWN });
+      answer({ type: "at_once", requestId: a.requestId, stage: "done" });
+      await wait(80);
+    }
+    const downAsks = asks("down").length;
+
+    // An error files the text it cut off, not the reply before it.
+    await open("err");
+    await turn("err", 0, { content: GOOD });
+    start("err", 1);
+    end("err", 1, { error: "the upstream sent back a malformed answer", content: "" });
+    await wait(80);
+    const filed = sent.filter((m) => m.type === "keep_replaced" && m.item && m.item.chatId === "err").map((m) => m.item.text);
+
+    // An impersonation whose end was missed does not take the next reply's retry.
+    await open("imp");
+    start("imp", 0, { generationType: "impersonate" });
+    await wait(20);
+    let from = clicks;
+    await turn("imp", 1, { content: "" }, { generationType: "normal" });
+    const afterImp = clicks - from;
+
+    // A press that starts nothing, then a move to another chat.
+    grace = 150;
+    await open("press");
+    from = clicks;
+    await turn("press", 0, { content: "" });
+    const pressed = clicks - from;
+    await open("elsewhere");
+    await wait(700);
+    const pressedAfterMove = clicks - from - pressed;
+    grace = 0;
+
+    // A tracker whose tag is listed under Extra thinking tag names.
+    const TRACKED = "<ledger_state>\nTime: 21:40\n</ledger_state>\n\n" + GOOD;
+    await open("led");
+    await turn("led", 0, { content: REFUSAL });
+    await turn("led", 1, { content: REFUSAL });
+    const led = asks("led")[0];
+    answer({ type: "at_once", requestId: led.requestId, stage: "sent", count: 2, from: "kept", messageId: "m2", swipeCount: 2 });
+    answer({ type: "at_once", requestId: led.requestId, stage: "reply", index: 0, content: TRACKED });
+    await wait(30);
+    const added = sent.find((m) => m.type === "add_reroll" && m.chatId === "led") || {};
+    const tracker = added.text === TRACKED;
+
+    // Retry with a note, with Lumiverse asking for feedback first.
+    await open("note");
+    await turn("note", 0, { content: GOOD });
+    asksFirst = true;
+    acts["auto-retry-note"].cb();
+    await wait(300);
+    const dlg = document.getElementById("__lvRetryNoteDialog");
+    const ta = dlg.querySelector("textarea");
+    ta.value = "The lamp is out of oil.";
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    [...dlg.querySelectorAll("button")].find((b) => b.textContent.trim() === "Retry with this note").click();
+    await wait(30);
+    const arm = sent.filter((m) => m.type === "arm_refusal_note").pop();
+    if (arm) answer({ type: "note_armed", requestId: arm.requestId, armed: true });
+    await wait(600);
+    const feedback = answered.slice();
+    asksFirst = false;
+    start("note", 1);
+    end("note", 1, { content: GOOD });
+    await wait(80);
+
+    // Switched off in the settings with a retry waiting.
+    await open("offnow");
+    start("offnow", 0);
+    end("offnow", 0, { error: "429 too many requests, retry after 1 seconds" });
+    await wait(30);
+    from = clicks;
+    acts["auto-retry-settings"].cb();
+    await wait(40);
+    document.querySelector('#modal [data-ar-row="enabled"] input[type=checkbox]').click();
+    [...document.querySelectorAll("#modal button")].find((b) => b.textContent.trim() === "Save").click();
+    await wait(2300);
+    const afterOff = clicks - from;
+    return { barHere, barAway, barBack, holder, here, busyOff, downAsks, filed, afterImp, pressed, pressedAfterMove, afterOff, tracker, feedback };
+  });
+  await page.close();
+  check("the bar for tries at once comes back when their chat is opened again",
+    /at once/.test(out.barHere) && !/at once/.test(out.barAway) && /at once/.test(out.barBack), out);
+  check("a tab with tries out says so, only for its own", out.holder, out.here);
+  check("a chat another tab has tries out for lets go of the held reply", out.busyOff.includes("busy"), out.busyOff);
+  check("tries at once stop when the server cannot be reached a second time", out.downAsks === 1, out.downAsks);
+  check("a reply that ends in an error does not file the one before it as replaced", out.filed.every((t) => !/keeper/.test(t)), out.filed);
+  check("a reply after an impersonation whose end was missed is retried", out.afterImp === 1, out.afterImp);
+  check("the second press for a retry that started nothing is not made in another chat", out.pressed === 1 && out.pressedAfterMove === 0, out);
+  check("a reply added by tries at once keeps its tracker", out.tracker, out.tracker);
+  check("Retry with a note gets past the Regeneration Feedback box", out.feedback.join() === "Skip", out.feedback);
+  check("Save with Auto Retry switched off calls off a waiting retry", out.afterOff === 0, out.afterOff);
+  check("no console errors", errors.length === 0, errors);
+}
+
 console.log("\nan old tab catches up with the account");
 {
   // Save writes every setting, so a tab left open on a phone must not show or
@@ -12388,14 +12688,25 @@ console.log("\nretries are tallied per chat, not per label");
     const rows = [...(body ? body.querySelectorAll("span") : [])]
       .map((e) => (e.textContent || "").trim())
       .filter((t) => /^With |^Chat /.test(t));
+    // Clear empties the chats' tallies along with the rest.
+    [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Clear").click();
+    for (const chatId of ["c3", "c4"]) {
+      handlers.GENERATION_STARTED({ chatId, generationId: chatId });
+      handlers.GENERATION_ENDED({ chatId, content: "" });
+      await wait(250);
+    }
+    const afterClear = [...body.querySelectorAll("span")]
+      .map((e) => (e.textContent || "").trim())
+      .filter((t) => /^With |^Chat /.test(t));
     teardown();
-    return { text: text.slice(0, 400), rows, named: /With The Librarian/.test(text) };
+    return { text: text.slice(0, 400), rows, afterClear, named: /With The Librarian/.test(text) };
   });
   await page.close();
   check("the named chat appears once, not split by when its name arrived",
     out.rows.filter((r) => /Librarian/.test(r)).length === 1, out.rows);
   check("and it is named rather than shown as an id", out.named, out.rows);
   check("the unnamed chat still gets a row", out.rows.some((r) => /^Chat /.test(r)), out.rows);
+  check("after Clear, only chats retried since are listed", out.afterClear.length === 2 && !out.afterClear.some((r) => /Librarian/.test(r)), out.afterClear);
   check("no console errors", errors.length === 0, errors);
 }
 

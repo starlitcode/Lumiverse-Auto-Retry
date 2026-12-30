@@ -111,6 +111,7 @@ An error on a reply sent at once follows the same settings as an error on a norm
 
 - **An error that will not fix itself**, such as a wrong API key, missing model or `reasoning_extraction` decline (see [Errors](detection.md#errors)), stops these tries when **Skip hard failures** is on. The other replies are stopped, and no more tries are made.
 - **When every reply is an error**, it is retried only when **It came back as an error** is on. The next try is an error retry.
+- **When the server cannot be reached twice in a row**, no more tries are made, the same as with normal retries. See [Errors](detection.md#errors).
 - **A wait an error asks for**, such as after too many requests, is waited out before the next tries. This holds even when other replies came back with text.
 - A refusal sent as an error by the provider, such as `prohibited_content`, is a refusal, the same as a reply that ends with one.
 
@@ -163,13 +164,16 @@ A tab that is waiting is told when the other tab sends tries at once, and when i
 
 Also, only one set of tries can be sent for a chat at a time. If two tabs ask, the first one sends the tries. The other tab does not, and its log says so.
 
+If the tab that sent them was closed or reloaded, its tries are stopped after 2 seconds with no answer from it, and the new ones go out.
+
 ## What you see
 
 - The pop-up and the panel say how many were sent, how many are back, and how long ago they were sent.
 - These replies do not appear word by word in the chat. The reply that passes appears all at once when it is added, as a new reroll or a new reply.
 - **Stop** or **Cancel** stops every reply still being written. Nothing is added after that.
 - Sending a new message yourself stops them too.
-- Reloading the page before they come back does not stop them, since they run on your Lumiverse server. Nothing is added, because the page that checks them is gone. You still pay for them.
+- In another chat, the pop-up can give way to that chat's own retry. It comes back when you open the first chat again.
+- Reloading the page before they come back does not stop them, since they run on your Lumiverse server. Nothing is added, because the page that checks them is gone. You still pay for them. They are stopped if the chat asks for tries at once again.
 - When the reply failed with an error, Lumiverse shows its own red **Generation failed** box. It stays under the reply that was added until the next reply, or until you open another chat. It is about the reply that failed, not the one added. An extension cannot close it.
 
 ## With Auto Refine

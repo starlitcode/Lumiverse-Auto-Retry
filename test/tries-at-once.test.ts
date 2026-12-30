@@ -778,10 +778,37 @@ describe("one run of tries per chat", () => {
     const q = held();
     const h = boot({ quiet: q.quiet });
     await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 2 });
-    await h.tell({ type: "try_at_once", requestId: "r2", chatId: "c1", count: 2 });
+    const second = h.tell({ type: "try_at_once", requestId: "r2", chatId: "c1", count: 2 });
+    await h.settle();
+    // The tab that sent the first is still open, so it answers.
+    const asked = h.sent.find((s: any) => s.msg.type === "at_once_holder");
+    expect(asked.msg.requestId).toBe("r1");
+    await h.tell({ type: "at_once_here", requestId: "r1" });
+    await second;
     await h.settle();
     expect(failed(h, "r2")[0]).toMatchObject({ busy: true });
     expect(h.quietCalls.length).toBe(2);
+    q.letGo();
+  });
+
+  test("a tab that was closed or reloaded no longer holds the chat", async () => {
+    const q = held();
+    const h = boot({ quiet: q.quiet });
+    await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 2 });
+    await h.settle();
+    // Nobody answers for r1. Another account answering does not count.
+    const second = h.tell({ type: "try_at_once", requestId: "r2", chatId: "c1", count: 2 });
+    await h.settle();
+    await h.tell({ type: "at_once_here", requestId: "r1" }, "someone-else");
+    await second;
+    expect(h.quietCalls.length).toBe(2);
+    await new Promise((r) => setTimeout(r, 2100));
+    expect(failed(h, "r2")).toEqual([]);
+    expect(h.quietCalls.length).toBe(4);
+    expect(h.quietCalls.slice(0, 2).every((c: any) => c.signal.aborted)).toBe(true);
+    expect(h.quietCalls.slice(2).some((c: any) => c.signal.aborted)).toBe(false);
+    // A tab that was only asleep hears that its tries are over.
+    expect(failed(h, "r1")[0]).toMatchObject({ busy: true });
     q.letGo();
   });
 
@@ -1004,19 +1031,19 @@ describe("thinking written into the reply text", () => {
   const cfg = {};
 
   test("thinking at the start goes into the reroll's own thinking", () => {
-    expect(T.splitLeadingThinking("<think>Keep the storm loud.</think>\n\nThe shutters banged twice.", "", cfg)).toEqual({
+    expect(T.splitLeadingThinking("<think>Keep the storm loud.</think>\n\nThe shutters banged twice.", "")).toEqual({
       text: "The shutters banged twice.",
       thinking: "Keep the storm loud.",
     });
   });
   test("thinking Lumiverse already handed over is kept, and the text is still cleaned", () => {
-    expect(T.splitLeadingThinking("<think>draft</think>The shutters banged twice.", "Keep the storm loud.", cfg)).toEqual({
+    expect(T.splitLeadingThinking("<think>draft</think>The shutters banged twice.", "Keep the storm loud.")).toEqual({
       text: "The shutters banged twice.",
       thinking: "Keep the storm loud.",
     });
   });
   test("a reply with no thinking in it is left as it is", () => {
-    expect(T.splitLeadingThinking("The shutters banged twice.", "", cfg)).toEqual({
+    expect(T.splitLeadingThinking("The shutters banged twice.", "")).toEqual({
       text: "The shutters banged twice.",
       thinking: "",
     });
@@ -1082,4 +1109,53 @@ describe("a chat on another account", () => {
     await h.tell({ type: "add_reroll", requestId: "a1", chatId: "c1", messageId: "m2", swipeCount: 1, text: "She lit the lamp and waited." }, "a");
     expect(of(h, "reroll_added")[0]).toMatchObject({ requestId: "a1", ok: true });
   });
+});
+
+describe("a refusal note in tries at once goes where it goes in a normal retry", () => {
+  const prompt = (prefill: boolean) => [
+    { role: "system", content: "You narrate." },
+    { role: "user", content: "The rain picked up.", __isChatHistory: true, sourceMessageId: "m1" },
+    { role: "system", content: "Keep it short." },
+    ...(prefill ? [{ role: "assistant", content: "Wren ", partial: true }] : []),
+  ];
+  for (const prefill of [false, true])
+    for (const placement of ["after", "before", "start", "end"])
+      test(placement + (prefill ? ", with a prefill" : ""), async () => {
+        const h = boot();
+        await h.tell({ type: "set_settings", settings: { tryAtOnce: true } });
+        await h.tell({ type: "watch_at_once", on: true });
+        await h.run(prompt(prefill), { chatId: "c1", generationType: "swipe", connectionId: "conn" });
+        const arm = { type: "arm_refusal_note", chatId: "c1", placement, notes: [{ text: "Keep going.", role: "system" }] };
+        await h.tell({ ...arm, requestId: "n1" });
+        const said = (list: any[]) => list.map((m: any) => m.content);
+        const built = await h.run(prompt(prefill), { chatId: "c1", generationType: "swipe", connectionId: "conn" });
+        const normal = said(Array.isArray(built) ? built : built.messages);
+        await h.tell({ ...arm, requestId: "n2" });
+        await h.tell({ type: "try_at_once", requestId: "r1", chatId: "c1", count: 2 });
+        await h.settle();
+        expect(normal).toContain("Keep going.");
+        expect(said(h.quietCalls[0].messages)).toEqual(normal);
+        // No mark of ours or the host's goes to the provider.
+        expect(h.quietCalls[0].messages.some((m: any) => "__isChatHistory" in m)).toBe(false);
+      });
+});
+
+describe("a tracker listed under Extra thinking tag names", () => {
+  const T = __testing as any;
+  const reply = "<ledger_state>\nTime: 21:40\n</ledger_state>\n\nWren pushed the shutters wide.";
+  test("stays in a reply added by tries at once", () => {
+    expect(T.splitLeadingThinking(reply, "")).toEqual({ text: reply, thinking: "" });
+    expect(T.splitLeadingThinking(reply, "Plan the scene.")).toEqual({ text: reply, thinking: "Plan the scene." });
+  });
+  test("while the thinking in front of it still comes off", () => {
+    expect(T.splitLeadingThinking("<think>Plan.</think>\n" + reply, "")).toEqual({ text: reply, thinking: "Plan." });
+  });
+});
+
+test("a reply that is only a comment counts as empty, and one beside words is not counted", () => {
+  const T = __testing as any;
+  const cfg = { ...T.CONFIG, retryOnEmpty: true, retryOnShort: true, minChars: 12 };
+  expect(T.replyProblem("<!-- time: 21:40; mood: tense -->", "", cfg)).toBe("empty");
+  expect(T.replyProblem('"Go."\n<!-- time: 21:40; mood: tense -->', "", cfg)).toBe("short");
+  expect(T.replyProblem("Wren pushed the shutters wide and let the salt air in.\n<!-- time: 21:40 -->", "", cfg)).toBe("");
 });

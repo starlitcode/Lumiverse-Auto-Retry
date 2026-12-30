@@ -209,6 +209,15 @@ describe("the reply a retry replaced", () => {
     expect((await after.list("u1", true)).map((r: any) => r.chatId)).toEqual(["c2"]);
   });
 
+  test("a chat deleted before any tab opened after a restart leaves the saved copy too", async () => {
+    const first = boot();
+    await first.ask({ type: "keep_replaced", item: item("c1", "One", 1), save: true });
+    await first.ask({ type: "keep_replaced", item: item("c2", "Two", 2), save: true });
+    const h = boot(first.stored);
+    await h.fire("CHAT_DELETED", { id: "c1" });
+    expect(h.stored["u1:replaced.json"].map((r: any) => r.chatId)).toEqual(["c2"]);
+  });
+
   test("a deleted chat of another account leaves this one's alone", async () => {
     const h = boot();
     await h.ask({ type: "keep_replaced", item: item("c1", "One", 1), save: false });

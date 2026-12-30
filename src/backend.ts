@@ -3,10 +3,12 @@
 // reply ended for a tab that missed it.
 
 declare const spindle: any;
+declare function setTimeout(fn: () => void, ms: number): any;
+declare function clearTimeout(handle: any): void;
 
 // The backend build. An update restarts the backend but not open tabs, so a
 // debug report prints both versions.
-const VERSION = '5.44.3';
+const VERSION = '5.44.4';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, in account storage beside the settings; the browser copy is only a
@@ -243,6 +245,9 @@ async function readReplaced(userId: any): Promise<boolean> {
   if (replacedRead.has(k)) return true;
   replacedRead.add(k);
   if (!Array.isArray(got)) return true;
+  // Replies in the file mean the account keeps them, so one dropped here comes
+  // out of the file too.
+  if (got.length && !replacedSavedWas.has(k)) replacedSavedWas.set(k, true);
   const list = replacedFor(userId);
   const gone = goneOf(userId);
   let skipped = false;
@@ -589,6 +594,25 @@ const STOPPED_EARLY_MAX = 50;
 const atOnceHolds = new Map<string, { requestId: string; at: number }>();
 const AT_ONCE_HOLD_MS = 10 * 60 * 1000;
 
+// Asks the panels whether the tab that sent these tries is still open.
+const HOLDER_ANSWER_MS = 2000;
+const holderAsks = new Map<string, Array<(here: boolean) => void>>();
+function holderAnswers(requestId: string, userId?: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const key = keptKey(watcherKey(userId), requestId);
+    const done = (here: boolean) => {
+      clearTimeout(timer);
+      const left = (holderAsks.get(key) || []).filter((x) => x !== done);
+      if (left.length) holderAsks.set(key, left);
+      else holderAsks.delete(key);
+      resolve(here);
+    };
+    const timer = setTimeout(() => done(false), HOLDER_ANSWER_MS);
+    holderAsks.set(key, (holderAsks.get(key) || []).concat([done]));
+    replyTo(userId, { type: 'at_once_holder', requestId: requestId });
+  });
+}
+
 const keptKey = (who: string, chatId: string) => who + '\n' + chatId;
 
 // The dry run for tries at once, filled in by the interceptor with the prompt
@@ -618,7 +642,8 @@ function setAtOnce(userId: string | undefined, on: boolean): void {
     if (key.indexOf(k + '\n') === 0) keptPrompts.delete(key);
 }
 
-// Only what a model reads, without host markers. An assistant prefill keeps its
+// Only what a model reads, and the mark placeNotes looks for, which comes off
+// before sending. An assistant prefill keeps its
 // partial mark and thinking prefill, so the provider treats it as the start of
 // the reply.
 function plainMessages(messages: any[]): any[] {
@@ -626,6 +651,7 @@ function plainMessages(messages: any[]): any[] {
   for (const m of messages) {
     if (!m) continue;
     const one: any = { role: String(m.role == null ? 'user' : m.role), content: m.content == null ? '' : m.content };
+    if (m.__isChatHistory) one.__isChatHistory = true;
     if (typeof m.name === 'string' && m.name) one.name = m.name;
     if (m.partial === true) one.partial = true;
     if (typeof m.reasoning_content === 'string' && m.reasoning_content) one.reasoning_content = m.reasoning_content;
@@ -745,8 +771,17 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
   const who = watcherKey(userId);
   const holdKey = keptKey(who, chatId);
   const held = atOnceHolds.get(holdKey);
-  if (held && held.requestId !== requestId && Date.now() - held.at < AT_ONCE_HOLD_MS)
-    return say({ stage: 'failed', busy: true, why: 'another tab has already sent tries at once for this chat' });
+  if (held && held.requestId !== requestId && Date.now() - held.at < AT_ONCE_HOLD_MS) {
+    const busy = { stage: 'failed', busy: true, why: 'another tab has already sent tries at once for this chat' };
+    if (await holderAnswers(held.requestId, userId)) return say(busy);
+    // Its tab was closed or reloaded, so its tries stop and these go out.
+    const now = atOnceHolds.get(holdKey);
+    if (now && now.requestId !== held.requestId) return say(busy);
+    if (now) {
+      stopAtOnce(held.requestId, userId);
+      replyTo(userId, Object.assign({ type: 'at_once', requestId: held.requestId }, busy));
+    }
+  }
   atOnceHolds.set(holdKey, { requestId: requestId, at: Date.now() });
   const release = () => {
     const now = atOnceHolds.get(holdKey);
@@ -844,6 +879,11 @@ async function tryAtOnce(payload: any, userId?: string): Promise<void> {
       replyTo(userId, { type: 'note_skipped', reason: 'it was set up too long ago, so it was not sent with this retry' });
     }
   }
+  messages = messages.map((m: any) => {
+    const one = Object.assign({}, m);
+    delete one.__isChatHistory;
+    return one;
+  });
 
   const Ctl = (globalThis as any).AbortController;
   const controller = typeof Ctl === 'function' ? new Ctl() : null;
@@ -1302,6 +1342,10 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       // "gave_up" when that tab used every try, empty when you stopped it.
       const why = payload.why === 'gave_up' ? 'gave_up' : '';
       if (forChat) replyTo(userId, { type: 'stood_down', chatId: forChat, why: why });
+      return;
+    }
+    if (payload.type === 'at_once_here') {
+      for (const done of (holderAsks.get(keptKey(watcherKey(userId), String(payload.requestId || ''))) || []).slice()) done(true);
       return;
     }
     if (payload.type === 'stop_at_once') {

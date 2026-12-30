@@ -357,7 +357,7 @@ These are the defaults for a new install.
 | retryOnError | true | Retry provider errors. |
 | ignoreHardErrors | true | Skip permanent failures like missing models or invalid API keys. |
 | hardErrorPhrases | (blank) | Your own wording for an error that comes back the same every time, one per line, counted alongside the built-in list. Shown only while `ignoreHardErrors` is on. |
-| retryOnEmpty | true | Retry empty replies, and replies cut off while the model is still thinking. |
+| retryOnEmpty | true | Retry empty replies, and replies cut off while the model is still thinking. A reply that holds only a hidden comment (`<!-- like this -->`) is empty too, since nothing in it shows. |
 | retryOnSpam | true | Retry when the reply is one character over and over, such as `!!!!!!!!`. |
 | retryOnSpamThinking | false | Retry when the thinking is one character over and over, even when the reply after it looks fine. |
 | retryOnGarbled | true | Retry a reply that turned into a jumble: words from several languages and alphabets run together, words with no spaces between them, broken characters, or a switch to another alphabet for the rest of the reply. See [Garbled replies](detection.md#garbled-replies). |
@@ -370,7 +370,7 @@ These are the defaults for a new install.
 | continueMax | 2 | The most continues in a row for one reply (1-5). A reply still cut off after this many is retried from the start. A continue does not count as a try. Shown only while `cutOffAction` is `continue`. |
 | retryOnNoPunct | true | Retry a reply that stops on a word with nothing after it. Punctuation in any script counts as an ending, and so does an emoji. |
 | retryOnShort | false | Retry short replies. Off by default, because short replies are often fine. |
-| minChars | 24 | Replies with fewer characters than this count as short. Only the text you read is counted. Thinking and HTML tags (formatting code such as `<b>`) are left out. Shown only while `retryOnShort` is on. |
+| minChars | 24 | Replies with fewer characters than this count as short. Only the text you read is counted. Thinking, HTML tags (formatting code such as `<b>`) and hidden comments are left out. Shown only while `retryOnShort` is on. |
 | retryOnFast | false | Retry a reply that streamed in faster than `fastTokensPerSec`. For a provider that sometimes swaps in a faster, weaker model. See [A reply that came in too fast](detection.md#a-reply-that-came-in-too-fast). |
 | fastTokensPerSec | 200 | How many tokens a second count as too fast (1-100000). Tokens are counted with Lumiverse's tokenizer for the chat's model, thinking included. A reply that took under 3 seconds, or has under 600 characters, is never called too fast. Shown only while `retryOnFast` is on. |
 | retryOnRefusal | true | Retry an accidental out-of-character refusal. |

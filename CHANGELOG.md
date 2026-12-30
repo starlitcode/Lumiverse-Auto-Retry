@@ -8,6 +8,34 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.44.4
+
+_2026-12-30_
+
+### Fixed
+
+- **Several tries at once took a tracker out of the reply it added.** This was for a tracker at the start of a reply, with its tag listed under **Extra thinking tag names**. Now the tracker stays, the same as after a normal retry.
+- **A refusal note could go in the wrong place with tries at once.** With the note set to go before or after your last message, it went to a different place than in a normal retry. Now it goes to the same place.
+- **After a reload, a chat could go up to 10 minutes with no tries at once.** The tries from the page before the reload still counted as out. Now they are stopped and new ones go out.
+- **Tries at once kept going when the server could not be reached.** Now they stop after the second time, as normal retries do.
+- **The pop-up for tries at once did not come back.** A retry in another chat took it away for good. Now it is there again when you open the chat the tries are for.
+- **Auto Refine and Auto Foley could keep holding a reply** when another tab had already sent tries at once for the chat. Now they are told to go on.
+- **A tab could take its tries as used up after another tab gave up.** The next reply there was then not retried. Now each new reply starts with all of its tries.
+- **A second press could land in another chat.** When the first press started no reply, Auto Retry tries the other button. If you had opened another chat by then, it was pressed there. Now nothing is pressed.
+- **A retry that was waiting still went out after you turned Auto Retry off** in the settings window or on another device. Now it is called off.
+- **Edits in the settings window were lost when the tab was left and opened again.** Now they stay until you press **Save** or close the window.
+- **Take it was undone when the settings window was closed without Save.** Now the new default stays.
+- **Presets deleted on one device came back from another.** Now they stay deleted.
+- **A reply that ended with an error put the reply before it on the Replaced tab.** Now the tab gets the text that the error cut off.
+- **A deleted chat's replaced reply could stay in your account** when the chat was deleted right after a restart. Now it is removed.
+- **Retry with a note stopped at the Regeneration Feedback box.** Now it presses **Skip**, as an automatic retry does.
+- **A reply was not retried when it came after an impersonation whose end the tab missed.** Now it is.
+- **A reply that held only a hidden comment was kept.** Nothing in it shows, so now it counts as empty. Hidden comments no longer count toward the length of a short reply either.
+- **The panel did not open on the Replaced tab when it was left there.** Now it does.
+- **Clear on the Stats tab kept the count for each chat.** Now it clears those too.
+
+---
+
 ## 5.44.3
 
 _2026-12-29_

@@ -184,7 +184,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 
 // Bumped each release; shown in the startup log and debug info.
-const VERSION = "5.44.3";
+const VERSION = "5.44.4";
 
 // The mark attribute holds an install code and data-spindle-ext-id the name.
 // Own parts match by name, or by the panel's code where no name is written.
@@ -1401,6 +1401,7 @@ const HTML_TAG = /<\/?[a-zA-Z][\w:-]*(?:"[^"]*"|'[^']*'|[^'">]){0,400}>/g;
 // quote keeps "3 < 4 and 5 > 2".
 const BROKEN_TAG = /<\/?[a-zA-Z][\w:-]*\s[^<>"']{0,200}["'][^<>]{0,400}>/g;
 
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 function stripMarkup(text: string): string {
   return String(text == null ? "" : text).replace(HTML_TAG, "").replace(BROKEN_TAG, "").replace(COLOR_MARKS, "");
 }
@@ -3960,8 +3961,10 @@ function replyProblem(content: string, thought: string, cfg: any): string {
   // retry an error message.
   if (cfg.ignoreHardErrors && isOwnHardFailure(content, cfg)) return HARD_FAILURE;
   // A reply with nothing outside the thinking counts as empty.
-  if (cfg.retryOnEmpty && stripThinkingAlways(content, cfg).trim().length === 0)
-    return "thinking only, no reply";
+  const outside = stripThinkingAlways(content, cfg);
+  if (cfg.retryOnEmpty && outside.trim().length === 0) return "thinking only, no reply";
+  // Lumiverse does not show a comment.
+  if (cfg.retryOnEmpty && !outside.replace(HTML_COMMENT, "").trim()) return "empty";
   if (cfg.retryOnSpam || cfg.retryOnSpamThinking) {
     const where = spamVerdict(content, thought, cfg, {
       thinking: !!cfg.retryOnSpamThinking,
@@ -3992,7 +3995,7 @@ function replyProblem(content: string, thought: string, cfg: any): string {
   // reply pass.
   if (
     cfg.retryOnShort &&
-    stripMarkup(stripThinkingAlways(content, cfg)).trim().length < cfg.minChars
+    stripMarkup(stripThinkingAlways(content, cfg).replace(HTML_COMMENT, "")).trim().length < cfg.minChars
   )
     return "short";
   return "";
@@ -4000,9 +4003,10 @@ function replyProblem(content: string, thought: string, cfg: any): string {
 
 // Lumiverse separates leading thinking for streamed replies but not for text an
 // extension adds, so it is split here. Thinking anywhere but the start is left
-// in place.
-function splitLeadingThinking(content: string, thought: string, cfg: any): { text: string; thinking: string } {
-  const visible = stripThinkingAlways(content, cfg).trim();
+// in place, and so is anything under Extra thinking tag names, since a tracker
+// can be listed there.
+function splitLeadingThinking(content: string, thought: string): { text: string; thinking: string } {
+  const visible = stripThinkingAlways(content).trim();
   if (!visible || visible === content) return { text: content, thinking: thought };
   const at = content.lastIndexOf(visible);
   if (at <= 0 || at + visible.length !== content.length) return { text: content, thinking: thought };
@@ -4929,7 +4933,7 @@ export function setup(ctx: Ctx, opts?: any) {
 
   let settingsWaiting: (() => void) | null = null;
   let presetsWaiting: (() => void) | null = null;
-  function saveToAccount() {
+  function saveToAccount(from: any = cfg) {
     // Not while the account's settings are unread, or this copy would overwrite
     // them.
     if (unread.settings) {
@@ -4946,14 +4950,15 @@ export function setup(ctx: Ctx, opts?: any) {
     try {
       if (ctx && typeof (ctx as any).sendToBackend === "function") {
         const out: any = {};
-        for (const g of SCHEMA) for (const f of g.fields) out[f.key] = cfg[f.key];
+        for (const g of SCHEMA) for (const f of g.fields) out[f.key] = from[f.key];
         const id = saveId();
         sentUp("settings", id, out);
         (ctx as any).sendToBackend({ type: "save_settings", settings: out, saveId: id });
       }
     } catch (_) {}
   }
-  resend.settings = () => saveToAccount();
+  // Edits not saved yet stay in the open settings window.
+  resend.settings = () => saveToAccount(modalBaseline || cfg);
   // The account copy of settings wins when present; if it has none, this
   // browser's are sent up. localStorage is a cache and offline fallback. A page
   // left open asks again before showing or saving settings, since Save writes
@@ -5086,19 +5091,41 @@ export function setup(ctx: Ctx, opts?: any) {
         }
         const s = msg.settings;
         if (!notOurs && oursIsNewer("settings", s)) {
-          saveToAccount();
+          saveToAccount(modalBaseline || cfg);
           log("setup", "a change made here had not reached your account, so it was sent up");
           return;
         }
         if (s && typeof s === "object" && Object.keys(s).length) {
-          Object.assign(cfg, coerceSaved(s));
+          const incoming = coerceSaved(s);
+          // With the settings window open, nothing is redrawn when the account
+          // holds what it was opened with, and edits not saved yet are kept.
+          const open = modalHandle && modalRoot && modalBaseline && !notOurs;
+          if (open && Object.keys(incoming).every((k) => sameSettings({ v: incoming[k] }, { v: modalBaseline[k] }))) {
+            askReplaced();
+            log("setup", "settings loaded from account");
+            return;
+          }
+          const edits: any = {};
+          if (open) {
+            if (commitOpen) commitOpen();
+            for (const k of Object.keys(modalBaseline))
+              if (!sameSettings({ v: cfg[k] }, { v: modalBaseline[k] })) edits[k] = cfg[k];
+            Object.assign(cfg, modalBaseline);
+          }
+          const wasOn = cfg.enabled !== false;
+          Object.assign(cfg, incoming);
           saveSaved();
+          if (wasOn && cfg.enabled === false) dropWaiting();
           askReplaced();
           syncLiveLog();
           syncFloat();
           // Account settings can switch Extras entries on or off.
           syncInputBarActions();
-          if (modalHandle && modalRoot) { if (modalSnapshot) modalSnapshot(); buildSettingsBody(modalRoot, modalSnapshot); }
+          if (modalHandle && modalRoot) {
+            if (modalSnapshot) modalSnapshot();
+            Object.assign(cfg, edits);
+            buildSettingsBody(modalRoot, modalSnapshot);
+          }
           log("setup", "settings loaded from account");
         } else {
           try {
@@ -5699,7 +5726,7 @@ export function setup(ctx: Ctx, opts?: any) {
             x: asNumber(p.x)!, y: asNumber(p.y)!,
             w: asNumber(p.w)!, h: asNumber(p.h)!,
           };
-        if (raw.tab === "log" || raw.tab === "prompt" || raw.tab === "stats")
+        if (raw.tab === "log" || raw.tab === "prompt" || raw.tab === "stats" || raw.tab === "replaced")
           layout.tab = raw.tab;
         if (raw.promptView === "raw" || raw.promptView === "rendered")
           layout.promptView = raw.promptView;
@@ -6707,6 +6734,7 @@ export function setup(ctx: Ctx, opts?: any) {
         stats.notesSkipped = 0;
         stats.lastNoteSkip = "";
         for (const k of Object.keys(stats.reasons)) delete stats.reasons[k];
+        for (const k of Object.keys(stats.byChat)) delete stats.byChat[k];
         stats.since = Date.now();
       } else eventLog.length = 0;
       fadeThrough(liveLogBody, renderLiveLog);
@@ -7581,6 +7609,13 @@ export function setup(ctx: Ctx, opts?: any) {
     paintFloat();
   }
 
+  // Switched off, so what waits or is out stops, in every tab.
+  function dropWaiting() {
+    chats.forEach((_s: any, id: string) => {
+      standDown(id, false);
+      tellOtherTabs(id);
+    });
+  }
   // The only place the switch is flipped, so every control agrees.
   function toggleEnabled() {
     cfg.enabled = cfg.enabled === false;
@@ -7594,12 +7629,7 @@ export function setup(ctx: Ctx, opts?: any) {
       if (fieldSetters.enabled) fieldSetters.enabled(cfg.enabled);
       applyDeps();
     } catch (_) {}
-    if (cfg.enabled === false) {
-      chats.forEach((_s: any, id: string) => {
-        standDown(id, false);
-        tellOtherTabs(id);
-      });
-    }
+    if (cfg.enabled === false) dropWaiting();
     showToast(cfg.enabled === false ? "Auto Retry is off." : "Auto Retry is on.", {
       force: true,
     });
@@ -9012,19 +9042,23 @@ export function setup(ctx: Ctx, opts?: any) {
         }
         // Merged per kind, so one kind cannot wipe another.
         const merged: Record<string, Preset[]> = {};
-        let took = 0, kept = 0;
+        let took = 0, kept = 0, changed = false;
         for (const kind of Object.keys(local)) {
           const there = incoming[kind] || [];
-          if (there.length) { merged[kind] = there; took += there.length; }
-          else { merged[kind] = local[kind] || []; kept += merged[kind].length; }
+          // An empty list saved there means they were deleted.
+          if (msg.presets && Array.isArray(msg.presets[kind])) {
+            merged[kind] = there;
+            took += there.length;
+            if (there.length || local[kind].length) changed = true;
+          } else { merged[kind] = local[kind] || []; kept += merged[kind].length; }
         }
-        if (took) {
+        if (changed) {
           try {
             if (typeof localStorage !== "undefined")
               localStorage.setItem(PRESETS_KEY, JSON.stringify(merged));
           } catch (_) {}
           for (const r of presetBarRefreshers) r();
-          log("setup", "brought " + took + (took === 1 ? " preset" : " presets") + " down from the account");
+          if (took) log("setup", "brought " + took + (took === 1 ? " preset" : " presets") + " down from the account");
         }
         // Send up what the account lacked.
         if (kept) {
@@ -11804,6 +11838,7 @@ export function setup(ctx: Ctx, opts?: any) {
       }
       s.expectingStart = 0;
       if (allowFallback) {
+        if (leftBeforePress(chatId, "retry")) return;
         const otherSel =
           via === "swipe" ? cfg.regenerateSelector : cfg.swipeNextSelector;
         const otherVia = via === "swipe" ? "regenerate" : "swipe";
@@ -12256,6 +12291,11 @@ export function setup(ctx: Ctx, opts?: any) {
   // out.
   function othersStoodDown(chatId: string, why: string) {
     const s = st(chatId);
+    // Its tries are over, so the next reply here is a new one.
+    if (s.awaitOther) {
+      s.awaitOther = false;
+      s.attempts = 0;
+    }
     // The sender hears it too but has nothing left.
     if (!(s.standby || s.pending || s.timer || s.atOnce)) return;
     log("retry", why === "gave_up"
@@ -12409,12 +12449,15 @@ export function setup(ctx: Ctx, opts?: any) {
     );
     s.handNoteAt = Date.now();
     s.expectingStart = Date.now();
+    // For a dialog shown by the press, as with an automatic retry.
+    watchForConfirm(confirmSnapshot());
     let via: string | null = null;
     if (member) {
       log("notes", "the last reply was " + s.speakerName + "'s and Lumiverse removed it, so their button in the group bar is pressed");
       via = clickHostControl(member) ? "member" : null;
     } else via = fireRetry();
     if (!via) {
+      clearConfirmWatch();
       s.handNoteAt = 0;
       s.expectingStart = 0;
       disarmRefusalNote(chatId);
@@ -12484,6 +12527,15 @@ export function setup(ctx: Ctx, opts?: any) {
   function nextAfterAtOnce(chatId: string, run: any) {
     const s = st(chatId);
     if (!run.judged && run.lastError) {
+      const words = errorText(run.lastError);
+      if (noConnectAgain(s, words)) {
+        endedAs(run, "the server could not be reached again, so it stopped");
+        s.attempts = 0;
+        tellPage(RETRY_OFF_EVENT, chatId);
+        log("atonce", "the server could not be reached again, so not retrying:", words);
+        showToast(NO_CONNECT_SAID, { kind: "warning" });
+        return;
+      }
       if (!cfg.retryOnError) {
         endedAs(run, "every reply was an error, and It came back as an error is off, so it stopped");
         s.attempts = 0;
@@ -12632,13 +12684,13 @@ export function setup(ctx: Ctx, opts?: any) {
     };
     addTicker(toastTick);
   }
-  // Restore a waiting retry or tries to the bar after the picker; it holds one,
-  // the first chat found.
-  function showWaitingRetry() {
+  // Restore a waiting retry or tries to the bar after the picker or a chat
+  // switch; it holds one, the first chat found. only names one chat.
+  function showWaitingRetry(only?: string) {
     if (pickerHolds) return;
     let shown = false;
     chats.forEach((s: any, id: string) => {
-      if (shown) return;
+      if (shown || (only != null && id !== only)) return;
       if (s.atOnce && !s.atOnce.over) {
         showAtOnceBar(id, s.atOnce);
         shown = true;
@@ -12658,6 +12710,7 @@ export function setup(ctx: Ctx, opts?: any) {
       endAtOnce(s, false);
       hideToast();
       s.attempts = 0;
+      tellPage(RETRY_OFF_EVENT, chatId);
       log("atonce", "another tab has already sent tries at once for this chat, so this tab does not retry it");
       return;
     }
@@ -12752,7 +12805,7 @@ export function setup(ctx: Ctx, opts?: any) {
       run.adding = true;
       // Kept for the Log line.
       run.speed = speed;
-      const parts = splitLeadingThinking(content, thought, cfg);
+      const parts = splitLeadingThinking(content, thought);
       addAtOnceReply(chatId, run, parts.text, parts.thinking);
       return;
     }
@@ -13005,6 +13058,8 @@ export function setup(ctx: Ctx, opts?: any) {
       return;
     }
     s.impRetry = false;
+    // Left on by an impersonation whose end this tab missed.
+    s.impersonating = false;
     const ours =
       s.selfTriggered ||
       (s.retryClickAt > 0 && Date.now() - s.retryClickAt < OURS_WINDOW_MS);
@@ -13124,6 +13179,8 @@ export function setup(ctx: Ctx, opts?: any) {
     s.sawContent = false;
     s.buf = "";
     s.thinkBuf = "";
+    // Or an error would file the reply before this one as replaced.
+    s.lastText = "";
     resetSpeed(s);
     // The page before this reply writes, for the watchdog to compare.
     s.screenAtStart = screenMark(lastRenderedReply());
@@ -13284,6 +13341,9 @@ export function setup(ctx: Ctx, opts?: any) {
     syncMasterNote();
     syncToggleAction();
     paintNow();
+    // Another chat's retry can have taken this chat's bar down.
+    const bar: any = typeof document !== "undefined" && document.getElementById("__lvRetryToast");
+    if (viewedChat != null && !(bar && bar.style.opacity === "1")) showWaitingRetry(viewedChat);
   }
 
   // Builds name this field differently, so the first string among the known
@@ -13563,6 +13623,7 @@ export function setup(ctx: Ctx, opts?: any) {
         tellPage(RETRY_OFF_EVENT, chatId);
       } else if (r.error) {
         log("replies", "the reply ended with an error that this tab missed:", String(r.error));
+        s.lastText = String(s.buf || "");
         endedWithError(chatId, String(r.error));
       } else {
         log("replies", "the reply ended and this tab missed the message, so it is not retried");
@@ -13662,6 +13723,7 @@ export function setup(ctx: Ctx, opts?: any) {
       return;
     } // user just stopped; do not retry
     if (p.error) {
+      s.lastText = streamed.slice(-STREAM_BUF_MAX);
       endedWithError(chatId, p.error);
       return;
     }
@@ -15100,6 +15162,8 @@ export function setup(ctx: Ctx, opts?: any) {
   let modalHandle: any = null;
   let modalRoot: any = null;
   let modalSnapshot: any = null;
+  // Reads what is still being typed in the open window into cfg.
+  let commitOpen: any = null;
   // Every saved value as the panel opened; closing without Save restores these.
   // Held outside openSettings because the floating button's on/off switch must
   // update it too.
@@ -15253,6 +15317,7 @@ export function setup(ctx: Ctx, opts?: any) {
         for (const fl of g.fields)
           if (fl.type === "num") cfg[fl.key] = clampField(fl, cfg[fl.key]);
     };
+    commitOpen = commit;
     // Applies a cfg change: writes both stores and updates every surface that
     // reads cfg. cfgWatchers is emptied first, so a rebuild drops the old
     // preset bars.
@@ -15267,6 +15332,7 @@ export function setup(ctx: Ctx, opts?: any) {
 
     const applyAndSave = (): boolean => {
       const storedHere = saveSaved();
+      if (cfg.enabled === false && (!modalBaseline || modalBaseline.enabled !== false)) dropWaiting();
       // Switching it off drops what is already held. The replaced-reply switch
       // follows account settings, so nothing is sent about it while those are
       // unread or pending.
@@ -16870,12 +16936,10 @@ export function setup(ctx: Ctx, opts?: any) {
     take.setAttribute("data-ar-moveddefault", "take");
     take.addEventListener("click", () => {
       for (const m of moved) {
-        (cfg as any)[m.key] = (CONFIG as any)[m.key];
+        saveOneSetting(String(m.key), (CONFIG as any)[m.key]);
         if (fieldSetters[m.key as string]) fieldSetters[m.key as string]((cfg as any)[m.key]);
       }
       markMovedSeen();
-      saveSaved();
-      saveToAccount();
       leaveThen(box, () => box.remove());
     });
     box.appendChild(take);
@@ -18834,6 +18898,7 @@ export function setup(ctx: Ctx, opts?: any) {
         modalRoot = null;
         modalSnapshot = null;
         modalBaseline = null;
+        commitOpen = null;
       });
     } catch (e: any) {
       log("problem", "could not open the settings window", e);
@@ -19008,6 +19073,15 @@ export function setup(ctx: Ctx, opts?: any) {
         // the chat and a standing-by tab would otherwise take over.
         if (msg.type === "at_once" && msg.stage === "sent" && msg.chatId) {
           othersAtOnce(String(msg.chatId), String(msg.requestId || ""));
+          return;
+        }
+        // Another tab asks to send tries here, and only a tab still open answers.
+        if (msg.type === "at_once_holder" && msg.requestId) {
+          let mine = false;
+          chats.forEach((s: any) => {
+            if (s.atOnce && !s.atOnce.over && s.atOnce.requestId === msg.requestId) mine = true;
+          });
+          if (mine) (ctx as any).sendToBackend({ type: "at_once_here", requestId: msg.requestId });
           return;
         }
         if (msg.type === "stood_down" && msg.chatId) {
