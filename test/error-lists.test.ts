@@ -197,3 +197,19 @@ describe("the tracker labels are the same in all three extensions", () => {
     expect(m && m[1]).toBe("location|place|time|date|day|weather|season|mood|emotions?|feelings?|outfit|clothing|wearing|inventory|status|trust|relationship|arousal|position|thoughts?|goals?|objective|quest|condition|injur(?:y|ies)|scene|notes?|present|appearance|tracker");
   });
 });
+
+// The code that finds trackers with no dash or colon in the tag name, the same
+// in all three. A change to it goes into Auto Retry, Auto Refine and Auto
+// Foley, with the new mark.
+describe("the tracker code is the same in all three extensions", () => {
+  test("its text matches", () => {
+    const src = readFileSync(new URL("../src/frontend.ts", import.meta.url), "utf8");
+    const end = "// ---- end of tracker blocks ----";
+    const from = src.indexOf("// ---- tracker blocks ----");
+    expect(from).toBeGreaterThan(0);
+    const all = src.slice(from, src.indexOf(end) + end.length);
+    let h = 2166136261;
+    for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619) >>> 0;
+    expect(h.toString(16)).toBe("52e8b57d");
+  });
+});

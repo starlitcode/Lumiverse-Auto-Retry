@@ -255,7 +255,19 @@ A reply cut off in the sentence before the sign-off is still caught.
 - a block with a hyphen or a colon in its tag name, such as `<ledger:mind>`
 - a hidden comment, `<!-- like this -->`
 - a `<details>` panel and a code block
-- a block in one of your **Extra thinking tag names**. Add the name there when your tracker has a plain one, such as `<ledger_state>`
+- a block in double square brackets on lines of its own, such as `[[ledger:room]]` … `[[/ledger:room]]`
+- JSON that starts a line, such as `{"mood": "wary"}`, with or without a comment around it
+- a plain tag that holds a tracker, such as `<monitor>` or `<ledger_state>`
+- a block in one of your **Extra thinking tag names**. Add the name there when your tracker is none of these
+
+**A plain tag counts as a tracker** when its opening tag starts a line, its closing tag ends one, and one of these is true:
+
+- It is named for a tracker: mood, status, stats, tracker, info, hud, location, time, weather, thoughts, roster, monitor, tempo, wardrobe, inventory, choices, footnotes, payload, relationships, outfits or quests.
+- It holds only more tags that are not HTML, such as `<ledger><room>Cellar</room></ledger>`.
+- Its name has an underscore, and it is the first or last thing in the reply, such as `<ledger_state>`. A name with a word for something in the story, such as `<text_message>` or `<letter_home>`, does not count.
+- It comes straight after or between other trackers at the start or end of the reply, and holds no quotation.
+
+A tag around the whole reply is never taken as a tracker, since it holds the story.
 
 A reply with nothing outside those is judged whole, so a refusal inside a tag is still caught. Your own phrases are looked for in all of the reply.
 
@@ -301,6 +313,7 @@ A tracker that stopped early can still end on a closing tag. So before a tag is 
 - a tag with a setting inside it, such as a color or a style, that was never closed, like `<span style="...">`, `<font color="...">` or `<span class="...">`. Cards use these to color speech.
 - a tag with no closing bracket, like `<div class="wx"`, or one cut off inside its setting, like `<div class="we`
 - an HTML comment with no `-->`
+- a block in double square brackets with no closing tag, or a tag cut off inside the brackets, like `[[ledger:ro`
 - a code fence or inline backtick that was never closed
 - more `{` than `}` outside code, meaning a status block written as JSON (a data format that uses `{` and `}`) stopped part way
 - a made-up tag alone on its line and never closed, like `<story_plan>`

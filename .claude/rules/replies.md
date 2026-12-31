@@ -20,6 +20,14 @@ paths:
 
 ## Trackers and tags
 
+- Trackers with no dash or colon in the tag name are found by the code between
+  the marks `tracker blocks` and `end of tracker blocks`: tags in double square
+  brackets (`bracketTags`), JSON with no tag around it (`jsonSpans`) and a
+  preset's own plain tags (`dataBlocks`). It is the same text in all three
+  extensions, and a test checks it by its mark, so a change goes into all
+  three with the new mark in each test. It never takes the whole reply, and a
+  quotation in a tag is story.
+  `storyOf`, `noTrackers` and `looksTruncated` use it.
 - A block in one of the reader's **Extra thinking tag names** can be a tracker
   a preset writes at the end of the reply. A block counts as thinking in front
   of the reply only when words follow it (`wordsIn`). Comments, tags, blocks

@@ -4,7 +4,7 @@
 // reply ended for a tab that missed it.
 // The backend build. An update restarts the backend but not open tabs, so a
 // debug report prints both versions.
-const VERSION = '5.44.4';
+const VERSION = '5.45.0';
 const SETTINGS_FILE = 'settings.json';
 // Presets, in account storage beside the settings; the browser copy is only a
 // cache.
@@ -1633,7 +1633,7 @@ spindle.onFrontendMessage(async (payload, userId, tab) => {
         catch (__) { }
     }
 });
-// Priority 150 rather than the default 100, so the note lands after other
+// Priority 200 rather than the default 100, so the note lands after other
 // extensions' additions, closest to the model.
 const promptInterceptor = async (messages, context) => {
     try {
@@ -1768,7 +1768,7 @@ function tryRegisterInterceptor() {
     }
     catch (_) { }
     try {
-        spindle.registerInterceptor(promptInterceptor, 150);
+        spindle.registerInterceptor(promptInterceptor, 200);
         interceptorOn = true;
     }
     catch (_) {

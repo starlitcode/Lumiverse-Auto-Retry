@@ -8,6 +8,23 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.45.0
+
+_2026-12-31_
+
+### Added
+
+- **More trackers are recognized by themselves**, with no name to add: blocks in double square brackets, JSON, and plain tags that hold a tracker, such as `<ledger_state>` or `<monitor>`. See [Code and trackers](docs/detection.md#code-and-trackers).
+
+### Fixed
+
+- **A finished reply could be retried because of what its tracker said.** A thought such as "I can't help with that", or a list of similar lines, counted as a refusal or a loop in the trackers above. Now it does not. A refusal outside a tracker is still caught, and so is one that is all there is in the reply.
+- **A reply that stopped inside a tracker in double square brackets was taken as finished.** Now it counts as cut off.
+- **Pressing Escape to close another extension's view while a reply was being written counted as stopping the reply**, so it was not retried if it then failed. Now only an Escape that Lumiverse stops the reply on counts.
+- **Tries at once could leave out what another extension adds to the prompt**, depending on which of the two started first. Auto Retry now reads the prompt later, so they carry it.
+
+---
+
 ## 5.44.4
 
 _2026-12-30_

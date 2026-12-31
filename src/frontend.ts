@@ -184,7 +184,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 
 // Bumped each release; shown in the startup log and debug info.
-const VERSION = "5.44.4";
+const VERSION = "5.45.0";
 
 // The mark attribute holds an install code and data-spindle-ext-id the name.
 // Own parts match by name, or by the panel's code where no name is written.
@@ -1801,10 +1801,14 @@ function looksTruncated(
   // thinking tag names is already gone from shown and is caught by the thinking
   // check above.
   if (customBlockLeftOpen(shown)) return true;
+  const brackets = bracketTags(shown).blocks;
+  if (/\[\[\/?(?:[a-zA-Z][\w:]*\]?)?$/.test(shown) || (brackets.some((s) => s.open) && !/\[\[\/[\w:-]+\]\](?:\s|<!--[\s\S]*?-->)*$/.test(shown))) return true;
+  // An unclosed one stays, for the brace count below.
+  const closed = brackets.concat(jsonSpans(shown)).filter((s) => !s.open).sort((a, b) => a.from - b.from);
 
   // The checks below are about prose, so code and closed widgets are removed:
   // their *, quotes and backticks mean something else.
-  const prose = stripMarkup(withoutClosedContainers(tightNames(shown)).replace(/<!--[\s\S]*?-->/g, " "))
+  const prose = stripMarkup(withoutClosedContainers(tightNames(withoutSpans(shown, closed))).replace(/<!--[\s\S]*?-->/g, " "))
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`[^`\n]*`/g, " ")
     .replace(/\s+$/, "");
@@ -3445,10 +3449,236 @@ function tightNames(t: string): string {
   return t.replace(/<(\/?[a-zA-Z]\w*)[ \t]{0,3}:[ \t]{0,3}(?=\w)/g, "<$1:");
 }
 
+// ---- tracker blocks ----
+// Trackers with no dash or colon in the tag name: tags in double square
+// brackets, JSON with no tag around it, and plain tags of a preset's own. Word
+// for word the same in Auto Retry, Auto Refine and Auto Foley, checked by a
+// test. open means the reply stopped inside the block.
+interface TrackerSpan { from: number; to: number; open?: boolean }
+const HTML_NAMES = new Set(
+  ('a abbr address area article aside audio b base bdi bdo big blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog ' +
+    'dir div dl dt em embed fieldset figcaption figure font footer form frame g h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark ' +
+    'marquee menu meta meter nav noscript object ol optgroup option output p param path picture pre progress q rp rt ruby s samp script section select slot small source span strike ' +
+    'strong style sub summary sup svg table tbody td template textarea tfoot th thead title tr track tt u ul var video wbr').split(' '),
+);
+const TRACKER_TAGS = /^(?:moods?|status|stats|trackers?|info|hud|location|time|weather|thoughts?|roster|monitor|tempo|wardrobe|inventory|choices|footnotes?|payload|relationships?|outfits?|quests?)$/;
+// Parts of a name that say the block is something in the story, such as
+// <text_message>.
+const STORY_TAG = /(?:^|_)(?:msg|messages?|texts?|sms|letter|note|e?mail|post|chat|call|sign|page|diary|journal|story|reply|narration|prose|dialogue|speech)(?:_|$)/;
+const SAID = /^[\s*_]*["\u201c\u201d\u201e\u00ab\u00bb\u300c\u300e\u2018\u2039\u2014\u2015][\s\S]*["\u201c\u201d\u00ab\u00bb\u300d\u300f\u2019\u203a][\s*_.,!?\u2026]*$/;
+
+function withoutSpans(text: string, spans: TrackerSpan[]): string {
+  let out = '';
+  let at = 0;
+  for (const s of spans) {
+    if (s.from < at) continue;
+    out += text.slice(at, s.from) + ' ';
+    at = s.to;
+  }
+  return out + text.slice(at);
+}
+function spanWords(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text.replace(/<!--[\s\S]*?(?:-->|$)|<\/?[a-zA-Z][^<>]*>|\[\[[^\[\]\n]*\]\]/g, ' '));
+}
+// A block starts a line or follows a comment, and ends a line or comes before
+// one.
+function startsLine(text: string, at: number): boolean {
+  return /(?:^|\n|-->)[ \t]*$/.test(text.slice(Math.max(0, at - 40), at));
+}
+function endsLine(text: string, at: number): boolean {
+  return /^[ \t]*(?:\r?\n|<!--|$)/.test(text.slice(at, at + 40));
+}
+// An unclosed block runs to the end, or to its last tag when a new paragraph
+// follows that.
+function openTo(text: string, lastTag: number): number {
+  return /\n[ \t]*\r?\n[ \t]*\S/.test(text.slice(lastTag)) ? lastTag : text.length;
+}
+
+// Double square brackets: blocks are data, and tags are single tags around
+// words of the story, such as [[russet:low]]"Stay here."[[/russet:low]]. A
+// [[wiki link]] is neither.
+function bracketTags(text: string): { blocks: TrackerSpan[]; tags: TrackerSpan[] } {
+  const blocks: TrackerSpan[] = [];
+  const tags: TrackerSpan[] = [];
+  if (text.indexOf('[[') < 0) return { blocks, tags };
+  interface Tag { at: number; end: number; name: string; base: string; close: boolean }
+  const all: Tag[] = [];
+  const rule = /\[\[(\/?)([a-zA-Z]\w*(?::-?\w+)*)((?:[ \t]+[\w-]+[ \t]*=[ \t]*"[^"\n]{0,400}")*)[ \t]*\]\]/g;
+  for (let m = rule.exec(text); m; m = rule.exec(text)) {
+    const name = m[2].toLowerCase();
+    all.push({ at: m.index, end: m.index + m[0].length, name: name, base: name.split(':')[0], close: !!m[1] });
+  }
+  const ends: number[] = [];
+  const next = new Map<string, number>();
+  for (let i = all.length - 1; i >= 0; i--) {
+    const own = next.get(all[i].name);
+    ends[i] = own === undefined ? -1 : own;
+    // The color alone can close a color and a tone.
+    const base = next.get(all[i].base);
+    if (ends[i] < 0 && base !== undefined) ends[i] = base;
+    if (all[i].close) next.set(all[i].name, i);
+  }
+  // A name with a block over several lines is a tracker's, so a quotation in
+  // its other blocks is data too.
+  const data = new Set<string>();
+  all.forEach((t, i) => {
+    if (!t.close && ends[i] >= 0 && startsLine(text, t.at) && /^[ \t]*\r?\n/.test(text.slice(t.end, t.end + 40))) data.add(t.base);
+  });
+  let past = 0;
+  all.forEach((t, i) => {
+    if (t.at < past) return;
+    const tag = { from: t.at, to: t.end };
+    if (t.close) {
+      tags.push(tag);
+      return;
+    }
+    if (ends[i] >= 0) {
+      const shut = all[ends[i]];
+      const lines = startsLine(text, t.at) && endsLine(text, shut.end);
+      if (lines && (data.has(t.base) || !SAID.test(text.slice(t.end, shut.at)))) {
+        past = shut.end;
+        blocks.push({ from: t.at, to: past });
+      } else tags.push(tag);
+      return;
+    }
+    if (/^\s*[*_]*["\u201c\u201e\u00ab\u300c\u300e]/.test(text.slice(t.end, t.end + 40))) tags.push(tag);
+    else if (/[_:]/.test(t.name) && startsLine(text, t.at) && endsLine(text, t.end) && spanWords(text.slice(0, t.at))) {
+      past = openTo(text, all[all.length - 1].end);
+      blocks.push({ from: t.at, to: past, open: true });
+    }
+  });
+  // A reply that is all in one block is the story.
+  return spanWords(withoutSpans(text, blocks)) ? { blocks, tags } : { blocks: [], tags };
+}
+
+// Where JSON that starts at a line and names its first field ends. Read by
+// hand, since a pattern cannot count braces.
+function jsonSpans(text: string): TrackerSpan[] {
+  const out: TrackerSpan[] = [];
+  const rule = /(?:\[\s{0,40})?\{\s{0,40}"[^"\n]{1,80}"[ \t]{0,9}:/g;
+  for (let m = rule.exec(text); m; m = rule.exec(text)) {
+    if (!startsLine(text, m.index)) continue;
+    let depth = 0;
+    let said = false;
+    let end = -1;
+    for (let i = m.index; i < text.length; i++) {
+      const c = text[i];
+      if (said) {
+        if (c === '\\') i++;
+        else if (c === '"' || c === '\n') said = false;
+      } else if (c === '"') said = true;
+      else if (c === '{' || c === '[') depth++;
+      else if ((c === '}' || c === ']') && --depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+    if (end > 0) {
+      const tail = /^[ \t]*,?(?=[ \t]*(?:\r?\n|<|$))/.exec(text.slice(end, end + 40));
+      if (!tail) continue;
+      out.push({ from: m.index, to: end + tail[0].length });
+      rule.lastIndex = end;
+      continue;
+    }
+    const gap = /\n[ \t]*\r?\n/.exec(text.slice(m.index));
+    const to = gap ? m.index + gap.index : text.length;
+    out.push({ from: m.index, to: to, open: true });
+    rule.lastIndex = to;
+  }
+  return out;
+}
+
+// JSON, and blocks in a preset's own plain tags that hold data. A plain tag is
+// data when its name is a tracker's, when it holds only more tags like it, or
+// when its name has an underscore and it is the first or last thing in the
+// reply. After one of these, more blocks up to the end are data too.
+function dataBlocks(text: string): TrackerSpan[] {
+  const found = jsonSpans(text);
+  const low = text.toLowerCase();
+  const never = new Set<string>();
+  const shutAt = (name: string, from: number): number => {
+    if (never.has(name)) return -1;
+    const rule = new RegExp('</' + name + '\\s{0,9}>', 'g');
+    rule.lastIndex = from;
+    const m = rule.exec(low);
+    if (!m) never.add(name);
+    return m ? m.index + m[0].length : -1;
+  };
+  const opener = /<([a-zA-Z]\w*)(?:\s[^<>]{0,2000})?>/g;
+  const own = (name: string) => !HTML_NAMES.has(name) || name === 'track';
+  const nested = (inner: string) => {
+    const first = /^\s*<([a-zA-Z][\w:-]*)(?:\s[^<>]{0,2000})?>/.exec(inner);
+    const last = /<\/([a-zA-Z][\w:-]*)\s*>\s*$/.exec(inner.slice(-200));
+    return !!first && !!last && own(first[1].toLowerCase()) && own(last[1].toLowerCase());
+  };
+  const edge: TrackerSpan[] = [];
+  const plain: TrackerSpan[] = [];
+  let lastOwn = -1;
+  const ownTag = /<\/?([a-zA-Z]\w*)(?:\s[^<>]{0,2000})?>/g;
+  for (let m = ownTag.exec(text); m; m = ownTag.exec(text)) if (own(m[1].toLowerCase())) lastOwn = m.index + m[0].length;
+  for (let m = opener.exec(text); m; m = opener.exec(text)) {
+    const name = m[1].toLowerCase();
+    if (!own(name) || /\/\s*>$/.test(m[0]) || !startsLine(text, m.index)) continue;
+    const end = m.index + m[0].length;
+    const named = TRACKER_TAGS.test(name);
+    const under = name.indexOf('_') > 0 && !STORY_TAG.test(name);
+    const to = shutAt(name, end);
+    if (to < 0) {
+      if ((!named && !under) || !endsLine(text, end) || !spanWords(text.slice(0, m.index))) continue;
+      const stop = openTo(text, lastOwn);
+      if (stop <= end) continue;
+      found.push({ from: m.index, to: stop, open: true });
+      opener.lastIndex = stop;
+      continue;
+    }
+    if (!endsLine(text, to)) continue;
+    const span = { from: m.index, to: to };
+    if (named || nested(text.slice(end, to).replace(/<\/\w+\s*>$/, ''))) found.push(span);
+    else if (under) edge.push(span);
+    else {
+      // A story block or a line of dialogue beside a tracker is not part of it.
+      if (!STORY_TAG.test(name) && !SAID.test(text.slice(end, to).replace(/<\/\w+\s*>$/, ''))) plain.push(span);
+      continue;
+    }
+    opener.lastIndex = to;
+  }
+  const order = (list: TrackerSpan[]) => {
+    list.sort((a, b) => a.from - b.from || b.to - a.to);
+    let past = -1;
+    return list.filter((s) => s.to > past && ((past = s.to), true));
+  };
+  const every = order(found.concat(edge));
+  // Blocks one after another at the start or end of the reply, with no words
+  // between them. From the first tracker among them to the last, or to the end
+  // of the reply, all are data.
+  const all = order(bracketTags(text).blocks.concat(every, plain));
+  const sure = (s: TrackerSpan) => plain.indexOf(s) < 0;
+  let head = 0;
+  while (head < all.length && !spanWords(text.slice(head ? all[head - 1].to : 0, all[head].from))) head++;
+  let tail = all.length;
+  while (tail > 0 && !spanWords(text.slice(all[tail - 1].to, tail < all.length ? all[tail].from : text.length))) tail--;
+  const near = new Set<TrackerSpan>();
+  const front = all.slice(0, head);
+  while (front.length && !sure(front[front.length - 1])) front.pop();
+  for (const run of [front, all.slice(tail)]) {
+    while (run.length && !sure(run[0])) run.shift();
+    run.forEach((s) => near.add(s));
+  }
+  const out = all.filter((s) => near.has(s) || found.indexOf(s) >= 0);
+  // A tag around the whole reply holds the story.
+  while (out.length && !spanWords(withoutSpans(text, out))) {
+    let long = 0;
+    out.forEach((s, i) => { if (s.to - s.from > out[long].to - out[long].from) long = i; });
+    out.splice(long, 1);
+  }
+  return out;
+}
+// ---- end of tracker blocks ----
+
 // Text without its finished comments and trackers. A tracker is a block with a
 // hyphen or a colon in its tag name, which no HTML tag has.
 function noTrackers(t: string): string {
-  return tightNames(t)
+  return tightNames(withoutSpans(t, bracketTags(t).blocks))
     .replace(/<!--[\s\S]*?-->/g, " ")
     // A quotation in a tag that sets its color and tone, such as
     // <copper:low>"Stay here."</copper:low>, is words of the story.
@@ -3462,7 +3692,7 @@ const anyWords = (t: string) => /[\p{L}\p{N}]/u.test(t.replace(/<\/?[a-zA-Z][^<>
 // blocks hold notes that can read as a refusal or a loop. A reply with nothing
 // outside them is judged whole.
 function storyOf(t: string): string {
-  const rest = noTrackers(t).replace(/<details(?:\s[^<>]*)?>[\s\S]*?<\/details\s*>|```[\s\S]*?```/gi, " ");
+  const rest = noTrackers(withoutSpans(t, dataBlocks(t))).replace(/<details(?:\s[^<>]*)?>[\s\S]*?<\/details\s*>|```[\s\S]*?```/gi, " ");
   return anyWords(rest) ? rest : t;
 }
 
@@ -14071,12 +14301,19 @@ export function setup(ctx: Ctx, opts?: any) {
   // not counted. Keys inside extension UI are theirs. Lumiverse's handler runs
   // after this one and calls preventDefault when it stops the reply, so the
   // press is read after every handler, or sooner if the ending arrives first
-  // (settleEscape).
+  // (settleEscape). A press another extension keeps for itself, such as to close
+  // its own view, never reaches Lumiverse's handler, so it is not a stop.
   let escapeHeard: any = null;
+  let escapePassed: any = null;
+  const onEscapePassed = (e: any) => {
+    if (e && e.key === "Escape") escapePassed = e;
+  };
   function settleEscape() {
     const e = escapeHeard;
+    const passed = escapePassed;
     escapeHeard = null;
-    if (!e || !e.defaultPrevented) return;
+    escapePassed = null;
+    if (!e || !e.defaultPrevented || passed !== e) return;
     let running = false;
     chats.forEach((s: any, id: string) => {
       if ((lastChatId == null || String(id) === String(lastChatId)) && (s.live || s.expectingStart)) running = true;
@@ -18914,10 +19151,12 @@ export function setup(ctx: Ctx, opts?: any) {
   if (typeof document !== "undefined") {
     document.addEventListener("click", onDocClick, true);
     document.addEventListener("keydown", onDocKey, true);
+    document.addEventListener("keydown", onEscapePassed);
     disposers.push(() => {
       try {
         document.removeEventListener("click", onDocClick, true);
         document.removeEventListener("keydown", onDocKey, true);
+        document.removeEventListener("keydown", onEscapePassed);
       } catch (_) {}
     });
   }

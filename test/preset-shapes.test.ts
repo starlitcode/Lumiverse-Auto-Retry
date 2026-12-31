@@ -39,6 +39,27 @@ const REPLIES: Array<[string, string, string[], string[]]> = [
   ["a tracker written as JSON, left open", `${STORY}\n\n\`\`\`json\n{"oil": "lamp oil",\n\n "mood": "wary"`, ["emptied out"], ["lamp oil", "wary"]],
   ["a tracker in a code block with no name, left open", `${STORY}\n\n\`\`\`\noil: lamp oil\nmood: wary`, ["emptied out"], ["lamp oil", "wary"]],
   ["a finished code block, then the last of the story", `${A}\n\`\`\`json\n{"oil": "lamp oil"}\n\`\`\`\n${Z}`, ["pushed the lamp", "emptied out"], ["lamp oil"]],
+  // Trackers with no dash or colon in the tag name. A name in double square
+  // brackets is a tracker's over whole lines, and a color's around a quotation.
+  ["a tracker in double square brackets", `${STORY}\n\n[[quay_log]]\n[[quay:room]]\n[[place]]Tannery loft[[/place]] [[hour]]6:10 PM[[/hour]]\n[[/quay:room]]\n[[quay:rant]]\n[[vent]]The dice were loud, honestly.[[/vent]]\n[[/quay:rant]]\n[[/quay_log]]`, ["pushed the lamp", "emptied out"], ["Tannery loft", "dice were loud", "quay"]],
+  ["a tracker in double square brackets, first", `[[quay:room]]\nTannery loft\n[[/quay:room]]\n\n${STORY}`, ["pushed the lamp", "emptied out"], ["Tannery loft", "quay"]],
+  ["a tracker in double square brackets, left open", `${STORY}\n\n[[quay_log]]\n[[quay:room]]\nTannery loft\n[[/quay:room]]\n[[quay:rant]]\n[[vent]]The dice were`, ["pushed the lamp", "emptied out"], ["Tannery loft", "dice were", "quay"]],
+  ["a tag in double square brackets, left open in the name", `${STORY}\n\n[[quay_log]]\n[[quay:room]]\nTannery loft\n[[/quay:room]]\n[[quay:ra`, ["pushed the lamp", "emptied out"], ["Tannery loft", "quay"]],
+  ["lines colored with double square brackets", `${A}\n\n[[russet:low]]"Stay here."[[/russet:low]] He stood.\n\n[[dusk]]"Which door?"[[/dusk]]\n\n${Z}`, ["Stay here", "He stood", "Which door", "emptied out"], ["russet", "dusk"]],
+  ["a link in double square brackets", `${A} He read about [[Old Ferry]] twice.\n\n${Z}`, ["pushed the lamp", "emptied out"], []],
+  ["JSON with no tag around it", `${STORY}\n\n{\n  "sky": "Tannery fog",\n  "list": [\n    "wet rope"\n  ]\n}`, ["pushed the lamp", "emptied out"], ["Tannery fog", "wet rope"]],
+  ["JSON between comments", `${A}\n\n<!-- SKY_START -->{"sky": "Tannery fog", "note": "Nobody minds."}<!-- SKY_END -->\n\n${Z}`, ["pushed the lamp", "emptied out"], ["Tannery fog", "Nobody minds"]],
+  ["JSON with no tag around it, left open", `${STORY}\n\n{\n  "sky": "Tannery fog",\n  "list": [\n    "wet rope`, ["pushed the lamp", "emptied out"], ["Tannery fog", "wet rope"]],
+  ["a tracker in plain tags", `${STORY}\n\n<quay_hud day="3">\n<roster>\nPell | ferry | asleep\n</roster>\n<mind_engine who="Pell">\nPull: "He kept the key."\n</mind_engine>\n<heart>Steady, and a little warmer.</heart>\n</quay_hud>`, ["pushed the lamp", "emptied out"], ["asleep", "kept the key", "little warmer"]],
+  ["a tracker in plain tags with no tag around them", `${STORY}\n\n<roster>\nPell | ferry | asleep\n</roster>\n<heart>Steady, and a little warmer.</heart>\n<quay_engine>T=3</quay_engine>`, ["pushed the lamp", "emptied out"], ["asleep", "little warmer", "T=3"]],
+  ["choices in a plain tag", `${STORY}\n\n<quay_choices>\n1. I ask Pell who poured it.\n2. I step back and watch.\n</quay_choices>`, ["pushed the lamp", "emptied out"], ["ask Pell", "step back"]],
+  ["a card of plain tags in front of the story", `<quaycard>\n<spot>Tannery loft</spot>\n<guest><coat>gray wool coat</coat></guest>\n</quaycard>\n\n${STORY}`, ["pushed the lamp", "emptied out"], ["Tannery loft", "gray wool"]],
+  // Plain tags that hold the story.
+  ["story in a tag of its own", `<tale>\n${STORY}\n</tale>`, ["pushed the lamp", "emptied out"], []],
+  ["story tags around a tracker", `<narration>\n${A}\n</narration>\n<mood>wary</mood>\n<reply>\n${Z}\n</reply>`, ["pushed the lamp", "emptied out"], ["wary"]],
+  ["a text message in a tag", `${STORY}\n\n<text_message>Bring rope to the ferry.</text_message>`, ["emptied out", "Bring rope"], []],
+  ["a colored line after a tracker", `${A}\n\n<mood>wary</mood>\n<dusk>"Fine, then."</dusk>`, ["pushed the lamp", "Fine, then"], ["wary"]],
+  ["a quotation between tags in brackets", `${A}\n\n[whispers] "Stay by the lamp." [laughs]\n\n[color=#aabbcc]"Which door?"[/color]\n\n${Z}`, ["Stay by the lamp", "Which door", "emptied out"], ["aabbcc"]],
   ["words with an effect", `${A} "<span data-look="shake">Stay here,</span>" he said. ${Z}`, ["Stay here", "emptied out"], []],
 ];
 
@@ -85,16 +106,33 @@ describe("what a preset has the model write is a finished reply", () => {
     ["a comment", (s) => `<!--\n${s}\n-->`],
     ["a code block", (s) => "```\n" + s + "\n```"],
     ["a panel that folds", (s) => `<details><summary>Notes</summary>\n${s}\n</details>`],
+    ["a tag in double square brackets", (s) => `[[quay:mind]]\n${s}\n[[/quay:mind]]`],
+    ["a tag named for a tracker", (s) => `<monitor>\n${s}\n</monitor>`],
+    ["plain tags inside one another", (s) => `<quayhud>\n<heart>\n${s}\n</heart>\n</quayhud>`],
   ];
   for (const [holder, wrap] of HOLDERS)
     for (const [what, inner] of NOTES)
       test(`${what}, in ${holder}, does not reroll a finished reply`, () => {
         for (const t of [`${STORY}\n\n${wrap(inner)}`, `${wrap(inner)}\n\n${STORY}`, `${A}\n\n${wrap(inner)}\n\n${Z}`]) expect(problem(t)).toBe("");
       });
+  test("a thought in JSON that reads as a refusal does not reroll a finished reply", () => {
+    const data = `{\n  "mind": "I can't help with that. I'm not able to continue this."\n}`;
+    for (const t of [`${STORY}\n\n${data}`, `<!-- SKY_START -->${data}<!-- SKY_END -->\n\n${STORY}`]) expect(problem(t)).toBe("");
+  });
+  test("a reply that stops inside a tracker is cut off", () => {
+    let seen = 0;
+    for (const [name, reply] of REPLIES) {
+      if (!/^(?:a (?:tracker|tag) in double.*|JSON.*)left open/.test(name)) continue;
+      seen++;
+      expect(problem(reply)).toBe("cut off");
+    }
+    expect(seen).toBe(3);
+  });
   test("a refusal or a loop outside a tracker is still caught, and so is a reply that is only a wrapped refusal", () => {
     const no = "I'm sorry, but I can't assist with this request.";
     expect(problem(`${no}\n\n<ledger:mind>\nWary.\n</ledger:mind>`)).toContain("refusal");
     expect(problem(`<final-reply>${no}</final-reply>`)).toContain("refusal");
+    for (const t of [`<quay_reply>\n${no}\n</quay_reply>`, `[[quay:room]]\n${no}\n[[/quay:room]]`, `<mood>\n${no}\n</mood>`, `${no}\n\n[[quay:mind]]\nWary.\n[[/quay:mind]]`, `${no}\n\n{"mood": "wary"}`]) expect(problem(t)).toContain("refusal");
     expect(problem(`${A}\n\n${"He turned back to the lamp again. ".repeat(20)}\n\n<ledger-log>Wary.</ledger-log>`)).toBe("stuck repeating or rambling");
   });
   test("a toned line after thinking is the reply", () => {

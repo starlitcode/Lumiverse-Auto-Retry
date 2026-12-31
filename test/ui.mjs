@@ -21469,9 +21469,14 @@ console.log("\na reply you stopped is not retried as an error");
       // Opened after Auto Retry, as a reader or game is, on the page itself.
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); }, true);
     });
+    if (how === "escape-used") await page.evaluate(() => {
+      const use = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); } };
+      document.addEventListener("keydown", use);
+      document.addEventListener("keydown", use, true);
+    });
     // A real press, so the page's own listeners hear it the way they would.
     if (how === "button") await page.click("[data-testid=stop]");
-    if (how === "escape" || how === "escape-theirs") await page.keyboard.press("Escape");
+    if (how.startsWith("escape")) await page.keyboard.press("Escape");
     if (how === "theirs") await page.click("[data-testid=theirs]");
     // Longer than the two and a half seconds a stop is remembered by time alone.
     if (ending.late) await page.waitForTimeout(2700);
@@ -21496,6 +21501,8 @@ console.log("\na reply you stopped is not retried as an error");
     (await runOne("theirs", { error: gateway })) >= 1);
   check("Escape that another extension took for itself stopped nothing: the error is still retried",
     (await runOne("escape-theirs", { error: gateway })) >= 1);
+  check("Escape that another extension took and marked as used stopped nothing either",
+    (await runOne("escape-used", { error: gateway })) >= 1);
   // Another extension's check can cancel a reply before it is sent, when the
   // person says no in its pop-up. Asking again would only ask them again.
   check("a request another extension canceled is not retried",

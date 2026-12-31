@@ -8,7 +8,7 @@ declare function clearTimeout(handle: any): void;
 
 // The backend build. An update restarts the backend but not open tabs, so a
 // debug report prints both versions.
-const VERSION = '5.44.4';
+const VERSION = '5.45.0';
 
 const SETTINGS_FILE = 'settings.json';
 // Presets, in account storage beside the settings; the browser copy is only a
@@ -1489,7 +1489,7 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
   }
 });
 
-// Priority 150 rather than the default 100, so the note lands after other
+// Priority 200 rather than the default 100, so the note lands after other
 // extensions' additions, closest to the model.
 const promptInterceptor = async (messages: any[], context: any) => {
   try {
@@ -1606,7 +1606,7 @@ function tryRegisterInterceptor(): void {
     if (perms && typeof perms.has === 'function' && !perms.has('interceptor')) return;
   } catch (_) {}
   try {
-    spindle.registerInterceptor(promptInterceptor, 150);
+    spindle.registerInterceptor(promptInterceptor, 200);
     interceptorOn = true;
   } catch (_) {
     try { spindle.log.warn('auto-retry: could not register the interceptor; the refusal note will not be sent'); } catch (__) {}
