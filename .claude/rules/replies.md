@@ -53,6 +53,10 @@ paths:
   the refusal, loop and garbled checks. A thought in a tracker can read as a
   refusal, and like lines as a loop. A reply with nothing outside them is
   judged whole. A new check on the reply's text goes through `storyOf` too.
+- A reply that is only a comment is empty when the comment holds a tracker, and
+  a reply when it holds a note to the reader (`commentNote`): a label such as
+  `OOC:`, or a whole sentence. Models answer out-of-character questions that
+  way, so a check on "nothing shows" reads the comment first.
 - A blank Braille character, U+2800, between words is a space: some presets
   have the model write one for every space. German and Czech close a quotation
   with the mark that opens one in English, and `evenMarks` turns such a pair

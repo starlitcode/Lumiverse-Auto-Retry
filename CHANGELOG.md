@@ -22,6 +22,7 @@ _2026-12-31_
 - **A reply that stopped inside a tracker in double square brackets was taken as finished.** Now it counts as cut off.
 - **Pressing Escape to close another extension's view while a reply was being written counted as stopping the reply**, so it was not retried if it then failed. Now only an Escape that Lumiverse stops the reply on counts.
 - **Tries at once could leave out what another extension adds to the prompt**, depending on which of the two started first. Auto Retry now reads the prompt later, so they carry it.
+- **An out-of-character answer inside a hidden comment was retried as empty**, such as `<!-- OOC: Sure, she can swim. -->`. This started in 5.44.4. Now a comment with a note to you in it is a reply. One that holds only a tracker, such as `<!-- mood: wary -->`, still counts as empty.
 
 ---
 

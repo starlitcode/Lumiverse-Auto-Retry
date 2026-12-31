@@ -4171,6 +4171,21 @@ function charsPerTokenOf(chars, tokens) {
         return 0;
     return Math.min(8, Math.max(0.5, chars / tokens));
 }
+// commentNote returns the words of a reply written inside a comment, such as an
+// out-of-character answer, or "" when its comments hold only a tracker. A note
+// is labeled as one or has a whole sentence. "Mood: wary." is a tracker line.
+const NOTE_LABEL = /^[\s([*_]*(?:ooc|out[ -]of[ -]character|(?:author['\u2019]?s )?note|a\/n)\b[^:\n]{0,24}[:\-\u2013\u2014)\]]\s*\S/i;
+function commentNote(text) {
+    const held = (text.match(HTML_COMMENT) || []).map((c) => c.slice(4, -3).trim()).filter(Boolean);
+    const isNote = (c) => NOTE_LABEL.test(c) ||
+        c.split(/\n+/).some((line) => {
+            const l = line.trim();
+            if (/^[-*>\s]*[^\s:\uff1a][^:\uff1a.!?\n]{0,30}[:\uff1a]/.test(l) || !/[.!?\u2026\u3002\uff01\uff1f]["'\u201d\u2019)\]*_\s]*$/.test(l))
+                return false;
+            return (l.match(/[\p{L}\p{N}'\u2019-]+/gu) || []).length >= 6 || (l.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/gu) || []).length >= 10;
+        });
+    return held.some(isNote) ? held.join("\n") : "";
+}
 function replyProblem(content, thought, cfg) {
     // A preset can have the model write U+2800 (blank Braille) for every space,
     // which breaks phrase matching.
@@ -4184,8 +4199,11 @@ function replyProblem(content, thought, cfg) {
     const outside = stripThinkingAlways(content, cfg);
     if (cfg.retryOnEmpty && outside.trim().length === 0)
         return "thinking only, no reply";
-    // Lumiverse does not show a comment.
-    if (cfg.retryOnEmpty && !outside.replace(HTML_COMMENT, "").trim())
+    // Lumiverse does not show a comment, so a tracker in one is no reply. A note
+    // written to the reader is.
+    const onlyComments = !outside.replace(HTML_COMMENT, "").trim();
+    const noted = onlyComments ? commentNote(outside) : "";
+    if (cfg.retryOnEmpty && onlyComments && !noted)
         return "empty";
     if (cfg.retryOnSpam || cfg.retryOnSpamThinking) {
         const where = spamVerdict(content, thought, cfg, {
@@ -4221,7 +4239,7 @@ function replyProblem(content, thought, cfg) {
     // Measured on the visible reply: reasoning and markup would let a two-word
     // reply pass.
     if (cfg.retryOnShort &&
-        stripMarkup(stripThinkingAlways(content, cfg).replace(HTML_COMMENT, "")).trim().length < cfg.minChars)
+        (noted || stripMarkup(stripThinkingAlways(content, cfg).replace(HTML_COMMENT, "")).trim()).length < cfg.minChars)
         return "short";
     return "";
 }

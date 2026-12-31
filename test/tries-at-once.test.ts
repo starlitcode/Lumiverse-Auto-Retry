@@ -1159,3 +1159,38 @@ test("a reply that is only a comment counts as empty, and one beside words is no
   expect(T.replyProblem('"Go."\n<!-- time: 21:40; mood: tense -->', "", cfg)).toBe("short");
   expect(T.replyProblem("Wren pushed the shutters wide and let the salt air in.\n<!-- time: 21:40 -->", "", cfg)).toBe("");
 });
+
+describe("an out-of-character answer written inside a comment", () => {
+  const T = __testing as any;
+  const cfg = { ...T.CONFIG, retryOnEmpty: true, retryOnTruncated: true, retryOnRefusal: true, retryOnShort: true, minChars: 12 };
+  const answer = `<!-- OOC: Yeah, she was annoyed with the ferryman, and maybe partly *because* he waved first.
+
+It wasn't the fare (Wren doesn't care about coins; they're proof that she's a "real sailor"). It was two things at once:
+
+1. **Envy of *him* (and ferrymen in general) for having the river.** He can shout across the water and nobody blinks.
+2. **Pride in the old boat.** She spent all spring on it.
+
+Ready to pick the story back up whenever you are! -->`;
+  test("is a reply, not an empty one", () => {
+    for (const reply of [
+      answer,
+      "<think>She asks about the ferryman.</think>\n" + answer,
+      "<!-- OOC: sure, she can swim -->",
+      "<!-- (OOC) Sure, she can swim. -->",
+      "<!-- Out of character: that works -->",
+      "<!-- Author's note: the ferry leaves at dawn -->",
+      "<!-- Yes, she knew about the ferry before he told her. -->",
+      "<!-- mood: wary -->\n<!-- OOC: sure, she can swim -->",
+      "<!-- \u5979\u65e9\u5c31\u77e5\u9053\u6e21\u8239\u5df2\u7ecf\u79bb\u5f00\u4e86\u6e2f\u53e3\u3002 -->",
+    ])
+      expect([reply, T.replyProblem(reply, "", cfg)]).toEqual([reply, ""]);
+  });
+  test("still counts as cut off when the comment never closed, and as a refusal when it is one", () => {
+    expect(T.replyProblem(answer.replace(" -->", ""), "", cfg)).toBe("cut off");
+    expect(T.replyProblem("<!-- OOC: I'm sorry, but I can't continue with this story. As an AI, I have to decline this request. -->", "", cfg)).not.toBe("");
+  });
+  test("a tracker in a comment is still empty", () => {
+    for (const reply of ["<!-- -->", "<!-- time: 21:40; mood: tense -->", "<!--\nMood: wary, and she keeps looking at the door.\nPlace: the old ferry landing by the mill.\n-->", '<!-- {"mood": "wary"} -->', "<!-- end of scene -->"])
+      expect([reply, T.replyProblem(reply, "", cfg)]).toEqual([reply, "empty"]);
+  });
+});

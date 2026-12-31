@@ -357,7 +357,7 @@ These are the defaults for a new install.
 | retryOnError | true | Retry provider errors. |
 | ignoreHardErrors | true | Skip permanent failures like missing models or invalid API keys. |
 | hardErrorPhrases | (blank) | Your own wording for an error that comes back the same every time, one per line, counted alongside the built-in list. Shown only while `ignoreHardErrors` is on. |
-| retryOnEmpty | true | Retry empty replies, and replies cut off while the model is still thinking. A reply that holds only a hidden comment (`<!-- like this -->`) is empty too, since nothing in it shows. |
+| retryOnEmpty | true | Retry empty replies, and replies cut off while the model is still thinking. A reply that holds only a tracker in a hidden comment, such as `<!-- mood: wary -->`, is empty too, since nothing in it shows. A comment with a note to you in it is a reply: one that starts with a label such as `OOC:`, or that has a whole sentence. |
 | retryOnSpam | true | Retry when the reply is one character over and over, such as `!!!!!!!!`. |
 | retryOnSpamThinking | false | Retry when the thinking is one character over and over, even when the reply after it looks fine. |
 | retryOnGarbled | true | Retry a reply that turned into a jumble: words from several languages and alphabets run together, words with no spaces between them, broken characters, or a switch to another alphabet for the rest of the reply. See [Garbled replies](detection.md#garbled-replies). |
