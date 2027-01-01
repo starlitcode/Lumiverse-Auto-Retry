@@ -8,6 +8,18 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.45.1
+
+_2027-01-01_
+
+### Fixed
+
+- **Some short messages in the panel went before they could be read.** Each one stayed 4 seconds, whatever its length. Now a longer one stays longer, such as 5.5 seconds for 50 characters.
+- **A button that asks for a second press stopped waiting before its message was gone.** This is how **Delete** asks when Lumiverse's own window cannot be used. Now the second press works for as long as the message is up.
+- **Copied stays 2 seconds on the Log's Copy button.** Before, it stayed 1.4 seconds.
+
+---
+
 ## 5.45.0
 
 _2026-12-31_

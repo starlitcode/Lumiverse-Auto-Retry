@@ -12577,13 +12577,26 @@ for (const dialog of [true, false]) {
     await new Promise((r) => setTimeout(r, 100));
     modal.querySelector('[data-ar-note-drop="1"]').click();
     await new Promise((r) => setTimeout(r, 200));
-    return {
+    const res = {
       variants: confirms.map((c) => c.variant),
       kinds: sent.filter((m) => m.type === "notify").map((m) => m.kind),
     };
+    // Its notification is up for 8 seconds, so a second press in that time
+    // still removes the note.
+    if (!dialog) {
+      const notes = () => modal.querySelectorAll("[data-ar-note-drop]").length;
+      const had = notes();
+      await new Promise((r) => setTimeout(r, 6000));
+      modal.querySelector('[data-ar-note-drop="1"]').click();
+      await new Promise((r) => setTimeout(r, 900));
+      res.had = had;
+      res.left = notes();
+    }
+    return res;
   }, dialog);
   const asked = out.variants && out.variants.length ? out.variants[0] === "danger" : out.kinds && out.kinds[0] === "error";
   check((dialog ? "with Lumiverse's dialog" : "asked on the button") + ": deleting a note is asked as danger", !!asked, out);
+  if (!dialog) check("asked on the button: a second press 6 seconds later still removes it", out.left < out.had, out);
   check("no page errors", errors.length === 0, errors);
   await page.close();
 }
@@ -18305,7 +18318,7 @@ for (const [label, w, h, touch] of [["small phone", 360, 640, true], ["phone", 3
     await page.evaluate(() => Array.from(document.querySelectorAll("#modal button")).find((b) => b.textContent.trim() === "Save").click());
     await page.waitForTimeout(400);
     const after = await read();
-    await page.waitForTimeout(4400);
+    await page.waitForTimeout(6000);
     const later = await read();
     return { before, after, later };
   });
@@ -21613,7 +21626,7 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 844 }, t
     await press('[data-test-press="Save as new"]');
     await page.waitForTimeout(400);
     res.saved = await line(bar, "^Saved current settings");
-    await page.waitForTimeout(4200);
+    await page.waitForTimeout(5400);
     res.savedLater = await line(bar, "^Saved current settings");
     // With no name, it says so until the next edit in the bar.
     await page.evaluate((bar) => document.querySelector(bar + " select").scrollIntoView({ block: "center" }), bar);
@@ -21654,7 +21667,10 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 844 }, t
     await press('[data-test-press="Save"]');
     await page.waitForTimeout(300);
     res.save = await page.evaluate(() => (document.querySelector("[data-ar-save-status]").textContent || "").trim());
-    await page.waitForTimeout(4300);
+    // 50 characters take 5.5 seconds to read.
+    await page.waitForTimeout(4200);
+    res.saveStill = await page.evaluate(() => (document.querySelector("[data-ar-save-status]").textContent || "").trim());
+    await page.waitForTimeout(1800);
     res.saveLater = await page.evaluate(() => (document.querySelector("[data-ar-save-status]").textContent || "").trim());
     return res;
   });
@@ -21665,6 +21681,7 @@ for (const [label, viewport, touch] of [["phone", { width: 390, height: 844 }, t
   const steps = out.closing.filter((h, i) => i > 0 && h !== out.closing[i - 1]).length;
   check(label + ": its space closes over several frames (" + JSON.stringify(out.closing.map((h) => Math.round(h))) + ")", out.closing[0] > 0 && out.closing[out.closing.length - 1] === 0 && steps >= 3);
   check(label + ": the answer under Check this text stays until the box is edited (" + JSON.stringify([out.empty, out.emptyLater, out.emptyAfter]) + ")", out.empty.shown && out.emptyLater.shown && !out.emptyAfter.shown);
+  check(label + ": a longer one is still there after 4.5 seconds (" + JSON.stringify(out.saveStill) + ")", /already saved/.test(out.saveStill));
   check(label + ": Save's short word goes by itself (" + JSON.stringify([out.save, out.saveLater]) + ")", /already saved/.test(out.save) && out.saveLater === "");
   check(label + ": no console errors", errors.length === 0, errors);
 }

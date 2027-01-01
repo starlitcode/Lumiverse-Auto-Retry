@@ -137,6 +137,10 @@ leaves it out where it is not.
   screen says so.
 - Before adding a notification, check whether the panel, a card or the status
   line already shows the same thing. If it does, leave the notification out.
+- Words that leave by themselves stay long enough to read. Use `timeToRead`:
+  2 seconds and 70 ms for each character, and never under the least for that
+  kind. `toastMs` does the same in the backend. A "press again" button waits
+  at least as long as the words that ask for it.
 - Copying and pasting send no notification. The phone or computer shows its
   own. Only a copy that fails warns, since nothing else says so.
 

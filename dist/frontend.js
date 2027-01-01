@@ -94,6 +94,19 @@ const NOTE_ACK_MS = 4000;
 // Milliseconds a brief line such as Saved. stays. Same in Auto Refine and Auto
 // Foley.
 const BRIEF_SAID_MS = 4000;
+// How long words stay on screen: 2 seconds to notice them, then a pace most
+// people can read at, and never under least. The backend times notifications
+// the same way, and so do Auto Refine and Auto Foley.
+function timeToRead(words, least) {
+    return Math.max(least, 2000 + words.length * 70);
+}
+// The least time Lumiverse shows each kind of notification.
+const NOTE_LEAST_MS = { success: 4000, info: 5000, warning: 6000, error: 8000 };
+// How long a button waits for its second press: as long as the notification
+// that asks for it, and a moment more for it to come up and fade.
+function armMs(words, kind) {
+    return timeToRead(words, NOTE_LEAST_MS[kind]) + 500;
+}
 // A line newer than this stays, so the press that set it does not remove it.
 const SAID_HOLD_MS = 300;
 // Caps the notes on one refusal retry, so they do not become a second system
@@ -178,7 +191,7 @@ const NOTE_FROM_TRY_MAX = 20;
 // from the front.
 const STREAM_BUF_MAX = 200000;
 // Bumped each release; shown in the startup log and debug info.
-const VERSION = "5.45.0";
+const VERSION = "5.45.1";
 // The mark attribute holds an install code and data-spindle-ext-id the name.
 // Own parts match by name, or by the panel's code where no name is written.
 function isOwnPart(mark) {
@@ -7120,7 +7133,7 @@ export function setup(ctx, opts) {
             copyBtn.textContent = ok ? "Copied" : "Could not";
             setTimeout(() => {
                 copyBtn.textContent = before;
-            }, 1400);
+            }, 2000);
         });
         const clearBtn = tinyBtn("Clear");
         clearBtn.setAttribute("data-ar-log-clear", "1");
@@ -8419,7 +8432,6 @@ export function setup(ctx, opts) {
     // Anything that throws writing away asks first: in the host dialog, or on the
     // button itself where a dialog would reset the page scroll (the drawer). The
     // same in Auto Refine.
-    const ARM_MS = 4000;
     const armedFor = new Map();
     disposers.push(() => {
         armedFor.forEach((t) => {
@@ -8932,7 +8944,7 @@ export function setup(ctx, opts) {
             return;
         }
         showToast(armSays, { force: true, kind: ASK_NOTE[spec.variant] });
-        armedFor.set(key, setTimeout(() => armedFor.delete(key), ARM_MS));
+        armedFor.set(key, setTimeout(() => armedFor.delete(key), armMs(armSays, ASK_NOTE[spec.variant])));
     }
     // A theme can change three ways: the system light/dark query, a class or
     // attribute on the page (observer), or rewritten stylesheet contents, which
@@ -10603,7 +10615,7 @@ export function setup(ctx, opts) {
             line._saidTimer = setTimeout(() => {
                 line._saidTimer = 0;
                 sayLine(line, "");
-            }, BRIEF_SAID_MS);
+            }, timeToRead(text, BRIEF_SAID_MS));
         if (typeof line._saidPaint === "function")
             line._saidPaint(text);
         else {
@@ -20513,6 +20525,8 @@ export function setup(ctx, opts) {
 }
 // Exported for test/ only: pure functions, checkable without a browser.
 export const __testing = {
+    timeToRead,
+    armMs,
     STOP_ERROR,
     waitWhy,
     streamSpeed,
