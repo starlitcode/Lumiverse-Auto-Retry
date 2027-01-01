@@ -1743,7 +1743,23 @@ function noContinueSaid(verdict) {
         return "the reply was cut off after its thinking, with no reply text, so it is retried from the start instead of continued";
     return "";
 }
+// A tag that is only talked about, not used: one in a code span, or in an
+// out-of-character note, one standing between two words.
+function withoutNamedTags(shown) {
+    const out = shown.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ");
+    return NOTE_LABEL.test(out.replace(/^\s*<!--/, ""))
+        ? out.replace(/([\p{L}\p{N},:])([ \t]+)<\/?[a-zA-Z][^<>\n]{0,300}>(?=[ \t]+\p{Ll}|[.,;:!?)])/gu, "$1$2")
+        : out;
+}
+// A finished comment cannot be where a reply stopped, so the signs have to be
+// there with its words left out too.
 function looksTruncated(text, retryOnNoPunct, cfg) {
+    if (!cutOffSigns(text, retryOnNoPunct, cfg))
+        return false;
+    const bare = String(text).replace(/(^|[^`])<!--[\s\S]*?-->/g, "$1<!---->");
+    return bare === text || cutOffSigns(bare, retryOnNoPunct, cfg);
+}
+function cutOffSigns(text, retryOnNoPunct, cfg) {
     const raw = String(text == null ? "" : text).replace(/\s+$/, "");
     if (!raw)
         return false; // empty is handled by the empty branch
@@ -1760,12 +1776,13 @@ function looksTruncated(text, retryOnNoPunct, cfg) {
         return true; // open code fence
     if ((t.replace(/```/g, "").match(/`/g) || []).length % 2 === 1)
         return true; // open inline code
-    if (markupLeftOpen(shown))
+    const used = withoutNamedTags(shown);
+    if (markupLeftOpen(shown) && markupLeftOpen(used))
         return true; // stopped inside a tag or a container
     // An invented block such as <story_plan> never closed. One named in Extra
     // thinking tag names is already gone from shown and is caught by the thinking
     // check above.
-    if (customBlockLeftOpen(shown))
+    if (customBlockLeftOpen(shown) && customBlockLeftOpen(used))
         return true;
     const brackets = bracketTags(shown).blocks;
     if (/\[\[\/?(?:[a-zA-Z][\w:]*\]?)?$/.test(shown) || (brackets.some((s) => s.open) && !/\[\[\/[\w:-]+\]\](?:\s|<!--[\s\S]*?-->)*$/.test(shown)))

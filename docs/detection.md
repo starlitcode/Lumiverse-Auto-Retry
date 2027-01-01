@@ -273,7 +273,7 @@ A reply with nothing outside those is judged whole, so a refusal inside a tag is
 
 Some text is not prose, so the prose checks leave it out:
 
-**Code.** Code uses `*`, quotes and semicolons in other ways. So text inside a code block or backticks is not counted. The code fences themselves are still counted, so a reply cut off inside a code block is still caught. A reply that is only a code block counts as finished.
+**Code.** Code uses `*`, quotes and semicolons in other ways. So text inside a code block or backticks is not counted. The code fences themselves are still counted, so a reply cut off inside a code block is still caught. A reply that is only a code block counts as finished. A tag inside backticks, such as `<div>`, is only mentioned, so it does not count as left open.
 
 **HTML that was closed.** Some cards draw a whole screen in every reply, like a chat window or a profile card. The text inside is not prose: a height written `6'2"` has one quotation mark with no partner. If the model reached the closing tag, nothing inside was cut off, so the inside is not counted. A reply cut off inside the card never reaches the closing tag, so it is still caught. Text after the card is checked as normal.
 
@@ -312,7 +312,7 @@ A tracker that stopped early can still end on a closing tag. So before a tag is 
 - a tag that holds other text, opened and never closed, like `<div>`, `<table>`, `<ul>`, `<pre>`, `<blockquote>` or `<details>`
 - a tag with a setting inside it, such as a color or a style, that was never closed, like `<span style="...">`, `<font color="...">` or `<span class="...">`. Cards use these to color speech.
 - a tag with no closing bracket, like `<div class="wx"`, or one cut off inside its setting, like `<div class="we`
-- an HTML comment with no `-->`
+- an HTML comment with no `-->` (nothing inside a comment that has its `-->` counts)
 - a block in double square brackets with no closing tag, or a tag cut off inside the brackets, like `[[ledger:ro`
 - a code fence or inline backtick that was never closed
 - more `{` than `}` outside code, meaning a status block written as JSON (a data format that uses `{` and `}`) stopped part way

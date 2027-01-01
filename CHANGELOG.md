@@ -14,6 +14,7 @@ _2027-01-01_
 
 ### Fixed
 
+- **An out-of-character answer was retried as cut off when it named a tag.** For example, one that said it would use `<font color="#aabbcc">` for a character was read as a tag left open. Now a tag in backticks, in a finished hidden comment or named in the middle of a sentence of an `OOC:` note does not count. A tag the story really leaves open still does. See [When the code itself is cut off](docs/detection.md#when-the-code-itself-is-cut-off).
 - **Some short messages in the panel went before they could be read.** Each one stayed 4 seconds, whatever its length. Now a longer one stays longer, such as 5.5 seconds for 50 characters.
 - **A button that asks for a second press stopped waiting before its message was gone.** This is how **Delete** asks when Lumiverse's own window cannot be used. Now the second press works for as long as the message is up.
 - **Copied stays 2 seconds on the Log's Copy button.** Before, it stayed 1.4 seconds.

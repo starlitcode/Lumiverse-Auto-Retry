@@ -45,6 +45,10 @@ paths:
   only holds settings, such as `<relay-mark ref="k22">`. This is on purpose:
   the extension that asked for it may not read it without its closer. A reply
   that stopped inside a tag counts as cut off too (`markupLeftOpen`).
+- A tag that is only mentioned is not left open: one in backticks or a code
+  block, in a finished comment, or between two words of a labeled note
+  (`withoutNamedTags`). Out-of-character answers name tags often. These only
+  ever clear a cut-off, and never add one.
 - A block a closed tag wraps is left out of the cut-off counts, such as quote
   marks and asterisks, whether its tag is HTML or one somebody invented
   (`withoutClosedContainers`).

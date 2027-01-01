@@ -1189,6 +1189,43 @@ Ready to pick the story back up whenever you are! -->`;
     expect(T.replyProblem(answer.replace(" -->", ""), "", cfg)).toBe("cut off");
     expect(T.replyProblem("<!-- OOC: I'm sorry, but I can't continue with this story. As an AI, I have to decline this request. -->", "", cfg)).not.toBe("");
   });
+  // The shape of a reported answer: a color tag in backticks, and bold broken
+  // over two lines.
+  const places = `<!-- OOC: Got it on the lantern colors, I'll use \`<font color="#aabbcc">\` for the ferryman once we pick the scene back up.
+
+Right now, you're on the jetty:
+
+- **Boat:** Tied up, with the oars inside.
+- **
+
+Wren:** Near the post. I didn't pick a pose, so you're free to set that.
+- **The rest:** Nothing else is set yet, so if you want a lamp or a bench, add it.
+
+Whenever you're ready, go ahead and I'll write his lines in \`#aabbcc\`. -->`;
+  test("is not cut off when it names a tag", () => {
+    expect(T.replyProblem(places, "", cfg)).toBe("");
+    expect(T.replyProblem(places.replace(" -->", ""), "", cfg)).toBe("cut off");
+    for (const tag of ['<font color="#aabbcc">', '<div class="card">', "<details>", "<tide_state>", "<think>", '<span style="color:red">'])
+      for (const reply of [
+        "<!-- OOC: Got it, I will use `" + tag + "` for the ferryman. -->",
+        "<!-- OOC: Got it, I will use " + tag + " for the ferryman. -->",
+        "<!-- OOC: The format is:\n\n" + tag + "\n\nI will use it from now on. -->",
+        'The boat rocked. "Hold on," she said.\n\n<!-- OOC: I used ' + tag + " for the ferryman. -->",
+        "(OOC: Got it, I will use `" + tag + "` for the ferryman.)",
+      ])
+        expect([reply, T.replyProblem(reply, "", cfg)]).toEqual([reply, ""]);
+    for (const tag of ['<font color="#aabbcc">', "<div>", "<details>"])
+      expect([tag, T.replyProblem("(OOC: Got it, I will use " + tag + " for the ferryman.)", "", cfg)]).toEqual([tag, ""]);
+  });
+  test("a tag really left open beside one is still cut off", () => {
+    for (const reply of [
+      "The color is `<b>`.\n\n<div class=\"card\">The boat rocked.",
+      "<!-- OOC: I used <div> here. -->\n<details>\n<summary>Tide</summary>\nThe water is low.",
+      '(OOC: sure, she can swim.)\n\n<font color="#aabbcc">"Hold on," she said.',
+      "<!-- OOC: I used `<div>` here. -->\nThe boat rocked <span style=\"col",
+    ])
+      expect([reply, T.replyProblem(reply, "", cfg)]).toEqual([reply, "cut off"]);
+  });
   test("a tracker in a comment is still empty", () => {
     for (const reply of ["<!-- -->", "<!-- time: 21:40; mood: tense -->", "<!--\nMood: wary, and she keeps looking at the door.\nPlace: the old ferry landing by the mill.\n-->", '<!-- {"mood": "wary"} -->', "<!-- end of scene -->"])
       expect([reply, T.replyProblem(reply, "", cfg)]).toEqual([reply, "empty"]);
