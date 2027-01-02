@@ -2374,9 +2374,7 @@ console.log("\nhints");
 // ---- a note is not thrown away on one press ----
 {
   // A note holds writing somebody typed and there is no undo, so it goes the
-  // way a preset does. The panel here is carried by the page, which is the
-  // layout where a dialog would cost the reader their place, so the question is
-  // asked on the button itself.
+  // way a preset does, with a question.
   const { out, errors } = await inPanel(
     browser,
     { viewport: { width: 480, height: 1030 }, touch: true, settings: { refusalNote: true } },
@@ -2404,8 +2402,8 @@ console.log("\nhints");
         await frame();
         await new Promise((r) => setTimeout(r, 200));
         const afterOne = notes();
-        // Said in a Lumiverse notification, which the panel asks the backend for.
-        const said = (window.__sent || []).filter((m) => m && m.type === "notify").map((m) => m.text).join(" | ");
+        const ask = document.querySelector("[data-ar-ask]");
+        const said = ask ? ask.textContent : "";
         const again = modal.querySelector('[data-ar-note-drop="1"]');
         // Every box around the button, kept from before the press, so the one
         // that closes can be found by what it does rather than by its markup.
@@ -2414,11 +2412,10 @@ console.log("\nhints");
         // In sight, as someone pressing it sees it. A note with no room to
         // show closes at once, since none of it is seen.
         if (again) again.scrollIntoView({ block: "center" });
-        await frame();
-        if (again) {
-          again.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
-          again.click();
-        }
+        await new Promise((r) => setTimeout(r, 200));
+        if (ask) [...ask.querySelectorAll("button")].pop().click();
+        // The answer is handed on a moment after the press.
+        await new Promise((r) => setTimeout(r, 0));
         // The note has to be on its way from the first frames. A curve that
         // eases in holds still for its first few frames and then jumps, which
         // on a phone reads as the note sticking. Read off its height two
@@ -2436,8 +2433,8 @@ console.log("\nhints");
   );
   check("there are two notes to work with", out.had === 2, out);
   check("one press removes nothing", out.afterOne === out.had, out);
-  check("and it says what a second press would do", /press it again/i.test(out.said), out.said);
-  check("the second press removes it", out.afterTwo === out.had - 1, out);
+  check("and it asks, naming the note", /Remove note 2\?/.test(out.said), out.said);
+  check("a yes removes it", out.afterTwo === out.had - 1, out);
   check("its space starts closing straight away rather than sticking", out.early != null && !out.early.rest, out.early);
   check("no console errors", errors.length === 0, errors);
 }
@@ -12326,8 +12323,8 @@ console.log("\nanything taken off the panel leaves smoothly");
       press: "#__lvRetryLog [data-ar-log-clear]",
     },
     {
-      // A second note added, and its remove pressed once, which asks. The
-      // press recorded is the second, which removes it.
+      // A second note added, and its remove pressed, which asks. The press
+      // recorded is the answer, which removes it.
       name: "a note removed",
       opts: { settings: { refusalNote: true } },
       set: async (page) => {
@@ -12336,11 +12333,11 @@ console.log("\nanything taken off the panel leaves smoothly");
           document.querySelector('#modal button[aria-label="Add another note"]').click();
           await new Promise((r) => setTimeout(r, 700));
           document.querySelector('#modal [data-ar-note-drop="1"]').click();
-          await new Promise((r) => setTimeout(r, 100));
+          await new Promise((r) => setTimeout(r, 400));
         });
       },
       sel: '#modal [data-ar-note-row="1"]',
-      press: '#modal [data-ar-note-drop="1"]',
+      press: "[data-ar-ask] button:last-of-type",
     },
   ];
   const SIZES = [
@@ -17888,15 +17885,17 @@ console.log("\nnote list");
       // one that is left.
       boxes()[1].value = "second";
       boxes()[1].dispatchEvent(new Event("input", { bubbles: true }));
-      // Twice. A note holds writing and there is no undo, so the first press
-      // arms the button and the second removes it.
-      // Twice, then past the travel: the row's space is let down before it goes.
-      const drop = (n) => {
+      // A note holds writing and there is no undo, so it asks. A yes in the
+      // first 300 ms is the end of a double tap and does not count. Then past
+      // the travel, since its space closes before it goes.
+      const drop = async (n) => {
         n.click();
-        n.click();
+        await new Promise((r) => setTimeout(r, 330));
+        const ask = document.querySelector("[data-ar-shade]:not([data-ar-leaving]) [data-ar-ask]");
+        if (ask) [...ask.querySelectorAll("button")].pop().click();
       };
       const settled = () => new Promise((r) => setTimeout(r, 380));
-      drop(minuses()[0]);
+      await drop(minuses()[0]);
       await settled();
       const afterRemove = { notes: boxes().length, left: boxes()[0].value };
 
@@ -17906,9 +17905,9 @@ console.log("\nnote list");
       const atCap = { notes: boxes().length, plusOff: plus.disabled };
 
       // And back down to the floor.
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 12; i++) {
         const m = minuses();
-        if (m.length) drop(m[m.length - 1]);
+        if (m.length) await drop(m[m.length - 1]);
         await settled();
       }
       await frame();
