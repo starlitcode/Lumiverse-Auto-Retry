@@ -24,6 +24,9 @@ const Z_LIVE_LOG = 2147483000;
 const Z_TOAST = 2147483100;
 const Z_HINT = 2147483300;
 const Z_OVERLAY = 2147483600;
+// The dim behind a box over the page.
+const SHADE_CSS =
+  "position:fixed;inset:0;z-index:" + Z_OVERLAY + ";display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--lumiverse-modal-backdrop,rgba(0,0,0,.6));font-family:var(--lumiverse-font-family,system-ui)";
 
 const STORE_KEY = "lv-auto-retry:settings:v1";
 // Per browser only, not synced.
@@ -109,13 +112,6 @@ const BRIEF_SAID_MS = 4000;
 // the same way, and so do Auto Refine and Auto Foley.
 function timeToRead(words: string, least: number): number {
   return Math.max(least, 2000 + words.length * 70);
-}
-// The least time Lumiverse shows each kind of notification.
-const NOTE_LEAST_MS = { success: 4000, info: 5000, warning: 6000, error: 8000 };
-// How long a button waits for its second press: as long as the notification
-// that asks for it, and a moment more for it to come up and fade.
-function armMs(words: string, kind: keyof typeof NOTE_LEAST_MS): number {
-  return timeToRead(words, NOTE_LEAST_MS[kind]) + 500;
 }
 // A line newer than this stays, so the press that set it does not remove it.
 const SAID_HOLD_MS = 300;
@@ -8178,28 +8174,6 @@ export function setup(ctx: Ctx, opts?: any) {
   const HELD_NOTES = 5;
   const heldNotes: Array<{ kind: NoteKind; text: string }> = [];
 
-  // Anything that throws writing away asks first: in the host dialog, or on the
-  // button itself where a dialog would reset the page scroll (the drawer). The
-  // same in Auto Refine.
-  const armedFor = new Map<string, any>();
-  disposers.push(() => {
-    armedFor.forEach((t) => {
-      try {
-        clearTimeout(t);
-      } catch (_) {}
-    });
-    armedFor.clear();
-  });
-
-  function pageHasScroll(): boolean {
-    try {
-      const page: any = document.scrollingElement || document.documentElement;
-      return !!page && page.scrollHeight > page.clientHeight + 4;
-    } catch (_) {
-      return false;
-    }
-  }
-
   // stepFold moves a box one frame at a time, at most FOLD_FRAME_MS a frame,
   // since a CSS transition can jump to the end on a busy page. seenRoom gives
   // how much of the part can be seen, in CSS pixels, so only that much is
@@ -8621,50 +8595,96 @@ export function setup(ctx: Ctx, opts?: any) {
       showToast("That did not work. The Log says why.", { kind: "warning" });
     }
   }
-  // Sets how Lumiverse draws a question: danger deletes or loses something,
-  // warning is a caution that loses nothing, default is plain. The same as Auto
-  // Refine.
+  // Every question is drawn here, not by Lumiverse, whose dialog locks the page
+  // and loses its scroll. The yes is on the right. The same in Auto Refine.
   type AskKind = "danger" | "warning" | "default";
-  const ASK_NOTE: Record<AskKind, NoteKind> = { danger: "error", warning: "warning", default: "info" };
+  let closeQuestion: (() => void) | null = null;
+  disposers.push(() => {
+    if (closeQuestion) closeQuestion();
+  });
+  function askBox(q: { title: string; message: string; confirmLabel: string; variant: AskKind }): Promise<boolean> {
+    return new Promise((resolve) => {
+      if (closeQuestion) closeQuestion();
+      const edge =
+        q.variant === "danger"
+          ? "var(--lumiverse-danger,#ef4444)"
+          : q.variant === "warning"
+            ? "var(--lumiverse-warning,#f59e0b)"
+            : "var(--lumiverse-primary,#9370db)";
+      const from = document.activeElement as HTMLElement | null;
+      const overlay = document.createElement("div");
+      markOwnUI(overlay);
+      overlay.setAttribute("data-ar-shade", "1");
+      overlay.style.cssText = SHADE_CSS;
+      const box = document.createElement("div");
+      box.setAttribute("role", "alertdialog");
+      box.setAttribute("data-ar-ask", q.variant);
+      box.setAttribute("data-ar-card", "1");
+      box.setAttribute("data-ar-glass", "1");
+      box.setAttribute("aria-modal", "true");
+      box.setAttribute("aria-label", q.title);
+      box.style.cssText =
+        "display:flex;flex-direction:column;gap:10px;width:min(420px,96vw);max-height:calc(100vh - 32px);overflow-y:auto;box-sizing:border-box;padding:14px;background-color:var(--lumiverse-card-bg-solid,rgb(24,20,34));background-image:linear-gradient(var(--lumiverse-bg-elevated,rgba(35,30,48,.9)),var(--lumiverse-bg-elevated,rgba(35,30,48,.9)));border:1px solid " + edge + ";border-left-width:3px;border-radius:var(--lumiverse-radius-lg,12px);box-shadow:var(--lumiverse-shadow-xl,0 20px 60px rgba(0,0,0,.5));color:var(--lumiverse-text,#eee)";
+      const title = document.createElement("div");
+      title.textContent = q.title;
+      title.style.cssText =
+        "font-size:14px;font-weight:600;overflow-wrap:anywhere;color:" + (q.variant === "default" ? "var(--lumiverse-text,#eee)" : edge);
+      const words = document.createElement("div");
+      words.id = nextId();
+      words.textContent = q.message;
+      words.style.cssText = "font-size:13px;line-height:1.5;overflow-wrap:anywhere";
+      box.setAttribute("aria-describedby", words.id);
+      const opened = Date.now();
+      const answer = (said: boolean) => {
+        // The second tap of a double tap must not answer it.
+        if (said && Date.now() - opened < 300) return;
+        window.removeEventListener("keydown", onKey, true);
+        closeQuestion = null;
+        leaveAway(overlay);
+        // On a touch screen, focus in a text box would open the keyboard.
+        const types = !!from && /^(TEXTAREA|INPUT)$/.test(from.tagName) && matchMedia("(pointer: coarse)").matches;
+        if (from && from !== document.body && from.isConnected && !types) from.focus({ preventScroll: true });
+        resolve(said);
+      };
+      const no = btn("Cancel", false);
+      no.addEventListener("click", () => answer(false));
+      const yes = btn(q.confirmLabel, true);
+      yes.addEventListener("click", () => answer(true));
+      // On the window, so the settings window behind it gets no key.
+      const onKey = (e: KeyboardEvent) => {
+        e.stopImmediatePropagation();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          answer(false);
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          (document.activeElement === no ? yes : no).focus();
+        } else if (e.repeat || !box.contains(document.activeElement)) {
+          e.preventDefault();
+        }
+      };
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap";
+      row.append(no, yes);
+      box.append(title, words, row);
+      overlay.appendChild(box);
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) answer(false);
+      });
+      window.addEventListener("keydown", onKey, true);
+      (document.body || document.documentElement).appendChild(overlay);
+      // Through the button's tone, so hover does not put the accent back.
+      if (q.variant === "danger") (yes as any).__setTone(edge, "var(--lumiverse-danger-hover,#dc2626)");
+      ensureReadableTree(box, 2.6);
+      closeQuestion = () => answer(false);
+      (q.variant === "default" ? yes : no).focus({ preventScroll: true });
+    });
+  }
   async function askFirst(
-    key: string,
     spec: { title: string; message: string; confirmLabel: string; variant: AskKind },
-    armSays: string,
     go: () => void,
   ) {
-    let asked = false;
-    let yes = false;
-    try {
-      if (ctx?.ui?.showConfirm && !pageHasScroll()) {
-        const answer = await (ctx as any).ui.showConfirm({
-          title: spec.title,
-          message: spec.message,
-          variant: spec.variant,
-          confirmLabel: spec.confirmLabel,
-        });
-        asked = true;
-        yes = !!(answer && answer.confirmed);
-      }
-    } catch (_) {
-      asked = false;
-    }
-    if (asked) {
-      if (yes) doConfirmed(go);
-      return;
-    }
-    // Armed per button, and the arming lapses.
-    const waiting = armedFor.get(key);
-    if (waiting) {
-      clearTimeout(waiting);
-      armedFor.delete(key);
-      doConfirmed(go);
-      return;
-    }
-    showToast(armSays, { force: true, kind: ASK_NOTE[spec.variant] });
-    armedFor.set(
-      key,
-      setTimeout(() => armedFor.delete(key), armMs(armSays, ASK_NOTE[spec.variant])),
-    );
+    if (await askBox(spec)) doConfirmed(go);
   }
 
   // A theme can change three ways: the system light/dark query, a class or
@@ -16060,14 +16080,12 @@ export function setup(ctx: Ctx, opts?: any) {
         }
         const held = holdScroll(del);
         askFirst(
-          "preset:" + kind + ":" + name,
           {
             title: "Delete preset",
             message: 'Delete the preset "' + name + '"? There is no undo.',
             confirmLabel: "Delete",
             variant: "danger",
           },
-          'Press Delete again to remove "' + name + '".',
           () => {
             releaseScroll(held);
             presets[kind] = list().filter((x) => x.name !== name);
@@ -17704,7 +17722,6 @@ export function setup(ctx: Ctx, opts?: any) {
             if (notes.length <= 1) return;
             const words = String(note.text || "").trim();
             askFirst(
-              "note:" + i,
               {
                 title: "Remove note",
                 message: words
@@ -17714,7 +17731,6 @@ export function setup(ctx: Ctx, opts?: any) {
                 confirmLabel: "Remove",
                 variant: "danger",
               },
-              "Press it again to remove this note.",
               () => {
                 if (notes.length <= 1) return;
                 // Its space closes smoothly.
@@ -18274,8 +18290,7 @@ export function setup(ctx: Ctx, opts?: any) {
     overlay.id = "__lvRetryReset";
     markOwnUI(overlay);
     overlay.setAttribute("data-ar-shade", "1");
-    overlay.style.cssText =
-      "position:fixed;inset:0;z-index:" + Z_OVERLAY + ";display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--lumiverse-modal-backdrop,rgba(0,0,0,.6));font-family:var(--lumiverse-font-family,system-ui)";
+    overlay.style.cssText = SHADE_CSS;
     const box = document.createElement("div");
     box.setAttribute("role", "dialog");
     box.setAttribute("data-ar-card", "1");
@@ -18606,8 +18621,7 @@ export function setup(ctx: Ctx, opts?: any) {
     const overlay = document.createElement("div");
     markOwnUI(overlay);
     overlay.setAttribute("data-ar-shade", "1");
-    overlay.style.cssText =
-      "position:fixed;inset:0;z-index:" + Z_OVERLAY + ";display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--lumiverse-modal-backdrop,rgba(0,0,0,.6));font-family:var(--lumiverse-font-family,system-ui)";
+    overlay.style.cssText = SHADE_CSS;
     const box = document.createElement("div");
     box.setAttribute("data-ar-card", "1");
     box.setAttribute("data-ar-glass", "1");
@@ -18675,8 +18689,7 @@ export function setup(ctx: Ctx, opts?: any) {
     overlay.id = "__lvRetryNoteDialog";
     markOwnUI(overlay);
     overlay.setAttribute("data-ar-shade", "1");
-    overlay.style.cssText =
-      "position:fixed;inset:0;z-index:" + Z_OVERLAY + ";display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--lumiverse-modal-backdrop,rgba(0,0,0,.6));font-family:var(--lumiverse-font-family,system-ui)";
+    overlay.style.cssText = SHADE_CSS;
     const box = document.createElement("div");
     box.setAttribute("role", "dialog");
     box.setAttribute("data-ar-card", "1");
@@ -18822,8 +18835,7 @@ export function setup(ctx: Ctx, opts?: any) {
     overlay.id = "__lvRetryCrisisNotice";
     markOwnUI(overlay);
     overlay.setAttribute("data-ar-shade", "1");
-    overlay.style.cssText =
-      "position:fixed;inset:0;z-index:" + Z_OVERLAY + ";display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--lumiverse-modal-backdrop,rgba(0,0,0,.6));font-family:var(--lumiverse-font-family,system-ui)";
+    overlay.style.cssText = SHADE_CSS;
     const box = document.createElement("div");
     box.setAttribute("role", "dialog");
     box.setAttribute("data-ar-card", "1");
@@ -19184,6 +19196,7 @@ export function setup(ctx: Ctx, opts?: any) {
             closeCrisisNotice();
           } catch (_) {}
         }
+        if (closeQuestion) closeQuestion();
         // It is on the page, so dismissing the panel does not close it.
         if (closeResetPicker) {
           try {
@@ -19653,7 +19666,6 @@ export function setup(ctx: Ctx, opts?: any) {
 // Exported for test/ only: pure functions, checkable without a browser.
 export const __testing = {
   timeToRead,
-  armMs,
   STOP_ERROR,
   waitWhy,
   streamSpeed,

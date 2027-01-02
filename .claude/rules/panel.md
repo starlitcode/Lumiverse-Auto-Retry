@@ -139,14 +139,17 @@ leaves it out where it is not.
   line already shows the same thing. If it does, leave the notification out.
 - Words that leave by themselves stay long enough to read. Use `timeToRead`:
   2 seconds and 70 ms for each character, and never under the least for that
-  kind. `toastMs` does the same in the backend. A "press again" button waits
-  at least as long as the words that ask for it.
+  kind. `toastMs` does the same in the backend.
+- Every question goes through `askBox` (`askFirst` calls it), never Lumiverse's
+  `showConfirm`. The yes is on the right. One that deletes or costs something
+  starts with the focus on the no. Escape and a tap outside are a no, no key
+  reaches what is behind it, and a yes in the first 300 ms is the end of a
+  double tap. `test/questions.test.ts` holds it.
 - Deleting everything asks twice: a plain question that lists what goes, then a
   second one that may hold a joke. Its buttons stay plain, **Keep my stuff** and
   **Delete everything**, and a fast double tap never answers it. The safe one is
-  on the right and has the focus. It is drawn by the extension, since Escape and
-  a tap outside Lumiverse's own dialog press its left button. Deleting one
-  thing, or resetting some parts, asks once. The joke never hides what is lost,
+  on the right and has the focus, the other way around from every other
+  question. Deleting one thing, or resetting some parts, asks once. The joke never hides what is lost,
   and each extension has its own.
 - In that second question the extension itself is speaking, so "I" is the
   extension. In the docs and the README, "I" is the owner.

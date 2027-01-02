@@ -12538,68 +12538,90 @@ console.log("\nanything added to the panel arrives smoothly");
   }
 }
 
-// ---- a delete is asked as danger ----
-// The question is drawn by what it is: danger for one that deletes or loses
-// something. In Lumiverse's dialog it is the variant; asked on the button
-// instead, the notification is the matching color.
-console.log("\na delete is asked as danger");
-for (const dialog of [true, false]) {
-  const page = await browser.newPage({ viewport: { width: 480, height: 1030 } });
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await stage(page, "<div id=modal></div>");
-  await page.addStyleTag({ content: THEME });
-  await page.addScriptTag({ content: SOURCE, type: "module" });
-  await page.waitForFunction(() => !!window.__setup);
-  const out = await page.evaluate(async (dialog) => {
-    const sent = [];
-    const confirms = [];
-    const acts = {};
-    window.__setup(
-      { events: { on: () => () => {} },
-        sendToBackend: (m) => sent.push(m),
-        onBackendMessage: () => () => {},
-        ui: Object.assign(
-          { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
-            registerInputBarAction: (o) => { const a = { onClick: (cb) => { a.cb = cb; return () => {}; }, destroy: () => {} }; acts[o.id] = a; return a; } },
-          dialog ? { showConfirm: (spec) => { confirms.push(spec); return Promise.resolve({ confirmed: false }); } } : {},
-        ) },
-      { enabled: true, refusalNote: true },
-    );
-    acts["auto-retry-settings"].cb();
-    const modal = document.getElementById("modal");
-    await new Promise((r) => setTimeout(r, 100));
-    for (const h of modal.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
-    await new Promise((r) => setTimeout(r, 400));
-    const add = [...modal.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add another note");
-    if (!add) return { noAdd: true };
-    add.click();
-    await new Promise((r) => setTimeout(r, 100));
-    modal.querySelector('[data-ar-note-drop="1"]').click();
-    await new Promise((r) => setTimeout(r, 200));
-    const res = {
-      variants: confirms.map((c) => c.variant),
-      kinds: sent.filter((m) => m.type === "notify").map((m) => m.kind),
-    };
-    // Its notification is up for 8 seconds, so a second press in that time
-    // still removes the note.
-    if (!dialog) {
-      const notes = () => modal.querySelectorAll("[data-ar-note-drop]").length;
-      const had = notes();
-      await new Promise((r) => setTimeout(r, 6000));
-      modal.querySelector('[data-ar-note-drop="1"]').click();
-      await new Promise((r) => setTimeout(r, 900));
-      res.had = had;
-      res.left = notes();
-    }
-    return res;
-  }, dialog);
-  const asked = out.variants && out.variants.length ? out.variants[0] === "danger" : out.kinds && out.kinds[0] === "error";
-  check((dialog ? "with Lumiverse's dialog" : "asked on the button") + ": deleting a note is asked as danger", !!asked, out);
-  if (!dialog) check("asked on the button: a second press 6 seconds later still removes it", out.left < out.had, out);
-  check("no page errors", errors.length === 0, errors);
-  await page.close();
-}
+// ---- a question is a pop-up of our own ----
+// Drawn by what it is: danger for one that deletes or loses something. It never
+// goes through Lumiverse, whose dialog would close or lock what is behind it.
+console.log("\na question is a pop-up of our own");
+for (const [look, css] of [["dark", ""], ["light", JSON.parse(readFileSync(join(root, "test", "lumiverse-themes.json"), "utf8")).light]])
+  for (const [size, viewport, touch] of [["phone", { width: 390, height: 780 }, true], ["laptop", { width: 1280, height: 860 }, false]]) {
+    const where = look + ", " + size + ": ";
+    const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await stage(page, "<div id=modal></div>");
+    await page.addStyleTag({ content: THEME });
+    if (css) await page.addStyleTag({ content: css });
+    await page.addScriptTag({ content: SOURCE, type: "module" });
+    await page.waitForFunction(() => !!window.__setup);
+    await page.evaluate(async () => {
+      window.__hostAsked = 0;
+      const acts = {};
+      window.__setup(
+        { events: { on: () => () => {} },
+          sendToBackend: () => {},
+          onBackendMessage: () => () => {},
+          ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+                showConfirm: () => { window.__hostAsked++; return Promise.resolve({ confirmed: true }); },
+                registerInputBarAction: (o) => { const a = { onClick: (cb) => { a.cb = cb; return () => {}; }, destroy: () => {} }; acts[o.id] = a; return a; } } },
+        { enabled: true, refusalNote: true },
+      );
+      acts["auto-retry-settings"].cb();
+      const modal = document.getElementById("modal");
+      await new Promise((r) => setTimeout(r, 100));
+      for (const h of modal.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+      await new Promise((r) => setTimeout(r, 400));
+      [...modal.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Add another note").click();
+      await new Promise((r) => setTimeout(r, 400));
+      const ta = modal.querySelector('[data-ar-note-drop="1"]').closest("[data-ar-note]");
+      const box = (ta || modal).querySelector("textarea");
+      box.value = "saltmarshlanternkeeper".repeat(6);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const notes = () => page.evaluate(() => document.querySelectorAll("#modal [data-ar-note-drop]").length);
+    const up = () => page.evaluate(() => !!document.querySelector("[data-ar-shade]:not([data-ar-leaving]) [data-ar-ask]"));
+    const press = () => page.evaluate(() => {
+      const b = document.querySelector('#modal [data-ar-note-drop="1"]');
+      b.focus();
+      b.click();
+    });
+    const had = await notes();
+    await press();
+    await page.waitForTimeout(500);
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector("[data-ar-ask]");
+      if (!box) return null;
+      const r = box.getBoundingClientRect();
+      const b = [...box.querySelectorAll("button")];
+      return { labels: b.map((x) => x.textContent).join(), kind: box.getAttribute("data-ar-ask"), onNo: document.activeElement === b[0], tall: Math.min(...b.map((x) => x.getBoundingClientRect().height)), fits: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && box.scrollWidth <= box.clientWidth + 1, host: window.__hostAsked };
+    });
+    check(where + "removing a note asks as danger, in our own pop-up, Cancel in focus", !!seen && seen.labels === "Cancel,Remove" && seen.kind === "danger" && seen.onNo && !seen.host, seen);
+    check(where + "a very long word stays inside it, and its buttons are large enough", !!seen && seen.fits && seen.tall >= (touch ? 32 : 24), seen);
+    await page.evaluate(() => { window.__through = 0; document.addEventListener("keydown", () => window.__through++); });
+    await page.keyboard.press("Tab");
+    const one = await page.evaluate(() => document.activeElement.textContent);
+    await page.keyboard.press("Tab");
+    const two = await page.evaluate(() => document.activeElement.textContent);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    const after = await page.evaluate(() => ({ through: window.__through, back: document.activeElement.getAttribute("data-ar-note-drop") }));
+    check(where + "Tab stays in it, and the settings behind get no key", one === "Remove" && two === "Cancel" && after.through === 0, [one, two, after]);
+    check(where + "Escape keeps the note, and the focus goes back to the button", !(await up()) && (await notes()) === had && after.back === "1", after);
+    await press();
+    await page.waitForTimeout(300);
+    await page.mouse.click(3, 3);
+    await page.waitForTimeout(400);
+    check(where + "a tap outside keeps the note", !(await up()) && (await notes()) === had);
+    await press();
+    await page.evaluate(() => [...document.querySelectorAll("[data-ar-ask] button")].pop().click());
+    await page.waitForTimeout(400);
+    check(where + "a double tap does not answer it", (await up()) && (await notes()) === had);
+    await page.evaluate(() => [...document.querySelectorAll("[data-ar-ask] button")].pop().click());
+    await page.waitForTimeout(900);
+    check(where + "Remove removes the note, and the pop-up is gone", (await notes()) === had - 1 && !(await page.evaluate(() => !!document.querySelector("[data-ar-ask]"))), { had, now: await notes() });
+    check(where + "no page errors", errors.length === 0, errors);
+    await context.close();
+  }
 
 console.log("\nthe quick toggle syncs");
 {
