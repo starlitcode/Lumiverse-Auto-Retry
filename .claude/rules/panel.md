@@ -143,7 +143,9 @@ leaves it out where it is not.
   at least as long as the words that ask for it.
 - Deleting everything asks twice: a plain question that lists what goes, then a
   second one that may hold a joke. Its buttons stay plain, **Keep my stuff** and
-  **Delete everything**, and a fast double tap never answers it. Deleting one
+  **Delete everything**, and a fast double tap never answers it. The safe one is
+  on the right and has the focus. It is drawn by the extension, since Escape and
+  a tap outside Lumiverse's own dialog press its left button. Deleting one
   thing, or resetting some parts, asks once. The joke never hides what is lost,
   and each extension has its own.
 - In that second question the extension itself is speaking, so "I" is the
