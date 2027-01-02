@@ -197,7 +197,7 @@ const NOTE_FROM_TRY_MAX = 20;
 const STREAM_BUF_MAX = 200000;
 
 // Bumped each release; shown in the startup log and debug info.
-const VERSION = "5.45.1";
+const VERSION = "5.46.0";
 
 // The mark attribute holds an install code and data-spindle-ext-id the name.
 // Own parts match by name, or by the panel's code where no name is written.
@@ -18467,10 +18467,12 @@ export function setup(ctx: Ctx, opts?: any) {
       row.style.display = frozen ? "none" : "flex";
       confirmWrap.style.display = frozen ? "flex" : "none";
       // The shown step fades and slides into place.
-      const shown = frozen ? confirmWrap : row;
-      if (!noMotion() && typeof (shown as any).animate === "function")
+      slideIn(frozen ? confirmWrap : row);
+    };
+    const slideIn = (shown: any) => {
+      if (!noMotion() && typeof shown.animate === "function")
         try {
-          (shown as any).animate(
+          shown.animate(
             [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }],
             { duration: 200, easing: "ease-out" },
           );
@@ -18502,7 +18504,26 @@ export function setup(ctx: Ctx, opts?: any) {
       return lines.join(" ");
     };
 
+    // Asked second, and only with every box ticked, presets included.
+    let really = false;
+    const askReally = () => {
+      really = true;
+      confirmHead.textContent = "Okay, but really?";
+      confirmText.textContent =
+        "Every preset you saved is deleted right away. Without a file you exported, I cannot bring them back, and neither can the person who made Auto Retry, since they cannot see your data. Not even if you ask nicely. " +
+        (chosen().length ? "The settings wait for Save, but the presets do not. " : "") +
+        "I retry things for a living, and this is the one thing I cannot retry.";
+      yes.textContent = "Delete everything";
+      back.textContent = "Keep my stuff";
+      // The safe button goes where the finger is, so a double tap keeps
+      // everything.
+      confirmRow.appendChild(back);
+      slideIn(confirmWrap);
+      focusQuietly(back);
+    };
+
     back.addEventListener("click", () => {
+      if (really) return close();
       freeze(false);
       sayLine(status, "", false, box);
       focusQuietly(go);
@@ -18523,6 +18544,7 @@ export function setup(ctx: Ctx, opts?: any) {
     });
 
     yes.addEventListener("click", () => {
+      if (!really && presetCb.checked && tickable.every((input) => input.checked)) return askReally();
       const ids = chosen();
       const done = applyReset(ids, presetCb.checked);
       close();

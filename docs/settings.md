@@ -207,6 +207,8 @@ A reset fills in the defaults but does not save them, the same as an import. Pre
 
 **Delete saved presets** sits apart from the rest, and it is the one thing closing the panel does not undo. Presets are stored separately from settings, so they are deleted straight away. **Tick every setting** never ticks it.
 
+With **Delete saved presets** and every other box ticked, **Yes, reset and delete** asks a second time, and only **Delete everything** goes ahead. **Keep my stuff** closes the list with nothing changed.
+
 A reset never touches your chats, your replies or your characters.
 
 ## The on-screen panel

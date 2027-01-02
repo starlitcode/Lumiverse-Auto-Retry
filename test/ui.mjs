@@ -18927,6 +18927,86 @@ console.log("\nreset confirmation");
   check("no console errors", errors.length === 0, errors);
 }
 
+// With every box ticked, presets included, it asks a second time.
+console.log("\nreset everything asks twice");
+for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "laptop", width: 1280, height: 800 }]) {
+  const { out, errors } = await inPanel(browser, { viewport: { width: size.width, height: size.height } }, async (page) =>
+    page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (const h of document.querySelectorAll('[role="button"][aria-expanded="false"]')) h.click();
+      await wait(500);
+      const el = document.querySelector('[data-ar-row="maxRetries"] input');
+      el.value = "9";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      const swap = document.querySelector('[data-ar-row="refusalExtraPhrases"] textarea');
+      swap.value = "cat => dog";
+      swap.dispatchEvent(new Event("change", { bubbles: true }));
+      const bar = document.querySelector('[data-ar-presets="notes"]');
+      bar.querySelector('input[placeholder="A name for this preset"]').value = "trial";
+      [...bar.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save as new").click();
+      await wait(50);
+      const box = () => document.getElementById("__lvRetryReset");
+      const press = async (t) => {
+        const b = box() && [...box().querySelectorAll("button")].find((x) => x.textContent.trim() === t);
+        const at = b ? b.getBoundingClientRect() : null;
+        if (b) b.click();
+        await wait(60);
+        return at && { x: at.left + at.width / 2, y: at.top + at.height / 2 };
+      };
+      const look = () => ({
+        head: box() ? document.querySelector("[data-ar-reset-confirm]").previousElementSibling.textContent : "",
+        text: box() ? document.querySelector("[data-ar-reset-confirm]").textContent : "",
+        presets: JSON.parse(localStorage.getItem("lv-auto-retry:presets:v1")).notes.length,
+        retries: document.querySelector('[data-ar-row="maxRetries"] input').value,
+        open: !!box(),
+      });
+      const start = async (every) => {
+        [...document.querySelectorAll("button")].find((b) => /^Reset/.test(b.textContent.trim())).click();
+        await wait(60);
+        await press("Tick every setting");
+        if (every) box().querySelector('[data-ar-reset="presets"] input').checked = true;
+        await press("Reset ticked");
+      };
+      const gone = async () => { for (let i = 0; i < 40 && box(); i++) await wait(50); };
+      await start(true);
+      await wait(250);
+      const at = await press("Yes, reset and delete");
+      await wait(250);
+      const second = look();
+      // What a second tap in the same place lands on.
+      const under = at && document.elementFromPoint(at.x, at.y);
+      const hit = under && under.closest("button");
+      second.under = hit ? hit.textContent.trim() : "";
+      const card = box() && box().firstElementChild;
+      const b = card && card.getBoundingClientRect();
+      second.fits = !!b && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+      await press("Keep my stuff");
+      await gone();
+      const kept = look();
+      // Settings alone ask once, since nothing is kept until Save.
+      await start(false);
+      await press("Yes, reset");
+      await gone();
+      const settings = look();
+      el.value = "9";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      await start(true);
+      await press("Yes, reset and delete");
+      await press("Delete everything");
+      await gone();
+      return { second, kept, settings, done: look() };
+    }),
+  );
+  const ck = (what, pass, detail) => check(size.name + ": " + what, pass, detail);
+  ck("with every box ticked, Yes asks once more and nothing has changed", out.second.head === "Okay, but really?" && /I cannot bring them back, and neither can/.test(out.second.text) && out.second.presets === 1 && out.second.retries === "9", out.second);
+  ck("a second tap in the same place does not land on Delete everything", out.second.under !== "Delete everything", out.second);
+  ck("the second question fits", out.second.fits, out.second);
+  ck("Keep my stuff closes it with nothing changed", !out.kept.open && out.kept.presets === 1 && out.kept.retries === "9", out.kept);
+  ck("every setting without the presets asks once", !out.settings.open && out.settings.presets === 1 && out.settings.retries !== "9", out.settings);
+  ck("Delete everything goes through with it", !out.done.open && out.done.presets === 0 && out.done.retries !== "9", out.done);
+  ck("no console errors", errors.length === 0, errors);
+}
+
 // The two things a reset can do are not equally serious, and the confirmation
 // has to say which one this is. Settings go back and are undone by closing the
 // panel; presets are gone. Painting both the same would make the warning worth

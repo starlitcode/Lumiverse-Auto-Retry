@@ -141,6 +141,13 @@ leaves it out where it is not.
   2 seconds and 70 ms for each character, and never under the least for that
   kind. `toastMs` does the same in the backend. A "press again" button waits
   at least as long as the words that ask for it.
+- Deleting everything asks twice: a plain question that lists what goes, then a
+  second one that may hold a joke. Its buttons stay plain, **Keep my stuff** and
+  **Delete everything**, and a fast double tap never answers it. Deleting one
+  thing, or resetting some parts, asks once. The joke never hides what is lost,
+  and each extension has its own.
+- In that second question the extension itself is speaking, so "I" is the
+  extension. In the docs and the README, "I" is the owner.
 - Copying and pasting send no notification. The phone or computer shows its
   own. Only a copy that fails warns, since nothing else says so.
 

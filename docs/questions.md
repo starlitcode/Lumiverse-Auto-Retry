@@ -202,6 +202,12 @@ Open **Import / export** in the settings and press **Export to file**. See [Impo
 
 No. Auto Retry does not connect to anything on the internet by itself. With **Several tries at once** on, it asks Lumiverse to send your prompt to your own model connection, the same one your replies use. See [Privacy](privacy.md#it-works-inside-your-own-lumiverse).
 
+**I deleted everything by accident. Can you get it back?**
+
+No. Your data is kept by the Lumiverse you use, and none of it reaches me, so I have no copy to send you. If you exported a file before, import it. See [Import and export](import-export.md). Exporting one now and then is the only backup this extension makes. That is why deleting everything asks twice. See [Resetting](settings.md#resetting).
+
+**Something is missing and I did not delete it.** That is a bug, so please tell me. Say what is gone, what you pressed last and which version you have. See [Help and feedback](../README.md#help-and-feedback).
+
 **Can it see my API keys?**
 
 No. Lumiverse does not give API keys to extensions. See [What it cannot reach](privacy.md#what-it-cannot-reach).

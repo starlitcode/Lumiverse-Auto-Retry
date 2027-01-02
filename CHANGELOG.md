@@ -8,6 +8,16 @@ Versions follow [Semantic Versioning](https://semver.org). A new major version m
 
 ---
 
+## 5.46.0
+
+_2027-01-01_
+
+### Added
+
+- **A second question before everything is deleted.** **Reset…** asks twice when every box is ticked, **Delete saved presets** included. It says that only a file you exported can bring your data back, since I cannot see it. **Keep my stuff** changes nothing. Resetting only some parts asks once, as before. See [Resetting](docs/settings.md#resetting).
+
+---
+
 ## 5.45.1
 
 _2027-01-01_
