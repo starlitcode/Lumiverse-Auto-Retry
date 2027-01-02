@@ -1343,6 +1343,7 @@ const HTML_TAG = /<\/?[a-zA-Z][\w:-]*(?:"[^"]*"|'[^']*'|[^'">]){0,400}>/g;
 // quote keeps "3 < 4 and 5 > 2".
 const BROKEN_TAG = /<\/?[a-zA-Z][\w:-]*\s[^<>"']{0,200}["'][^<>]{0,400}>/g;
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+const NOTHING_SHOWN = /[\u00ad\u200b-\u200f\u2060-\u2064\u3164\ufeff]/g;
 function stripMarkup(text) {
     return String(text == null ? "" : text).replace(HTML_TAG, "").replace(BROKEN_TAG, "").replace(COLOR_MARKS, "");
 }
@@ -1769,8 +1770,9 @@ function cutOffSigns(text, retryOnNoPunct, cfg) {
         return false;
     if ((t.match(/```/g) || []).length % 2 === 1)
         return true; // open code fence
-    if ((t.replace(/```/g, "").match(/`/g) || []).length % 2 === 1)
-        return true; // open inline code
+    // Open inline code. A backtick can also be an arm in a face such as (´ω`).
+    if ((t.replace(/```/g, "").replace(/([^\x00-\x7f])`(?=[)\uff09])/g, "$1").match(/`/g) || []).length % 2 === 1)
+        return true;
     const used = withoutNamedTags(shown);
     if (markupLeftOpen(shown) && markupLeftOpen(used))
         return true; // stopped inside a tag or a container
@@ -1820,12 +1822,13 @@ function cutOffSigns(text, retryOnNoPunct, cfg) {
     if ((curly.match(/\u201C/g) || []).length !== (curly.match(/\u201D/g) || []).length &&
         curly.lastIndexOf("\u201C") > curly.lastIndexOf("\u201D"))
         return true; // mismatched smart quotes, the last one opening
-    if (/[,;]$/.test(prose))
-        return true; // cut mid-clause
+    // Cut mid-clause. Greek asks with a semicolon, so one ends a sentence there.
+    if (/[,;]$/.test(prose) && !/[\u0370-\u03ff\u1f00-\u1fff][^.!?;\n]*;$/.test(prose))
+        return true;
     // A JSON status block cut inside itself. Only unclosed "{" counts.
     if ((prose.match(/\{/g) || []).length > (prose.match(/\}/g) || []).length)
         return true;
-    if (retryOnNoPunct && !endsOnPunctuation(t) && !endsOnABlock(shown, t) && !endsOnSignOff(t))
+    if (retryOnNoPunct && !endsOnPunctuation(t) && !/\bhttps?:\/\/[^\s/]+\.[a-z]{2,}\S*$/i.test(t) && !endsOnABlock(shown, t) && !endsOnSignOff(t))
         return true;
     return false;
 }
@@ -2149,7 +2152,13 @@ const GLUED_ENGLISH = 0.06;
 const GLUED_COMMON = new Set("the and a an to of in i you he she it was her his him that with for on at but not is as my me so we they be had have this just".split(" "));
 const GLUED_KNOWN = /^(?:supercalifragilisticexpialidocious|pneumonoultramicroscopicsilicovolcanoconiosis|antidisestablishmentarianism|floccinaucinihilipilification|hippopotomonstrosesquippedaliophobia|incomprehensibilities|uncharacteristically|counterrevolutionary|internationalization|institutionalization)$/i;
 function gluedVerdict(visible) {
-    const text = withoutCode(visible).replace(/\bhttps?:\/\/\S+|\bwww\.\S+|\S+@\S+\.\S+|[@#][\w.-]+/gi, " ");
+    // An email is looked for one word at a time, since a pattern for it takes far
+    // too long on a picture written out as text.
+    const text = withoutCode(visible)
+        .replace(/\bdata:[\w.+-]+\/[\w.+-]+[;,][^\s)"'>]*/gi, " ")
+        .replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, " ")
+        .replace(/\S+/g, (w) => (/^[^@]+@[^@]+\.[^@]/.test(w) ? " " : w))
+        .replace(/[@#][\w.-]+/g, " ");
     const words = text.split(/\s+/).filter(Boolean);
     if (words.length >= GLUED_LANG_WORDS) {
         let common = 0;
@@ -4216,6 +4225,9 @@ function replyProblem(content, thought, cfg) {
     // which breaks phrase matching.
     content = String(content == null ? "" : content).replace(/\u2800/g, " ");
     thought = String(thought == null ? "" : thought).replace(/\u2800/g, " ");
+    // Characters that show nothing make no reply.
+    if (cfg.retryOnEmpty && content && !content.replace(NOTHING_SHOWN, "").trim())
+        return "empty";
     // Your own hard failures are checked first, since every other check would
     // retry an error message.
     if (cfg.ignoreHardErrors && isOwnHardFailure(content, cfg))
@@ -5179,6 +5191,17 @@ export function setup(ctx, opts) {
     }
     function savedUp(msg) {
         const what = String((msg && msg.what) || "");
+        // Every tab hears this. One from another tab or device means this copy is
+        // old, and Save here would write it over theirs.
+        if (msg && msg.saveId && !mySaves.has(msg.saveId)) {
+            if (what === "settings")
+                loadFromAccount();
+            else if (what === "presets")
+                loadPresetsFromAccount();
+            else if (what === "state")
+                loadStateFromAccount();
+            return;
+        }
         const w = waitingOn[what];
         if (!w || !w.id || w.id !== msg.saveId)
             return;
@@ -5252,8 +5275,11 @@ export function setup(ctx, opts) {
             clearTimeout(unsentTimer);
         unsentTimer = setTimeout(sendUnsent, UNSENT_AGAIN_MS);
     }
+    const mySaves = new Set();
     function saveId() {
-        return "ar-save-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+        const id = "ar-save-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+        mySaves.add(id);
+        return id;
     }
     let settingsWaiting = null;
     let presetsWaiting = null;
@@ -8940,9 +8966,6 @@ export function setup(ctx, opts) {
             box.setAttribute("aria-describedby", words.id);
             const opened = Date.now();
             const answer = (said) => {
-                // The second tap of a double tap must not answer it.
-                if (said && Date.now() - opened < 300)
-                    return;
                 window.removeEventListener("keydown", onKey, true);
                 closeQuestion = null;
                 leaveAway(overlay);
@@ -8952,10 +8975,15 @@ export function setup(ctx, opts) {
                     from.focus({ preventScroll: true });
                 resolve(said);
             };
+            // The second tap of a double tap must not answer it, yes or no.
+            const tap = (said) => {
+                if (Date.now() - opened >= 300)
+                    answer(said);
+            };
             const no = btn("Cancel", false);
-            no.addEventListener("click", () => answer(false));
+            no.addEventListener("click", () => tap(false));
             const yes = btn(q.confirmLabel, true);
-            yes.addEventListener("click", () => answer(true));
+            yes.addEventListener("click", () => tap(true));
             // On the window, so the settings window behind it gets no key.
             const onKey = (e) => {
                 e.stopImmediatePropagation();
@@ -8978,7 +9006,7 @@ export function setup(ctx, opts) {
             overlay.appendChild(box);
             overlay.addEventListener("click", (e) => {
                 if (e.target === overlay)
-                    answer(false);
+                    tap(false);
             });
             window.addEventListener("keydown", onKey, true);
             (document.body || document.documentElement).appendChild(overlay);
@@ -11160,7 +11188,23 @@ export function setup(ctx, opts) {
     function armStart(s, chatId, delay) {
         if (delay == null)
             s.startArmedAt = Date.now();
-        armWatchdog(s, "startTimer", delay == null ? waitFor(s, "stuckTimeoutMs") : delay, () => askHowEnded(chatId, () => stuckRanOut(chatId)));
+        armWatchdog(s, "startTimer", delay == null ? waitFor(s, "stuckTimeoutMs") : delay, () => askHowEnded(chatId, () => stuckRanOut(chatId), waitFor(s, "stuckTimeoutMs"), (left) => {
+            s.startArmedAt = Date.now();
+            armStart(s, chatId, left);
+        }));
+    }
+    function armIdle(s, chatId, delay) {
+        armWatchdog(s, "idleTimer", delay == null ? quietAllowed(s) : delay, () => askHowEnded(chatId, () => onFrozen(chatId), quietAllowed(s), (left) => armIdle(s, chatId, left)));
+    }
+    // Lumiverse sends words only to a page in front, so a wait spent partly behind
+    // another window says nothing. Neither does one where the page shows more
+    // than this tab was sent.
+    let awayAt = 0;
+    function mayHaveMissed(s, wait) {
+        if (lookingAway() || (awayAt && Date.now() - awayAt < wait + 1000))
+            return true;
+        const heard = String(s.buf || "").length;
+        return heard > 0 && heard < STREAM_BUF_MAX && lastRenderedReply().length > heard + SCREEN_REPLY_MIN;
     }
     // With streaming off no words come until the end, so re-arm instead of
     // stopping, up to WAIT_MAX_SECS.
@@ -11314,7 +11358,8 @@ export function setup(ctx, opts) {
     // SCREEN_REPLY_MIN characters it is taken as a placeholder or spinner.
     const SCREEN_REPLY_MIN = 40;
     function repliedWithoutUs(s) {
-        if (!s.screenAtStart)
+        // Words this tab heard changed the page themselves.
+        if (!s.screenAtStart || String(s.buf || "").trim())
             return false;
         const now = lastRenderedReply();
         if (now.length < SCREEN_REPLY_MIN)
@@ -11871,12 +11916,28 @@ export function setup(ctx, opts) {
                 { sel: cfg.swipeNextSelector, own: CONFIG.swipeNextSelector, via: "swipe" },
             ];
         for (const step of order) {
-            const btn = find(step.sel, step.own);
+            const btn = find(step.sel, step.own, step.via === "swipe" ? onNewest : undefined);
             if (btn)
                 return { btn: btn, via: step.via };
         }
         return null;
     };
+    // Lumiverse deletes a reply that failed before any text, which leaves the last
+    // arrows on an older reply. Pressing those would show another of its swipes.
+    function onNewest(btn) {
+        try {
+            const bodies = Array.from(document.querySelectorAll('[data-component="MessageContent"]')).filter((b) => !b.closest(OTHER_UI));
+            if (!bodies.length)
+                return true;
+            let own = btn.parentElement;
+            while (own && !bodies.some((b) => own.contains(b)))
+                own = own.parentElement;
+            return !own || own.contains(bodies[bodies.length - 1]);
+        }
+        catch (_) {
+            return true;
+        }
+    }
     // Lumiverse's group member bar: one button per character, titled with the
     // name, which writes a reply as them.
     const MEMBER_BUTTON = 'button[class*="_member_"][title]';
@@ -12013,8 +12074,11 @@ export function setup(ctx, opts) {
         return clickHostControl(stop);
     };
     // The retry buttons act on the open chat, so check the tab has not moved.
-    // Unknown counts as not moved.
+    // Unknown counts as not moved. The address comes first, since Lumiverse tells
+    // every tab and device when one of them switches chats.
     function movedFrom(chatId) {
+        if (chatId !== NO_CHAT && urlNamesChats)
+            return !addressHas(chatId);
         return viewedChat != null && chatId !== NO_CHAT && viewedChat !== chatId;
     }
     function leftBeforePress(chatId, what) {
@@ -13223,6 +13287,15 @@ export function setup(ctx, opts) {
             disarmRefusalNote(chatId);
             return;
         }
+        // Or a reply to a message of your own.
+        if (s.live) {
+            disarmRefusalNote(chatId);
+            s.selfTriggered = false;
+            tellPage(RETRY_OFF_EVENT, chatId);
+            log("retry", "another reply started before the retry, so nothing was pressed", chatId);
+            hideToast();
+            return;
+        }
         // Marked before the click; some builds send the start during it.
         s.expectingStart = Date.now();
         const before = confirmSnapshot();
@@ -13857,6 +13930,14 @@ export function setup(ctx, opts) {
             paintNow();
             return;
         }
+        // No retry would follow, so the reply is left to finish.
+        const paused = cfg.pauseWhenFailing && Date.now() < pausedUntil;
+        if (!cfg.enabled || chatIsOff(chatId) || paused || Date.now() < s.suppressUntil) {
+            clearTimers(s);
+            if (cfg.enabled && paused)
+                log("replies", "paused after repeated failures, so the reply was not stopped as " + reason, chatId);
+            return;
+        }
         // What streamed before it went quiet.
         s.lastText = String(s.buf || "");
         clearTimers(s);
@@ -13866,6 +13947,8 @@ export function setup(ctx, opts) {
                 s.ignored.delete(s.ignored.values().next().value);
         }
         stopGenerating();
+        // Its own ending is ignored, so nothing else marks it over.
+        s.live = false;
         scheduleRetry(chatId, reason);
     }
     // Lumiverse marks each reply with the tab opened or reloaded last; that tab
@@ -14238,6 +14321,9 @@ export function setup(ctx, opts) {
     function onChatSwitched(p) {
         if (!p || typeof p.chatId === "undefined")
             return;
+        // Another tab or device moved, while this tab's address still names its chat.
+        if (urlNamesChats && viewedChat != null && String(p.chatId || "") !== viewedChat && addressHas(viewedChat))
+            return;
         viewedChat = p.chatId == null || p.chatId === "" ? null : String(p.chatId);
         // Set directly, since noteChat ignores "no chat" and this event can mean
         // it.
@@ -14381,6 +14467,9 @@ export function setup(ctx, opts) {
         // input box.
         if (s.impersonating)
             return;
+        // The last words of a reply already stopped.
+        if (p.generationId != null && s.ignored.has(p.generationId))
+            return;
         // Text arriving proves the reply is not over, whatever was decided above.
         if (!s.live)
             s.liveSince = Date.now();
@@ -14423,7 +14512,7 @@ export function setup(ctx, opts) {
             s.startTimer = null;
         }
         if (cfg.enabled && cfg.idleTimeoutMs > 0)
-            armWatchdog(s, "idleTimer", quietAllowed(s), () => askHowEnded(chatId, () => onFrozen(chatId)));
+            armIdle(s, chatId);
     }
     // How long a reply may go quiet before it counts as stalled. While the model
     // is still thinking with no reply text yet, it gets the wait for the first
@@ -14496,16 +14585,18 @@ export function setup(ctx, opts) {
         // as a hard error.
         if (cfg.ignoreHardErrors && isHardError(error, cfg) && !(cfg.retryOnRefusal && looksLikeRefusalError(words, cfg))) {
             log("replies", "the error is one of your hard failures, so not retrying:", words);
-            showToast(REASONING_BLOCK.test(words)
-                ? REASONING_BLOCK_SAID
-                : "Auto Retry did not retry: that error comes back the same every time, so trying again would not help.", { kind: "warning" });
+            if (cfg.enabled && !chatIsOff(chatId))
+                showToast(REASONING_BLOCK.test(words)
+                    ? REASONING_BLOCK_SAID
+                    : "Auto Retry did not retry: that error comes back the same every time, so trying again would not help.", { kind: "warning" });
             s.attempts = 0;
             return;
         }
         if (noConnectAgain(s, words)) {
             log("replies", "the server could not be reached again, so not retrying:", words);
             hideToast();
-            showToast(NO_CONNECT_SAID, { kind: "warning" });
+            if (cfg.enabled && !chatIsOff(chatId))
+                showToast(NO_CONNECT_SAID, { kind: "warning" });
             s.attempts = 0;
             return;
         }
@@ -14526,7 +14617,8 @@ export function setup(ctx, opts) {
     // and a stopped or finished reply is left alone. With no answer in
     // END_ASK_MS, or an unheard ending, `act` runs.
     const END_ASK_MS = 1500;
-    function askHowEnded(chatId, act) {
+    // wait is how long it was given, and again waits on for what is left of it.
+    function askHowEnded(chatId, act, wait, again) {
         const s = st(chatId);
         const genId = s.genId;
         // A backend that has not reported its build would only cost the wait.
@@ -14536,6 +14628,7 @@ export function setup(ctx, opts) {
         // clearTimers and armWatchdog).
         const mine = {};
         s.endAsk = mine;
+        const listen = mayHaveMissed(s, wait);
         const requestId = "ar-end-" + Date.now() + "-" + Math.random().toString(36).slice(2);
         let off = null;
         let timer = null;
@@ -14550,8 +14643,18 @@ export function setup(ctx, opts) {
             if (s.endAsk !== mine)
                 return;
             s.endAsk = null;
-            if (!r || !r.known)
+            if (!r || !r.known) {
+                // The server heard words this tab did not, or has not listened long
+                // enough to say.
+                if (r && listen && typeof r.quietFor === "number" && r.quietFor < wait) {
+                    if (s.awaySaidFor !== s.genId) {
+                        s.awaySaidFor = s.genId;
+                        log("replies", "this tab may not have been sent the reply's words, as happens while another window is in front, so the server is asked whether they are still coming before the reply is stopped", chatId);
+                    }
+                    return again(Math.max(200, wait - r.quietFor));
+                }
                 return act();
+            }
             clearTimers(s);
             s.live = false;
             s.screenAtStart = "";
@@ -14593,7 +14696,7 @@ export function setup(ctx, opts) {
                     done(msg);
             });
             timer = setTimeout(() => done(null), END_ASK_MS);
-            ctx.sendToBackend({ type: "how_ended", requestId: requestId, generationId: String(genId) });
+            ctx.sendToBackend({ type: "how_ended", requestId: requestId, generationId: String(genId), listen: listen });
         }
         catch (_) {
             done(null);
@@ -15834,6 +15937,9 @@ export function setup(ctx, opts) {
         }
         catch (_) { }
     }
+    function noteAway() {
+        awayAt = Date.now();
+    }
     function lookingAway() {
         try {
             if (typeof document === "undefined")
@@ -15865,8 +15971,14 @@ export function setup(ctx, opts) {
             document.addEventListener("visibilitychange", showHeldNotes);
             document.addEventListener("pointerdown", showHeldNotes, true);
             document.addEventListener("keydown", showHeldNotes, true);
+            for (const t of ["focus", "blur"])
+                window.addEventListener(t, noteAway);
+            document.addEventListener("visibilitychange", noteAway);
             disposers.push(() => {
                 try {
+                    for (const t of ["focus", "blur"])
+                        window.removeEventListener(t, noteAway);
+                    document.removeEventListener("visibilitychange", noteAway);
                     for (const t of backOn)
                         window.removeEventListener(t, showHeldNotes);
                     document.removeEventListener("visibilitychange", showHeldNotes);
@@ -18524,6 +18636,11 @@ export function setup(ctx, opts) {
                                 return;
                             // Its space closes smoothly.
                             foldAway(wrap, () => {
+                                // Another note can go while this one closes, so its place is
+                                // looked up again.
+                                const i = notes.indexOf(note);
+                                if (i < 0 || notes.length <= 1)
+                                    return;
                                 // The redraw would take the cursor out of a note being typed
                                 // in, so put it back.
                                 const typing = Array.from(list.querySelectorAll("textarea")).indexOf(document.activeElement);
@@ -19530,7 +19647,6 @@ export function setup(ctx, opts) {
             noteDraft = ta.value;
             said.textContent = "";
             said.style.display = "none";
-            said.removeAttribute("data-ar-why");
         });
         // Side by side, or stacked on a phone.
         const picks = document.createElement("div");

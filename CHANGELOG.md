@@ -19,6 +19,22 @@ _2027-01-02_
 ### Changed
 
 - **Questions come in a pop-up of Auto Retry's own**, in place of Lumiverse's. It follows your theme, and a fast double tap does not answer it. **Cancel**, Escape and a tap outside change nothing. Where the page itself scrolls, deleting asks there too, in place of a second press of the button.
+- **Settings and presets saved on another device show up at once** in every tab that is awake. Edits you have not saved yet stay.
+
+### Fixed
+
+- **A reply could be stopped while it was still being written** when you were in another window. Lumiverse sends the words only to a page in front, so none came. Now your server is asked first, and a reply that is really stuck is still retried. See [It said no words came in time after you came back to the tab](docs/troubleshooting.md#it-said-no-words-came-in-time-after-you-came-back-to-the-tab).
+- **A reply that froze after its first words was usually not retried.** The words on the page were taken as a sign that it had finished.
+- **Several tries at once stopped without a word after a second stuck reply.** Now the tries are sent.
+- **Opening a chat on another device could stop a retry here**, or let it press a button in the wrong chat. Now the tab goes by its own address.
+- **Going to the home screen while a retry waited said that your regenerate button could not be found.** Now it says that you moved to another chat.
+- **A slow reply was stopped in a chat where Auto Retry is off**, and while it was paused after repeated failures. Now it is left to finish. An error in a chat that is off no longer brings up a message about not retrying either.
+- **A retry could show a different reroll of an older reply.** This was when Lumiverse had removed the failed one. Now it presses **regenerate** there.
+- **A retry could press over a reply to your own message**, when you sent one while its note was being put in place.
+- **Removing two refusal notes quickly could remove the wrong one.**
+- **Some finished replies counted as cut off**: a question in Greek, which ends in a semicolon, a reply that ends in a web address, and one with a face such as (´ω`).
+- **A reply with a picture written out as text was retried as garbled**, and could freeze the page for a moment.
+- **A reply of only invisible characters counted as cut off.** Now it counts as blank.
 
 ---
 

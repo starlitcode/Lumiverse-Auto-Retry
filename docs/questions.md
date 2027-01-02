@@ -68,7 +68,7 @@ It waits 4 minutes for a reply to start, and 90 seconds when text stops coming i
 
 **Why did it say no words came in time, after I came back to the tab?**
 
-A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page before it acts, and time while the browser paused the tab does not count. See [It said no words came in time after you came back to the tab](troubleshooting.md#it-said-no-words-came-in-time-after-you-came-back-to-the-tab).
+A tab in the background can miss what Lumiverse sends it. Auto Retry checks the page and asks your server before it acts, and time while the browser paused the tab does not count. See [It said no words came in time after you came back to the tab](troubleshooting.md#it-said-no-words-came-in-time-after-you-came-back-to-the-tab).
 
 **What happens with the same chat open in two tabs, or on my phone and my computer?**
 

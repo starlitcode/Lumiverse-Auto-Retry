@@ -55,9 +55,10 @@ The **Stats** tab counts the reasons since the page loaded, so you can see which
 
 ## It said no words came in time after you came back to the tab
 
-A tab in the background can miss Lumiverse's messages about a reply completely. So the extension could wait for a first word that had already arrived. Two things prevent a wrong retry here, and neither needs setting:
+A tab in the background can miss Lumiverse's messages about a reply completely. Lumiverse also sends a reply's words only to a page that is in front, so none come while you are in another window. So the extension could wait for a first word that had already arrived. Three things prevent a wrong retry here, and none needs setting:
 
 - **It checks the page before acting.** If the reply on screen has changed since the reply started, words arrived, so it does not retry. It writes a line saying so. Another extension's own chat, and anything another extension puts inside a reply, such as a card, are not counted.
+- **It asks your server whether words are still coming.** This is for a wait that ran out while another window was in front, or soon after you came back. If they are, the reply is left to finish. If they stopped for the whole wait, it is retried. So a reply that is really stuck takes up to twice as long to retry here.
 - **Time while the browser paused the tab does not count.** A background tab's timers are held back or frozen. When you come back, the wait starts again from that moment, and the panel says why.
 
 A reply that really sent no words is still retried.

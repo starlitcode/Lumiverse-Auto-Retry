@@ -29,6 +29,18 @@ Read this when asked to double check, and before a push to `stable`.
     when it adds a reroll, and whether Auto Foley plays a reply Auto Refine is
     still rewriting.
   - How it behaves with another extension's panel, widget or pop-up open.
+  - Every retry path: the number of tries sent against the setting, Stop
+    before, during and between tries, a chat switch or a reload in the middle,
+    and nothing paid for twice.
+  - Counts, lists and saved markers after a delete, an undo or a reload, and
+    with two tabs, two devices or two accounts.
+  - A read that fails and a save right after it.
+  - A question of our own left open while what it asks about changes.
+  - Odd text and old files: empty, very long, emoji, right-to-left, languages
+    with no spaces, regex characters in a name, a wrong type in a saved file.
+  - Every button that replaces or deletes something the user wrote. It asks
+    first.
+- Look in places nobody asked about, even when a problem there is unlikely.
 
 ## The browser checks
 

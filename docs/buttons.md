@@ -34,7 +34,7 @@ How a retry finds the button:
 
 ## Swipe or regenerate
 
-By default, a retry presses the **next / swipe** button. This adds a new reroll and keeps the old ones, so if a retry should not have happened, you can swipe back to the reply it replaced. This is **Retry by adding a new reroll**, at the end of "How it retries" in the settings.
+By default, a retry presses the **next / swipe** button on the newest message. This adds a new reroll and keeps the old ones, so if a retry should not have happened, you can swipe back to the reply it replaced. This is **Retry by adding a new reroll**, at the end of "How it retries" in the settings.
 
 Turn it off, and a retry presses **regenerate** instead. This redoes the reply in place. On some versions it also clears the other rerolls on that message, so a reply it replaces is gone. It is a little faster, and the one to use if your version has no swipe button.
 

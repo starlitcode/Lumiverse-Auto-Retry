@@ -533,6 +533,7 @@ function noteEnding(p: any, userId: string | undefined, how: string): void {
   try {
     const id = p && p.generationId != null ? String(p.generationId) : '';
     if (!id) return;
+    wordsDone(id);
     endings.delete(id);
     endings.set(id, {
       who: watcherKey(userId),
@@ -543,6 +544,37 @@ function noteEnding(p: any, userId: string | undefined, how: string): void {
     });
     while (endings.size > ENDINGS_MAX) endings.delete(endings.keys().next().value as string);
   } catch (_) { /* a note of an ending must never cost anyone their reply */ }
+}
+
+// ---- is a reply still being written ----
+// Lumiverse sends a reply's words only to a page in front, so a page that was
+// not asks here before it calls the reply stuck. Listened to only while asked
+// about, since a reply sends up to 25 of these a second.
+const wordWatch = new Map<string, { last: number }>();
+const WORD_WATCH_MAX = 20;
+let wordsOff: any = null;
+function quietFor(generationId: string): number | undefined {
+  if (!generationId) return undefined;
+  const now = Date.now();
+  if (!wordsOff)
+    try {
+      wordsOff = spindle.on('STREAM_TOKEN_RECEIVED', (p: any) => {
+        const w = p && p.generationId != null ? wordWatch.get(String(p.generationId)) : undefined;
+        if (w) w.last = Date.now();
+      });
+      if (typeof wordsOff !== 'function') wordsOff = () => {};
+    } catch (_) {
+      return undefined;
+    }
+  const w = wordWatch.get(generationId) || { last: now };
+  wordWatch.set(generationId, w);
+  while (wordWatch.size > WORD_WATCH_MAX) wordWatch.delete(wordWatch.keys().next().value as string);
+  return now - w.last;
+}
+function wordsDone(generationId: string): void {
+  if (!wordWatch.delete(generationId) || wordWatch.size || !wordsOff) return;
+  try { wordsOff(); } catch (_) {}
+  wordsOff = null;
 }
 
 // Another account's ending is not handed over. Where either side names no
@@ -1029,28 +1061,8 @@ function placeNotes(messages: any[], notes: any[], placement: string): { list: a
   return { list: list, from: at };
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Startup load has no userId, so it works only on a user-scoped install;
-// otherwise defaults stand until a panel loads or saves, which is why
-// load_settings applies what it reads. One rule set per process.
+// Reading once at startup moves settings kept in the old place. Nothing is
+// applied here, since a shared server has no one account to read for.
 (async () => {
   try {
     await readUserJson(SETTINGS_FILE);
@@ -1218,8 +1230,6 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
       setAtOnce(userId, payload.settings.tryAtOnce === true);
       return;
     }
-    // Asked on every panel load, since a panel opened later misses the startup
-    // announcement.
     if (payload.type === 'count_tokens') {
       const say = (m: any) => replyTo(userId, { type: 'tokens_counted', requestId: payload.requestId, ...m });
       if (!spindle.tokens || typeof spindle.tokens.countText !== 'function')
@@ -1269,9 +1279,11 @@ spindle.onFrontendMessage(async (payload: any, userId?: string, tab?: string) =>
     }
     if (payload.type === 'how_ended') {
       const found = endingFor(String(payload.generationId || ''), userId);
-      replyTo(userId, { type: 'ended_how', requestId: payload.requestId, known: found.known, how: found.how, error: found.error, hasText: found.hasText });
+      replyTo(userId, { type: 'ended_how', requestId: payload.requestId, known: found.known, how: found.how, error: found.error, hasText: found.hasText, quietFor: !found.known && payload.listen === true ? quietFor(String(payload.generationId || '')) : undefined });
       return;
     }
+    // Asked on every panel load, since a panel opened later misses the startup
+    // announcement.
     if (payload.type === 'get_backend_version') {
       replyTo(userId, { type: 'backend_version', requestId: payload.requestId, version: VERSION });
       return;

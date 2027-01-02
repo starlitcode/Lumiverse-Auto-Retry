@@ -12608,14 +12608,14 @@ for (const [look, css] of [["dark", ""], ["light", JSON.parse(readFileSync(join(
     check(where + "Tab stays in it, and the settings behind get no key", one === "Remove" && two === "Cancel" && after.through === 0, [one, two, after]);
     check(where + "Escape keeps the note, and the focus goes back to the button", !(await up()) && (await notes()) === had && after.back === "1", after);
     await press();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(450);
     await page.mouse.click(3, 3);
     await page.waitForTimeout(400);
     check(where + "a tap outside keeps the note", !(await up()) && (await notes()) === had);
     await press();
-    await page.evaluate(() => [...document.querySelectorAll("[data-ar-ask] button")].pop().click());
+    await page.evaluate(() => { const box = document.querySelector("[data-ar-shade]:not([data-ar-leaving]) [data-ar-ask]"); for (const b of [...box.querySelectorAll("button"), box.parentElement]) b.click(); });
     await page.waitForTimeout(400);
-    check(where + "a double tap does not answer it", (await up()) && (await notes()) === had);
+    check(where + "a double tap does not answer it, on a button or outside", (await up()) && (await notes()) === had);
     await page.evaluate(() => [...document.querySelectorAll("[data-ar-ask] button")].pop().click());
     await page.waitForTimeout(900);
     check(where + "Remove removes the note, and the pop-up is gone", (await notes()) === had - 1 && !(await page.evaluate(() => !!document.querySelector("[data-ar-ask]"))), { had, now: await notes() });
@@ -21536,6 +21536,198 @@ console.log("\nan ending this tab did not hear is asked for before a reply is ca
       absent.asked.length === 0 && absent.clicks >= 1 && absent.said === (how === "stuck" ? "No words came in time" : "The words stopped coming"), absent);
   }
   check("no console errors", errors.length === 0, errors);
+}
+
+// What can change while a reply is written or a retry waits: the chat, the
+// window in front, another device, a switch, a message of your own.
+console.log("\na retry meets something unlikely");
+{
+  const errors = [];
+  const A = "chat-aaaa-1111", B = "chat-bbbb-2222";
+  const ARROWS = '<div data-component="SwipeControls"><button id=prev aria-label="Previous swipe" disabled>&lt;</button><button id=next aria-label="Next swipe">&gt;</button></div>';
+  const PAGE = '<div id=modal></div><div id=chat><div data-component="MessageContent">The lamp over the harbor door had been lit since noon, and nobody had asked why.</div>' + ARROWS + '</div>' +
+    '<button id=regen title="Regenerate">R</button><button id=stop aria-label="Stop generation">X</button>';
+  const run = async (settings, fn, arg, body = PAGE) => {
+    const page = await browser.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await stage(page, body);
+    await page.addScriptTag({ content: SOURCE, type: "module" });
+    await page.waitForFunction(() => !!window.__setup);
+    const out = await page.evaluate(async ({ settings, fn, arg, A, B }) => {
+      history.replaceState({}, "", "/chat/" + A);
+      const handlers = {}, acts = {}, sent = [], clicks = [];
+      let backs = [];
+      for (const id of ["next", "regen", "stop"]) { const el = document.getElementById(id); if (el) el.addEventListener("click", () => clicks.push(id)); }
+      const h = { A, B, arg, acts, sent, clicks, wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+        ev: (n, d) => handlers[n](Object.assign({ chatId: A }, d)),
+        back: (m) => { for (const f of backs.slice()) f(m); },
+        on: (id, f) => document.getElementById(id).addEventListener("click", f),
+        said: () => sent.filter((m) => m.type === "notify").map((m) => m.text) };
+      window.__setup({
+        frontendSessionId: "tab1",
+        events: { on: (n, f) => { handlers[n] = f; return () => {}; } },
+        sendToBackend: (m) => { sent.push(m); if (h.heard) h.heard(m); },
+        onBackendMessage: (f) => { backs.push(f); return () => { backs = backs.filter((x) => x !== f); }; },
+        ui: { showModal: () => ({ root: document.getElementById("modal"), onDismiss: () => {}, dismiss: () => {} }),
+              registerInputBarAction: (o) => { const a = { onClick: (c) => { a.cb = c; return () => {}; }, destroy: () => {} }; acts[o.id] = a; return a; } },
+      }, Object.assign({ idleTimeoutMs: 0, stuckTimeoutMs: 0, retryDelayMs: 10, backoffFactor: 1, maxDelayMs: 2000, rateLimitDelayMs: 10, jitter: false,
+        maxRetries: 3, waitFit: false, showExtrasActions: true, pauseWhenFailing: false }, settings));
+      h.ev("CHAT_SWITCHED", {});
+      return await (0, eval)("(" + fn + ")")(h);
+    }, { settings, fn: String(fn), arg, A, B });
+    await page.close();
+    return out;
+  };
+
+  const froze = await run({ idleTimeoutMs: 120 }, async (h) => {
+    h.ev("GENERATION_STARTED", { generationId: "g1" });
+    await h.wait(10);
+    document.querySelector("[data-component=MessageContent]").textContent = "Ines set the oars down and looked at the";
+    h.ev("STREAM_TOKEN_RECEIVED", { generationId: "g1", token: "Ines set the oars down and looked at the" });
+    await h.wait(500);
+    return h.clicks;
+  });
+  check("a reply that freezes after its first words is stopped and retried", froze.join() === "stop,next", froze);
+
+  for (const end of ["STOPPED", "ENDED"]) {
+    const once = await run({ stuckTimeoutMs: 120, tryAtOnce: true }, async (h) => {
+      let n = 0, live = null;
+      const start = () => { live = "g" + ++n; h.ev("GENERATION_STARTED", { generationId: live }); };
+      h.on("next", () => setTimeout(start, 5));
+      h.on("stop", () => { const g = live; live = null; if (g) setTimeout(() => h.ev("GENERATION_" + h.arg, { generationId: g, content: "" }), 5); });
+      start();
+      await h.wait(900);
+      return { clicks: h.clicks, sent: h.sent.filter((m) => m.type === "try_at_once").length };
+    }, end);
+    check("several tries at once are sent after a second stuck reply (" + end + ")", once.sent === 1, once);
+  }
+
+  // The server keeps answering that it heard words a moment ago, then that the
+  // reply has gone quiet.
+  for (const how of ["writing", "stuck", "in front"]) {
+    const away = await run({ stuckTimeoutMs: 200 }, async (h) => {
+      let quiet = false;
+      const asked = [];
+      h.heard = (m) => { if (m.type === "how_ended") { asked.push(m.listen); setTimeout(() => h.back({ type: "ended_how", requestId: m.requestId, known: false, quietFor: m.listen ? (quiet ? 5000 : 20) : undefined }), 5); } };
+      h.back({ type: "backend_version", version: "0.0.0" });
+      h.ev("GENERATION_STARTED", { generationId: "g1" });
+      if (h.arg !== "in front") { document.hasFocus = () => false; window.dispatchEvent(new Event("blur")); }
+      else document.hasFocus = () => true;
+      await h.wait(900);
+      const early = h.clicks.slice();
+      if (h.arg === "stuck") quiet = true;
+      await h.wait(500);
+      return { early, later: h.clicks.slice(), asked };
+    }, how);
+    if (how === "writing") check("a reply still being written behind another window is not stopped", away.later.length === 0 && away.asked.length > 1, away);
+    if (how === "stuck") check("one that really is stuck is retried while another window is in front", away.early.length === 0 && away.later.join() === "stop,next", away);
+    if (how === "in front") check("with the page in front it is stopped as before, and the server is not asked to listen", away.later.join() === "stop,next" && away.asked.every((x) => !x), away);
+  }
+
+  for (const how of ["nothing", "another device opens another chat", "another device goes home", "I open another chat", "I open another chat and another device opens this one", "I go home"]) {
+    const moved = await run({ retryDelayMs: 900 }, async (h) => {
+      h.ev("GENERATION_STARTED", { generationId: "g1" });
+      await h.wait(800); // long enough for the address to be read
+      h.ev("GENERATION_ENDED", { generationId: "g1", content: "" });
+      await h.wait(60);
+      const go = (path) => history.pushState({}, "", path);
+      if (h.arg.startsWith("another device opens")) h.ev("CHAT_SWITCHED", { chatId: h.B });
+      if (h.arg === "another device goes home") h.ev("CHAT_SWITCHED", { chatId: null });
+      if (h.arg.startsWith("I open")) { go("/chat/" + h.B); h.ev("CHAT_SWITCHED", { chatId: h.B }); }
+      if (h.arg.endsWith("opens this one")) { await h.wait(50); h.ev("CHAT_SWITCHED", {}); }
+      if (h.arg === "I go home") { go("/"); document.getElementById("chat").remove(); document.getElementById("regen").remove(); h.ev("CHAT_SWITCHED", { chatId: null }); }
+      await h.wait(h.arg === "I go home" ? 3800 : 1500);
+      return { clicks: h.clicks, said: h.said() };
+    }, how);
+    if (how.startsWith("I ")) check("no button is pressed when " + how + ", and the message says so",
+      moved.clicks.length === 0 && !moved.said.some((t) => /could not find/i.test(t)), moved);
+    else check("the retry goes ahead in this tab: " + how, moved.clicks.join() === "next", moved);
+  }
+
+  const off = await run({ stuckTimeoutMs: 120 }, async (h) => {
+    h.acts["auto-retry-chat-off"].cb();
+    await h.wait(50);
+    h.sent.length = 0;
+    h.ev("GENERATION_STARTED", { generationId: "g1" });
+    await h.wait(400);
+    return h.clicks;
+  });
+  check("in a chat switched off a slow reply is not stopped", off.length === 0, off);
+  const offError = await run({}, async (h) => {
+    h.acts["auto-retry-chat-off"].cb();
+    await h.wait(50);
+    h.sent.length = 0;
+    h.ev("GENERATION_STARTED", { generationId: "g1" });
+    await h.wait(10);
+    h.ev("GENERATION_ENDED", { generationId: "g1", error: "Lantern failed (401): invalid api key" });
+    await h.wait(300);
+    return h.said();
+  });
+  check("and an error there is not followed by a message about not retrying", offError.length === 0, offError);
+
+  const older = '<div id=modal></div><div><div data-component="MessageContent">Ines shut the ledger and waited for the tide to turn again.</div>' + ARROWS +
+    '</div><div><div data-component="MessageContent">I knock twice.</div></div><button id=regen title="Regenerate">R</button>';
+  const fail = async (h) => {
+    h.ev("GENERATION_STARTED", { generationId: "g1" });
+    await h.wait(10);
+    h.ev("GENERATION_ENDED", { generationId: "g1", error: "the provider sent nothing that could be read" });
+    await h.wait(300);
+    return h.clicks;
+  };
+  const gone = await run({}, fail, null, older);
+  check("with the failed reply removed, an older reply's arrow is not pressed", gone.join() === "regen", gone);
+  const kept = await run({}, fail);
+  check("with the failed reply still there, its own arrow is", kept.join() === "next", kept);
+
+  const own = await run({ refusalNote: true, refusalNotes: [{ text: "Stay in the scene.", role: "system", fromTry: 1 }] }, async (h) => {
+    h.ev("GENERATION_STARTED", { generationId: "g1" });
+    await h.wait(10);
+    h.ev("GENERATION_ENDED", { generationId: "g1", content: "I'm sorry, but I can't help with that request." });
+    await h.wait(300);
+    h.ev("GENERATION_STARTED", { generationId: "g2" });
+    h.ev("STREAM_TOKEN_RECEIVED", { generationId: "g2", token: "Hello" });
+    await h.wait(4600); // past the wait for the note to be answered
+    return h.clicks;
+  });
+  check("a retry does not press over a reply to your own message", own.length === 0, own);
+
+  const other = await run({}, async (h) => {
+    const loads = () => h.sent.filter((m) => m.type.startsWith("load_")).length;
+    const before = loads();
+    h.back({ type: "account_saved", what: "settings", saveId: "ar-save-other-tab" });
+    h.back({ type: "account_saved", what: "presets", saveId: "ar-save-other-tab2" });
+    return loads() - before;
+  });
+  check("settings and presets saved on another device are loaded here at once", other === 2, other);
+
+  check("no console errors", errors.length === 0, errors);
+}
+
+console.log("\ntwo refusal notes removed one after the other");
+{
+  const left = [];
+  for (const gap of [60, 200]) {
+    const { out } = await inPanel(browser, { settings: { refusalNote: true, retryOnRefusal: true,
+      refusalNotes: ["Amber", "Basil", "Cedar"].map((text) => ({ text, role: "system", fromTry: 2 })) } }, (page) =>
+      page.evaluate(async (gap) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        window.__acts["auto-retry-settings"].cb();
+        await wait(300);
+        [...document.querySelectorAll("#modal button,#modal [role=button]")].find((x) => /Refusal settings/.test(x.textContent)).click();
+        await wait(900);
+        const drops = () => [...document.querySelectorAll("[data-ar-note-drop]")];
+        const ask = () => [...document.querySelectorAll("[data-ar-ask]")].filter((x) => !x.closest("[data-ar-leaving]"))[0];
+        const yes = () => [...ask().querySelectorAll("button")].at(-1).click();
+        const near = (d) => { let w = d; while (w && !w.querySelector("textarea")) w = w.parentElement; return w && w.querySelector("textarea").value; };
+        drops()[0].click(); await wait(400); yes();
+        await wait(gap);
+        drops().find((d) => near(d) === "Basil").click(); await wait(500); yes();
+        await wait(900);
+        return [...document.querySelectorAll("#modal textarea")].map((t) => t.value).filter((v) => /Amber|Basil|Cedar/.test(v));
+      }, gap));
+    left.push(out.join());
+  }
+  check("each removes the note it was pressed on", left.every((x) => x === "Cedar"), left);
 }
 
 // A reply you stopped is not retried, whatever Lumiverse reports for it

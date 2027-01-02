@@ -19,6 +19,7 @@ function boot(opts?: { noEvents?: boolean }) {
     on: (name: string, fn: any) => {
       if (opts && opts.noEvents) throw new Error("PERMISSION_DENIED: generation");
       events[name] = fn;
+      return () => { delete events[name]; };
     },
     chat: { getMessages: async () => [], updateMessage: async () => {} },
     registerInterceptor: () => {},
@@ -27,14 +28,37 @@ function boot(opts?: { noEvents?: boolean }) {
   new Function("spindle", BACKEND)(spindle);
   return {
     hear: (name: string, payload: any, userId?: string) => events[name] && events[name](payload, userId),
-    ask: async (generationId: string, userId?: string) => {
-      await frontendHandler({ type: "how_ended", requestId: "q-" + generationId, generationId }, userId);
+    listening: () => !!events["STREAM_TOKEN_RECEIVED"],
+    ask: async (generationId: string, userId?: string, listen?: boolean) => {
+      await frontendHandler({ type: "how_ended", requestId: "q-" + generationId, generationId, listen }, userId);
       const hit = sent.filter((s) => s.msg && s.msg.type === "ended_how" && s.msg.requestId === "q-" + generationId).pop();
       return hit ? { ...hit.msg, to: hit.userId } : null;
     },
     source: BACKEND,
   };
 }
+
+describe("whether a reply is still being written", () => {
+  test("words are listened to only for a reply a tab asked about, and until it ends", async () => {
+    const h = boot();
+    expect((await h.ask("g1", "u1")).quietFor).toBeUndefined();
+    expect(h.listening()).toBe(false);
+    expect((await h.ask("g1", "u1", true)).quietFor).toBe(0);
+    expect(h.listening()).toBe(true);
+    await new Promise((r) => setTimeout(r, 60));
+    expect((await h.ask("g1", "u1", true)).quietFor).toBeGreaterThanOrEqual(50);
+    h.hear("STREAM_TOKEN_RECEIVED", { generationId: "g1", token: "The lamp" }, "u1");
+    expect((await h.ask("g1", "u1", true)).quietFor).toBeLessThan(50);
+    h.hear("GENERATION_ENDED", { generationId: "g1", chatId: "c1", content: "The lamp" }, "u1");
+    expect(h.listening()).toBe(false);
+    expect((await h.ask("g1", "u1", true)).quietFor).toBeUndefined();
+  });
+
+  test("without the generation permission it says nothing", async () => {
+    const h = boot({ noEvents: true });
+    expect((await h.ask("g1", "u1", true)).quietFor).toBeUndefined();
+  });
+});
 
 describe("how a reply ended", () => {
   test("an error is told with its words", async () => {
